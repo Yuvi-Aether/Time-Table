@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<LabBatchEntity> LabBatches => Set<LabBatchEntity>();
     public DbSet<FacultyEntity> Faculty => Set<FacultyEntity>();
     public DbSet<SubjectEntity> Subjects => Set<SubjectEntity>();
+    public DbSet<ProgramSemesterSubjectEntity> ProgramSemesterSubjects => Set<ProgramSemesterSubjectEntity>();
     public DbSet<FacultySubjectEntity> FacultySubjects => Set<FacultySubjectEntity>();
     public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
     public DbSet<TimePeriodEntity> TimePeriods => Set<TimePeriodEntity>();
@@ -49,6 +50,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.AcademicYear).WithMany().HasForeignKey(x => x.AcademicYearId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<LabBatchEntity>().HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<LabBatchEntity>().HasIndex(x => new { x.SectionId, x.Name }).IsUnique();
+        modelBuilder.Entity<ProgramSemesterSubjectEntity>().HasIndex(x => new { x.BranchId, x.SemesterId, x.SubjectId }).IsUnique();
+        modelBuilder.Entity<ProgramSemesterSubjectEntity>().HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ProgramSemesterSubjectEntity>().HasOne(x => x.Semester).WithMany().HasForeignKey(x => x.SemesterId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ProgramSemesterSubjectEntity>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
         
         modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.CourseOffering).WithMany().HasForeignKey(x => x.CourseOfferingId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);

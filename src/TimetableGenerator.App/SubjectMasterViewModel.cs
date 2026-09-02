@@ -1,0 +1,127 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using Microsoft.EntityFrameworkCore;
+using TimetableGenerator.Data;
+
+namespace TimetableGenerator.App;
+
+public sealed class SubjectMasterViewModel : INotifyPropertyChanged
+{
+    private readonly string _databasePath;
+    private string _code = string.Empty;
+    private string _name = string.Empty;
+    private string _message = string.Empty;
+    private SubjectEntity? _selectedSubject;
+
+    public ObservableCollection<SubjectEntity> Subjects { get; } = [];
+    public ICommand SaveCommand { get; }
+    public ICommand ToggleActiveCommand { get; }
+    public ICommand DeleteCommand { get; }
+
+    public string Code { get => _code; set => Set(ref _code, value); }
+    public string Name { get => _name; set => Set(ref _name, value); }
+    public string Message { get => _message; set => Set(ref _message, value); }
+    public SubjectEntity? SelectedSubject
+    {
+        get => _selectedSubject;
+        set
+        {
+            Set(ref _selectedSubject, value);
+            if (value != null) { Code = value.Code; Name = value.Name; Message = "Editing selected subject."; }
+        }
+    }
+
+    public SubjectMasterViewModel(string? databasePath = null)
+    {
+        _databasePath = databasePath ?? ProjectDatabase.DefaultDatabasePath;
+        SaveCommand = new DelegateCommand(Save);
+        ToggleActiveCommand = new DelegateCommand(ToggleActive);
+        DeleteCommand = new DelegateCommand(Delete);
+        ProjectDatabase.InitializeAsync(_databasePath).GetAwaiter().GetResult();
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        Subjects.Clear();
+        foreach (var subject in db.Subjects.AsNoTracking().OrderBy(x => x.Code)) Subjects.Add(subject);
+    }
+
+    private void Save()
+    {
+        if (string.IsNullOrWhiteSpace(Code) || string.IsNullOrWhiteSpace(Name))
+        {
+            Message = "Subject code and name are required.";
+            return;
+        }
+
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var duplicate = db.Subjects.Any(x => x.Code == Code.Trim() && (SelectedSubject == null || x.Id != SelectedSubject.Id));
+        if (duplicate) { Message = $"Subject code '{Code.Trim()}' already exists."; return; }
+
+        if (SelectedSubject == null)
+        {
+            db.Subjects.Add(new SubjectEntity { Code = Code.Trim(), Name = Name.Trim(), IsActive = true });
+            Message = $"Added '{Name.Trim()}'.";
+        }
+        else
+        {
+            var subject = db.Subjects.First(x => x.Id == SelectedSubject.Id);
+            subject.Code = Code.Trim();
+            subject.Name = Name.Trim();
+            Message = $"Updated '{Name.Trim()}'.";
+        }
+        db.SaveChanges();
+        Code = Name = string.Empty;
+        SelectedSubject = null;
+        Refresh();
+    }
+
+    private void ToggleActive()
+    {
+        if (SelectedSubject == null) { Message = "Select a subject to toggle."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var subject = db.Subjects.FirstOrDefault(x => x.Id == SelectedSubject.Id);
+        if (subject == null) return;
+        subject.IsActive = !subject.IsActive;
+        db.SaveChanges();
+        Message = subject.IsActive ? "Activated." : "Deactivated.";
+        SelectedSubject = null;
+        Refresh();
+    }
+
+    private void Delete()
+    {
+        if (SelectedSubject == null) { Message = "Select a subject to delete."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var subject = db.Subjects.FirstOrDefault(x => x.Id == SelectedSubject.Id);
+        if (subject == null) return;
+        if (db.CourseOfferings.Any(x => x.SubjectId == subject.Id))
+        {
+            Message = "Cannot delete a subject that is used by course offerings.";
+            return;
+        }
+        db.Subjects.Remove(subject);
+        db.SaveChanges();
+        Message = "Deleted.";
+        SelectedSubject = null;
+        Refresh();
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+    {
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
+
+    private sealed class DelegateCommand(Action execute) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => execute();
+    }
+}

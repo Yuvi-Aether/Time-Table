@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace TimetableGenerator.Data;
 
@@ -68,6 +69,12 @@ public static class ProjectDatabase
 
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"LabBatch\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_LabBatch\" PRIMARY KEY, \"SectionId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, \"Capacity\" INTEGER NOT NULL, \"IsActive\" INTEGER NOT NULL, CONSTRAINT \"CK_LabBatch_Capacity\" CHECK (Capacity > 0), CONSTRAINT \"FK_LabBatch_Section_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Section\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_LabBatch_SectionId_Name\" ON \"LabBatch\" (\"SectionId\", \"Name\");", cancellationToken);
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Subjects') WHERE name = 'IsActive';";
+            var hasSubjectActiveColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasSubjectActiveColumn)
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Subjects\" ADD COLUMN \"IsActive\" INTEGER NOT NULL DEFAULT 1;", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"ProgramSemesterSubjects\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_ProgramSemesterSubjects\" PRIMARY KEY, \"BranchId\" TEXT NOT NULL, \"SemesterId\" TEXT NOT NULL, \"SubjectId\" TEXT NOT NULL, CONSTRAINT \"FK_ProgramSemesterSubjects_Branches_BranchId\" FOREIGN KEY (\"BranchId\") REFERENCES \"Branches\" (\"Id\") ON DELETE RESTRICT, CONSTRAINT \"FK_ProgramSemesterSubjects_Semesters_SemesterId\" FOREIGN KEY (\"SemesterId\") REFERENCES \"Semesters\" (\"Id\") ON DELETE RESTRICT, CONSTRAINT \"FK_ProgramSemesterSubjects_Subjects_SubjectId\" FOREIGN KEY (\"SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProgramSemesterSubjects_BranchId_SemesterId_SubjectId\" ON \"ProgramSemesterSubjects\" (\"BranchId\", \"SemesterId\", \"SubjectId\");", cancellationToken);
         }
         finally
         {

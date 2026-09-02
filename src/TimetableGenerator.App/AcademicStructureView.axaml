@@ -16,7 +16,7 @@
                     CornerRadius="10"
                     Padding="20">
 
-                <Grid ColumnDefinitions="330,*"
+                <Grid ColumnDefinitions="330,850"
                       ColumnSpacing="22"
                       RowDefinitions="Auto">
 
@@ -112,7 +112,7 @@
                     Padding="20"
                     IsVisible="False">
 
-                <Grid ColumnDefinitions="330,*"
+                <Grid ColumnDefinitions="330,850"
                       ColumnSpacing="22"
                       RowDefinitions="Auto">
 
@@ -209,7 +209,7 @@
                     CornerRadius="10"
                     Padding="20">
 
-                <Grid ColumnDefinitions="330,*"
+                <Grid ColumnDefinitions="330,850"
                       ColumnSpacing="22"
                       RowDefinitions="Auto">
 
@@ -314,7 +314,7 @@
                     CornerRadius="10"
                     Padding="20">
 
-                <Grid ColumnDefinitions="330,*"
+                <Grid ColumnDefinitions="330,850"
                       ColumnSpacing="22"
                       RowDefinitions="Auto">
 
@@ -466,7 +466,7 @@
                     CornerRadius="10"
                     Padding="20">
 
-                <Grid ColumnDefinitions="330,*"
+                <Grid ColumnDefinitions="330,850"
                       ColumnSpacing="22"
                       RowDefinitions="Auto">
 
@@ -594,7 +594,7 @@
                     CornerRadius="10"
                     Padding="20">
 
-                <Grid ColumnDefinitions="330,*"
+                <Grid ColumnDefinitions="330,850"
                       ColumnSpacing="22"
                       RowDefinitions="Auto">
 

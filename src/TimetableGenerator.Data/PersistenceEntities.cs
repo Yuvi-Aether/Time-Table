@@ -44,6 +44,7 @@ public sealed class SubjectEntity
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Code { get; set; }
     public required string Name { get; set; }
+    public bool IsActive { get; set; } = true;
     public Guid? DepartmentId { get; set; }
     public DepartmentEntity? Department { get; set; }
     public int LectureHoursPerWeek { get; set; }
@@ -53,6 +54,18 @@ public sealed class SubjectEntity
     public int DefaultSessionDuration { get; set; } = 1;
     public bool RequiresConsecutivePeriods { get; set; }
     public List<FacultySubjectEntity> Faculty { get; } = [];
+}
+
+/// <summary>Maps a reusable global subject to one program and one of its semesters.</summary>
+public sealed class ProgramSemesterSubjectEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid BranchId { get; set; }
+    public BranchEntity Branch { get; set; } = null!;
+    public Guid SemesterId { get; set; }
+    public SemesterEntity Semester { get; set; } = null!;
+    public Guid SubjectId { get; set; }
+    public SubjectEntity Subject { get; set; } = null!;
 }
 
 public sealed class FacultySubjectEntity

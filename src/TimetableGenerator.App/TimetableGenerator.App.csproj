@@ -1,14 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\TimetableGenerator.Core\TimetableGenerator.Core.csproj" />
     <ProjectReference Include="..\TimetableGenerator.Solver\TimetableGenerator.Solver.csproj" />
     <ProjectReference Include="..\TimetableGenerator.Data\TimetableGenerator.Data.csproj" />
+
     <PackageReference Include="Avalonia" Version="11.3.4" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.4" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.4" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.4" />
   </ItemGroup>
+
 </Project>

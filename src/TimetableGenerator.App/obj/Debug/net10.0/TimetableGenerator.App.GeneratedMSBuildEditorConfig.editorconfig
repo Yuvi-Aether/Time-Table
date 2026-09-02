@@ -32,3 +32,9 @@ build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 
 [C:/Users/shiya/Documents/Time-Table - Copy/src/TimetableGenerator.App/MainWindow.axaml]
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[C:/Users/shiya/Documents/Time-Table - Copy/src/TimetableGenerator.App/ProgramSemesterSubjectView.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[C:/Users/shiya/Documents/Time-Table - Copy/src/TimetableGenerator.App/SubjectMasterView.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml

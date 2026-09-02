@@ -5,7 +5,6 @@ using System.Windows.Input;
 using TimetableGenerator.Solver;
 using TimetableGenerator.Data;
 using Microsoft.EntityFrameworkCore;
-using System.Globalization;
 
 namespace TimetableGenerator.App;
 
@@ -19,13 +18,10 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private string _targetHours = "18";
     private string _maximumHours = "24";
     private string _facultyMessage = "Enter a faculty member, then select Save faculty.";
-    private FacultyDirectoryRow? _selectedFaculty;
     public ObservableCollection<DaySchedule> Days { get; } = [];
-    public ObservableCollection<FacultyDirectoryRow> Faculty { get; } = [];
-    public ObservableCollection<SubjectChoice> AvailableSubjects { get; } = [];
+    public ObservableCollection<FacultyEntity> Faculty { get; } = [];
     public ICommand GenerateCommand { get; }
     public ICommand SaveFacultyCommand { get; }
-    public FacultyDirectoryRow? SelectedFaculty { get => _selectedFaculty; set { Set(ref _selectedFaculty, value); LoadSelectedFaculty(); } }
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
     public string EmployeeCode { get => _employeeCode; set => Set(ref _employeeCode, value); }
@@ -46,28 +42,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     {
         ProjectDatabase.InitializeAsync(ProjectDatabase.DefaultDatabasePath).GetAwaiter().GetResult();
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
-        AvailableSubjects.Clear();
-        foreach (var subject in db.Subjects.AsNoTracking().OrderBy(x => x.Code))
-            AvailableSubjects.Add(new SubjectChoice(subject.Id, subject.Code, subject.Name));
         Faculty.Clear();
-        foreach (var faculty in db.Faculty.AsNoTracking().Include(x => x.Subjects).ThenInclude(x => x.Subject).OrderBy(x => x.Name))
-            Faculty.Add(new FacultyDirectoryRow(faculty.Id, faculty.EmployeeCode, faculty.Name, faculty.MinimumWeeklyHours, faculty.TargetWeeklyHours, faculty.MaximumWeeklyHours,
-                string.Join(", ", faculty.Subjects.OrderBy(x => x.Subject.Code).Select(x => x.Subject.Code))));
-    }
-
-    private void LoadSelectedFaculty()
-    {
-        if (SelectedFaculty == null) return;
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
-        var faculty = db.Faculty.Include(x => x.Subjects).FirstOrDefault(x => x.Id == SelectedFaculty.Id);
-        if (faculty == null) return;
-        EmployeeCode = faculty.EmployeeCode; FacultyName = faculty.Name;
-        MinimumHours = faculty.MinimumWeeklyHours.ToString(CultureInfo.InvariantCulture);
-TargetHours = faculty.TargetWeeklyHours.ToString(CultureInfo.InvariantCulture);
-MaximumHours = faculty.MaximumWeeklyHours.ToString(CultureInfo.InvariantCulture);
-        var selectedIds = faculty.Subjects.Select(x => x.SubjectId).ToHashSet();
-        foreach (var subject in AvailableSubjects) subject.IsSelected = selectedIds.Contains(subject.Id);
-        FacultyMessage = "Editing selected faculty member.";
+        foreach (var faculty in db.Faculty.AsNoTracking().OrderBy(x => x.Name)) Faculty.Add(faculty);
     }
 
     private void SaveFaculty()
@@ -83,24 +59,15 @@ MaximumHours = faculty.MaximumWeeklyHours.ToString(CultureInfo.InvariantCulture)
             return;
         }
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
-        if (db.Faculty.Any(x => x.EmployeeCode == EmployeeCode.Trim() && (SelectedFaculty == null || x.Id != SelectedFaculty.Id)))
+        if (db.Faculty.Any(x => x.EmployeeCode == EmployeeCode.Trim()))
         {
             FacultyMessage = $"Faculty code {EmployeeCode.Trim()} already exists.";
             return;
         }
-        var faculty = SelectedFaculty == null
-            ? new FacultyEntity { EmployeeCode = EmployeeCode.Trim(), Name = FacultyName.Trim(), MinimumWeeklyHours = minimum, TargetWeeklyHours = target, MaximumWeeklyHours = maximum }
-            : db.Faculty.Include(x => x.Subjects).First(x => x.Id == SelectedFaculty.Id);
-        faculty.EmployeeCode = EmployeeCode.Trim(); faculty.Name = FacultyName.Trim();
-        faculty.MinimumWeeklyHours = minimum; faculty.TargetWeeklyHours = target; faculty.MaximumWeeklyHours = maximum;
-        faculty.Subjects.Clear();
-        foreach (var subject in AvailableSubjects.Where(x => x.IsSelected).GroupBy(x => x.Id).Select(x => x.First()))
-            faculty.Subjects.Add(new FacultySubjectEntity { Faculty = faculty, SubjectId = subject.Id });
-        if (SelectedFaculty == null) db.Faculty.Add(faculty);
+        db.Faculty.Add(new FacultyEntity { EmployeeCode = EmployeeCode.Trim(), Name = FacultyName.Trim(), MinimumWeeklyHours = minimum, TargetWeeklyHours = target, MaximumWeeklyHours = maximum });
         db.SaveChanges();
         FacultyMessage = $"Saved {FacultyName.Trim()}.";
         EmployeeCode = FacultyName = string.Empty;
-        _selectedFaculty = null;
         LoadFaculty();
     }
 
@@ -142,14 +109,3 @@ MaximumHours = faculty.MaximumWeeklyHours.ToString(CultureInfo.InvariantCulture)
 
 public sealed record DaySchedule(string Name, IReadOnlyList<PeriodCell> Periods);
 public sealed record PeriodCell(string Label, string Content);
-public sealed record FacultyDirectoryRow(Guid Id, string EmployeeCode, string Name, int MinimumWeeklyHours, int TargetWeeklyHours, int MaximumWeeklyHours, string Subjects);
-
-public sealed class SubjectChoice(Guid id, string code, string name) : INotifyPropertyChanged
-{
-    private bool _isSelected;
-    public Guid Id { get; } = id;
-    public string Code { get; } = code;
-    public string Name { get; } = name;
-    public bool IsSelected { get => _isSelected; set { _isSelected = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected))); } }
-    public event PropertyChangedEventHandler? PropertyChanged;
-}
