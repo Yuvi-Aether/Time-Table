@@ -4,16 +4,20 @@
   <ScrollViewer>
     <Border Margin="28" Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
       <StackPanel Spacing="16">
-        <TextBlock Text="Program and Semester Subjects" FontSize="22" FontWeight="SemiBold" />
-        <TextBlock Text="Assign reusable global subjects to a selected program and semester." Opacity="0.75" />
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+        <TextBlock Text="Department / Branch / Semester Subjects" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="View the reusable global subjects explicitly mapped to a selected department, branch, and semester." Opacity="0.75" />
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
           <StackPanel Spacing="6">
-            <TextBlock Text="Program" />
-            <ComboBox ItemsSource="{Binding Programs}" SelectedItem="{Binding SelectedProgram}" MinWidth="250"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <TextBlock Text="Department" />
+            <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedDepartment}" MinWidth="220"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="6">
+            <TextBlock Text="Branch" />
+            <ComboBox ItemsSource="{Binding Programs}" SelectedItem="{Binding SelectedBranch}" MinWidth="220"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="6">
             <TextBlock Text="Semester" />
-            <ComboBox ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}" MinWidth="250"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <ComboBox ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}" IsEnabled="{Binding HasSelectedBranch}" MinWidth="220"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
           </StackPanel>
         </Grid>
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8" Foreground="{DynamicResource SystemAccentColor}" />
@@ -24,7 +28,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8"><Button Content="Add →" Command="{Binding AddCommand}" Padding="14,8" /><Button Content="← Remove" Command="{Binding RemoveCommand}" Padding="14,8" /></StackPanel>
           <StackPanel Grid.Column="2" Spacing="8">
-            <TextBlock Text="Assigned to Program and Semester" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="Assigned to Branch and Semester" FontSize="18" FontWeight="SemiBold" />
             <DataGrid Height="300" ItemsSource="{Binding AssignedSubjects}" SelectedItem="{Binding SelectedAssignedSubject}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Subject.Code}" Width="150" /><DataGridTextColumn Header="Name" Binding="{Binding Subject.Name}" Width="*" /></DataGrid.Columns></DataGrid>
           </StackPanel>
         </Grid>

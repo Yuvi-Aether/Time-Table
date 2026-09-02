@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TimetableGenerator.Core")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+17575425a80f5c6cec9f277214b936c5eec798b9")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c6149c7cbdf1fb696e9cf47dea83b918dc6d961b")]
 [assembly: System.Reflection.AssemblyProductAttribute("TimetableGenerator.Core")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TimetableGenerator.Core")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

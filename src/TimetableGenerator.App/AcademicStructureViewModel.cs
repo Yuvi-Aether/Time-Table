@@ -30,26 +30,30 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public ICommand ToggleDepartmentActiveCommand { get; }
     public ICommand DeleteDepartmentCommand { get; }
 
-    // Programs are stored as BranchEntity for backward-compatible persistence.
+    // Branches are stored as BranchEntity for backward-compatible persistence.
     private string _programName = string.Empty;
     private string _programCode = string.Empty;
     private string _programMessage = string.Empty;
     private BranchEntity? _selectedProgram;
+    private DepartmentEntity? _selectedBranchDepartment;
     public ObservableCollection<BranchEntity> Programs { get; } = [];
     public ICommand AddProgramCommand { get; }
     public ICommand ToggleProgramActiveCommand { get; }
     public ICommand DeleteProgramCommand { get; }
+    public ObservableCollection<DepartmentEntity> BranchDepartmentList { get; } = [];
 
     // Semesters
     private string _semesterName = string.Empty;
     private int _semesterNumber = 1;
     private string _semesterMessage = string.Empty;
     private BranchEntity? _selectedSemesterBranch;
+    private DepartmentEntity? _selectedSemesterDepartment;
     private AcademicYearEntity? _selectedSemesterYear;
     private SemesterEntity? _selectedSemester;
     public ObservableCollection<SemesterEntity> Semesters { get; } = [];
     public ObservableCollection<BranchEntity> SemesterBranchList { get; } = [];
     public ObservableCollection<AcademicYearEntity> SemesterYearList { get; } = [];
+    public ObservableCollection<DepartmentEntity> SemesterDepartmentList { get; } = [];
     public ICommand AddSemesterCommand { get; }
     public ICommand ToggleSemesterActiveCommand { get; }
     public ICommand DeleteSemesterCommand { get; }
@@ -59,9 +63,13 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     private int _sectionCapacity = 30;
     private string _sectionMessage = string.Empty;
     private SemesterEntity? _selectedSectionSemester;
+    private DepartmentEntity? _selectedSectionDepartment;
+    private BranchEntity? _selectedSectionBranch;
     private SectionEntity? _selectedSection;
     public ObservableCollection<SectionEntity> Sections { get; } = [];
     public ObservableCollection<SemesterEntity> SectionSemesterList { get; } = [];
+    public ObservableCollection<DepartmentEntity> SectionDepartmentList { get; } = [];
+    public ObservableCollection<BranchEntity> SectionBranchList { get; } = [];
     public ICommand AddSectionCommand { get; }
     public ICommand ToggleSectionActiveCommand { get; }
     public ICommand DeleteSectionCommand { get; }
@@ -71,9 +79,15 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     private int _labBatchCapacity = 25;
     private string _labBatchMessage = string.Empty;
     private SectionEntity? _selectedLabBatchSection;
+    private DepartmentEntity? _selectedLabBatchDepartment;
+    private BranchEntity? _selectedLabBatchBranch;
+    private SemesterEntity? _selectedLabBatchSemester;
     private LabBatchEntity? _selectedLabBatch;
     public ObservableCollection<LabBatchEntity> LabBatches { get; } = [];
     public ObservableCollection<SectionEntity> LabBatchSectionList { get; } = [];
+    public ObservableCollection<DepartmentEntity> LabBatchDepartmentList { get; } = [];
+    public ObservableCollection<BranchEntity> LabBatchBranchList { get; } = [];
+    public ObservableCollection<SemesterEntity> LabBatchSemesterList { get; } = [];
     public ICommand AddLabBatchCommand { get; }
     public ICommand ToggleLabBatchActiveCommand { get; }
     public ICommand DeleteLabBatchCommand { get; }
@@ -81,34 +95,51 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     // Properties
     public string AcademicYearName { get => _academicYearName; set => Set(ref _academicYearName, value); }
     public string AcademicYearMessage { get => _academicYearMessage; set => Set(ref _academicYearMessage, value); }
-    public AcademicYearEntity? SelectedAcademicYear { get => _selectedAcademicYear; set { Set(ref _selectedAcademicYear, value); RefreshDependents(); } }
+    public AcademicYearEntity? SelectedAcademicYear { get => _selectedAcademicYear; set => Set(ref _selectedAcademicYear, value); }
 
     public string DepartmentName { get => _departmentName; set => Set(ref _departmentName, value); }
     public string DepartmentCode { get => _departmentCode; set => Set(ref _departmentCode, value); }
     public string DepartmentMessage { get => _departmentMessage; set => Set(ref _departmentMessage, value); }
-    public DepartmentEntity? SelectedDepartment { get => _selectedDepartment; set { Set(ref _selectedDepartment, value); RefreshDependents(); } }
+    public DepartmentEntity? SelectedDepartment { get => _selectedDepartment; set => Set(ref _selectedDepartment, value); }
 
     public string ProgramName { get => _programName; set => Set(ref _programName, value); }
     public string ProgramCode { get => _programCode; set => Set(ref _programCode, value); }
     public string ProgramMessage { get => _programMessage; set => Set(ref _programMessage, value); }
     public BranchEntity? SelectedProgram { get => _selectedProgram; set => Set(ref _selectedProgram, value); }
+    public DepartmentEntity? SelectedBranchDepartment { get => _selectedBranchDepartment; set => Set(ref _selectedBranchDepartment, value); }
+
+    // UI aliases retain the established persistence/API names while presenting the real hierarchy.
+    public string BranchName { get => ProgramName; set => ProgramName = value; }
+    public string BranchCode { get => ProgramCode; set => ProgramCode = value; }
+    public string BranchMessage { get => ProgramMessage; set => ProgramMessage = value; }
+    public BranchEntity? SelectedBranch { get => SelectedProgram; set => SelectedProgram = value; }
+    public ObservableCollection<BranchEntity> Branches => Programs;
+    public ICommand AddBranchCommand => AddProgramCommand;
+    public ICommand ToggleBranchActiveCommand => ToggleProgramActiveCommand;
+    public ICommand DeleteBranchCommand => DeleteProgramCommand;
 
     public string SemesterName { get => _semesterName; set => Set(ref _semesterName, value); }
     public int SemesterNumber { get => _semesterNumber; set => Set(ref _semesterNumber, value); }
     public string SemesterMessage { get => _semesterMessage; set => Set(ref _semesterMessage, value); }
-    public BranchEntity? SelectedSemesterBranch { get => _selectedSemesterBranch; set { Set(ref _selectedSemesterBranch, value); RefreshDependents(); } }
+    public DepartmentEntity? SelectedSemesterDepartment { get => _selectedSemesterDepartment; set { Set(ref _selectedSemesterDepartment, value); LoadBranchesForDepartment(SemesterBranchList, value); SelectedSemesterBranch = null; } }
+    public BranchEntity? SelectedSemesterBranch { get => _selectedSemesterBranch; set => Set(ref _selectedSemesterBranch, value); }
     public AcademicYearEntity? SelectedSemesterYear { get => _selectedSemesterYear; set => Set(ref _selectedSemesterYear, value); }
     public SemesterEntity? SelectedSemester { get => _selectedSemester; set => Set(ref _selectedSemester, value); }
 
     public string SectionName { get => _sectionName; set => Set(ref _sectionName, value); }
     public int SectionCapacity { get => _sectionCapacity; set => Set(ref _sectionCapacity, value); }
     public string SectionMessage { get => _sectionMessage; set => Set(ref _sectionMessage, value); }
-    public SemesterEntity? SelectedSectionSemester { get => _selectedSectionSemester; set { Set(ref _selectedSectionSemester, value); RefreshDependents(); } }
+    public DepartmentEntity? SelectedSectionDepartment { get => _selectedSectionDepartment; set { Set(ref _selectedSectionDepartment, value); LoadBranchesForDepartment(SectionBranchList, value); SelectedSectionBranch = null; } }
+    public BranchEntity? SelectedSectionBranch { get => _selectedSectionBranch; set { Set(ref _selectedSectionBranch, value); LoadSemestersForBranch(SectionSemesterList, value); SelectedSectionSemester = null; } }
+    public SemesterEntity? SelectedSectionSemester { get => _selectedSectionSemester; set => Set(ref _selectedSectionSemester, value); }
     public SectionEntity? SelectedSection { get => _selectedSection; set => Set(ref _selectedSection, value); }
 
     public string LabBatchName { get => _labBatchName; set => Set(ref _labBatchName, value); }
     public int LabBatchCapacity { get => _labBatchCapacity; set => Set(ref _labBatchCapacity, value); }
     public string LabBatchMessage { get => _labBatchMessage; set => Set(ref _labBatchMessage, value); }
+    public DepartmentEntity? SelectedLabBatchDepartment { get => _selectedLabBatchDepartment; set { Set(ref _selectedLabBatchDepartment, value); LoadBranchesForDepartment(LabBatchBranchList, value); SelectedLabBatchBranch = null; } }
+    public BranchEntity? SelectedLabBatchBranch { get => _selectedLabBatchBranch; set { Set(ref _selectedLabBatchBranch, value); LoadSemestersForBranch(LabBatchSemesterList, value); SelectedLabBatchSemester = null; } }
+    public SemesterEntity? SelectedLabBatchSemester { get => _selectedLabBatchSemester; set { Set(ref _selectedLabBatchSemester, value); LoadSectionsForSemester(value); SelectedLabBatchSection = null; } }
     public SectionEntity? SelectedLabBatchSection { get => _selectedLabBatchSection; set => Set(ref _selectedLabBatchSection, value); }
     public LabBatchEntity? SelectedLabBatch { get => _selectedLabBatch; set => Set(ref _selectedLabBatch, value); }
 
@@ -166,6 +197,11 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         foreach (var dept in db.Departments.AsNoTracking().OrderBy(x => x.Name))
             Departments.Add(dept);
 
+        CopyDepartments(BranchDepartmentList);
+        CopyDepartments(SemesterDepartmentList);
+        CopyDepartments(SectionDepartmentList);
+        CopyDepartments(LabBatchDepartmentList);
+
         Programs.Clear();
         foreach (var branch in db.Branches.AsNoTracking().Include(x => x.Department).OrderBy(x => x.Name))
             Programs.Add(branch);
@@ -175,40 +211,53 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             SemesterYearList.Add(year);
 
         SemesterBranchList.Clear();
-        foreach (var branch in db.Branches.AsNoTracking().Include(x => x.Department).OrderBy(x => x.Name))
-            SemesterBranchList.Add(branch);
 
         Semesters.Clear();
-        foreach (var sem in db.Semesters.AsNoTracking().Include(x => x.Branch).Include(x => x.AcademicYear).OrderBy(x => x.Name))
+        foreach (var sem in db.Semesters.AsNoTracking().Include(x => x.Branch).ThenInclude(x => x.Department).Include(x => x.AcademicYear).OrderBy(x => x.Name))
             Semesters.Add(sem);
 
         SectionSemesterList.Clear();
-        foreach (var sem in db.Semesters.AsNoTracking().Include(x => x.Branch).Include(x => x.AcademicYear).OrderBy(x => x.Name))
-            SectionSemesterList.Add(sem);
 
         Sections.Clear();
-        foreach (var section in db.Sections.AsNoTracking().Include(x => x.Semester).OrderBy(x => x.Name))
+        foreach (var section in db.Sections.AsNoTracking().Include(x => x.Semester).ThenInclude(x => x.Branch).ThenInclude(x => x.Department).OrderBy(x => x.Name))
             Sections.Add(section);
 
         LabBatchSectionList.Clear();
-        foreach (var section in db.Sections.AsNoTracking().Include(x => x.Semester).OrderBy(x => x.Name))
-            LabBatchSectionList.Add(section);
+        LabBatchSectionList.Clear();
 
         LabBatches.Clear();
-        foreach (var batch in db.LabBatches.AsNoTracking().Include(x => x.Section).OrderBy(x => x.Section.Name).ThenBy(x => x.Name))
+        foreach (var batch in db.LabBatches.AsNoTracking().Include(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch).ThenInclude(x => x.Department).OrderBy(x => x.Section.Name).ThenBy(x => x.Name))
             LabBatches.Add(batch);
     }
 
-    private void RefreshDependents()
+    private void CopyDepartments(ObservableCollection<DepartmentEntity> destination)
     {
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        destination.Clear();
+        foreach (var department in Departments) destination.Add(department);
+    }
 
-        if (SelectedSemesterBranch != null)
-        {
-            SectionSemesterList.Clear();
-            foreach (var sem in db.Semesters.AsNoTracking().Where(x => x.BranchId == SelectedSemesterBranch.Id).Include(x => x.AcademicYear).OrderBy(x => x.Name))
-                SectionSemesterList.Add(sem);
-        }
+    private void LoadBranchesForDepartment(ObservableCollection<BranchEntity> destination, DepartmentEntity? department)
+    {
+        destination.Clear();
+        if (department == null) return;
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        foreach (var branch in db.Branches.AsNoTracking().Where(x => x.DepartmentId == department.Id).OrderBy(x => x.Name)) destination.Add(branch);
+    }
+
+    private void LoadSemestersForBranch(ObservableCollection<SemesterEntity> destination, BranchEntity? branch)
+    {
+        destination.Clear();
+        if (branch == null) return;
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        foreach (var semester in db.Semesters.AsNoTracking().Where(x => x.BranchId == branch.Id).OrderBy(x => x.Number)) destination.Add(semester);
+    }
+
+    private void LoadSectionsForSemester(SemesterEntity? semester)
+    {
+        LabBatchSectionList.Clear();
+        if (semester == null) return;
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        foreach (var section in db.Sections.AsNoTracking().Where(x => x.SemesterId == semester.Id).OrderBy(x => x.Name)) LabBatchSectionList.Add(section);
     }
 
     // Academic Year Methods
@@ -341,21 +390,27 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     {
         if (string.IsNullOrWhiteSpace(ProgramName) || string.IsNullOrWhiteSpace(ProgramCode))
         {
-            ProgramMessage = "Program name and code are required.";
+            ProgramMessage = "Branch name and code are required.";
             return;
         }
 
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         if (db.Branches.Any(x => x.Code == ProgramCode.Trim()))
         {
-            ProgramMessage = $"Program code '{ProgramCode}' already exists.";
+            ProgramMessage = $"Branch code '{ProgramCode}' already exists.";
+            return;
+        }
+        if (SelectedBranchDepartment == null)
+        {
+            ProgramMessage = "Select a department for the branch.";
             return;
         }
         db.Branches.Add(new BranchEntity 
         { 
             Name = ProgramName.Trim(), 
             Code = ProgramCode.Trim(),
-            IsActive = true
+            IsActive = true,
+            DepartmentId = SelectedBranchDepartment.Id
         });
         db.SaveChanges();
         ProgramMessage = $"Added '{ProgramName}'.";
@@ -367,7 +422,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     {
         if (SelectedProgram == null)
         {
-            ProgramMessage = "Select a program to toggle.";
+            ProgramMessage = "Select a branch to toggle.";
             return;
         }
 
@@ -386,7 +441,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     {
         if (SelectedProgram == null)
         {
-            ProgramMessage = "Select a program to delete.";
+            ProgramMessage = "Select a branch to delete.";
             return;
         }
 
@@ -396,7 +451,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         {
             if (db.Semesters.Any(x => x.BranchId == branch.Id))
             {
-                ProgramMessage = "Cannot delete a program with semesters.";
+                ProgramMessage = "Cannot delete a branch with semesters.";
                 return;
             }
 
@@ -424,7 +479,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
 
         if (SelectedSemesterBranch == null || SelectedSemesterYear == null)
         {
-            SemesterMessage = "Select a program and academic year for the semester.";
+            SemesterMessage = "Select a department, branch, and academic year for the semester.";
             return;
         }
 
