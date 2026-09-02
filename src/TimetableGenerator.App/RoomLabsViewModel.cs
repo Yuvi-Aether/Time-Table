@@ -106,6 +106,11 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
             Message = "Select a department from the existing Department records.";
             return;
         }
+        if (SelectedRoom != null && SelectedType != PhysicalSpaceType.Cabin && db.Faculty.Any(x => x.CabinRoomId == SelectedRoom.Id))
+        {
+            Message = "This space is assigned as a faculty cabin and cannot be changed to a teaching space.";
+            return;
+        }
         if (SelectedRoom == null)
         {
             db.Rooms.Add(new RoomEntity { Name = number, Building = building, Capacity = capacity, SpaceType = SelectedType, PreferredDepartmentId = preferredDepartmentId, Type = LegacyRoomType(SelectedType), IsLab = SelectedType == PhysicalSpaceType.Lab, IsActive = true });

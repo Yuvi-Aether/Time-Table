@@ -15,7 +15,7 @@
         <TextBlock Text="Preferred Department (optional)" />
         <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedPreferredDepartment}" DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding CanSelectPreferredDepartment}" />
         <TextBlock Text="Cabins do not use a preferred department for teaching allocation." TextWrapping="Wrap" Opacity="0.65" FontSize="12" />
-        <Button Content="Save room / lab" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
+        <Button Content="Save space" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8" Foreground="{DynamicResource SystemAccentColor}" />
       </StackPanel>
       <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" MinWidth="540" MinHeight="300">
