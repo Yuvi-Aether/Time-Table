@@ -79,6 +79,18 @@ public static class ProjectDatabase
             var hasFacultyCabinRoomColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!hasFacultyCabinRoomColumn)
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Faculty\" ADD COLUMN \"CabinRoomId\" TEXT NULL;", cancellationToken);
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Room') WHERE name = 'SpaceType';";
+            var hasRoomSpaceTypeColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasRoomSpaceTypeColumn)
+            {
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Room\" ADD COLUMN \"SpaceType\" INTEGER NOT NULL DEFAULT 0;", cancellationToken);
+                await db.Database.ExecuteSqlRawAsync("UPDATE \"Room\" SET \"SpaceType\" = CASE WHEN \"IsLab\" = 1 THEN 1 ELSE 0 END;", cancellationToken);
+            }
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Room') WHERE name = 'PreferredDepartmentId';";
+            var hasPreferredDepartmentColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasPreferredDepartmentColumn)
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Room\" ADD COLUMN \"PreferredDepartmentId\" TEXT NULL;", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_Room_PreferredDepartmentId\" ON \"Room\" (\"PreferredDepartmentId\");", cancellationToken);
             command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Subjects') WHERE name = 'IsActive';";
             var hasSubjectActiveColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!hasSubjectActiveColumn)

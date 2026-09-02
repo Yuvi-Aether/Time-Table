@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TimetableGenerator.App.RoomLabsView">
+  <Border Margin="28" Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+    <Grid ColumnDefinitions="300,*" ColumnSpacing="22">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Rooms / Labs" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="One master for classrooms, teaching labs, and faculty cabins." TextWrapping="Wrap" Opacity="0.75" />
+        <TextBlock Text="Room/Space No." />
+        <TextBox Text="{Binding RoomSpaceNumber}" Watermark="e.g. CR-101" />
+        <TextBlock Text="Type" />
+        <ComboBox ItemsSource="{Binding SpaceTypes}" SelectedItem="{Binding SelectedType}" />
+        <TextBlock Text="Capacity" />
+        <TextBox Text="{Binding Capacity}" Watermark="e.g. 60" />
+        <TextBlock Text="Preferred Department (optional)" />
+        <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedPreferredDepartment}" DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding CanSelectPreferredDepartment}" />
+        <TextBlock Text="Cabins do not use a preferred department for teaching allocation." TextWrapping="Wrap" Opacity="0.65" FontSize="12" />
+        <Button Content="Save room / lab" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8" Foreground="{DynamicResource SystemAccentColor}" />
+      </StackPanel>
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" MinWidth="540" MinHeight="300">
+        <StackPanel>
+          <TextBlock Text="Physical spaces" FontSize="22" FontWeight="SemiBold" />
+          <TextBlock Text="Select a record to edit it, or toggle whether it is active." Opacity="0.75" />
+        </StackPanel>
+        <Border Grid.Row="1" Height="360" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+          <DataGrid ItemsSource="{Binding Rooms}" SelectedItem="{Binding SelectedRoom}" SelectionMode="Single" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Room/Space No." Binding="{Binding Name}" Width="*" />
+              <DataGridTextColumn Header="Type" Binding="{Binding SpaceType}" Width="100" />
+              <DataGridTextColumn Header="Capacity" Binding="{Binding Capacity}" Width="80" />
+              <DataGridTextColumn Header="Preferred Department" Binding="{Binding PreferredDepartment.Name}" Width="170" />
+              <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="70" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+          <Button Content="Toggle Active" Command="{Binding ToggleActiveCommand}" Padding="12,6" />
+          <Button Content="Delete" Command="{Binding DeleteCommand}" Padding="12,6" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

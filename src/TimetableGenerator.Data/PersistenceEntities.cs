@@ -2,6 +2,9 @@ using TimetableGenerator.Core;
 
 namespace TimetableGenerator.Data;
 
+/// <summary>The physical purpose of a record in the shared Rooms/Labs master.</summary>
+public enum PhysicalSpaceType { Classroom, Lab, Cabin }
+
 public sealed class AcademicYearEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -134,6 +137,14 @@ public sealed class RoomEntity
     public RoomType Type { get; set; }
     public int Capacity { get; set; }
     public bool IsLab { get; set; }
+    /// <summary>
+    /// UI-facing classification for the shared physical-space master. Type and IsLab
+    /// remain for compatibility with the existing timetable model.
+    /// </summary>
+    public PhysicalSpaceType SpaceType { get; set; } = PhysicalSpaceType.Classroom;
+    /// <summary>Optional soft preference only; it is not a teaching-allocation restriction.</summary>
+    public Guid? PreferredDepartmentId { get; set; }
+    public DepartmentEntity? PreferredDepartment { get; set; }
     public bool IsActive { get; set; } = true;
     public bool AllowCombinedLab { get; set; }
     public int? MaximumCombinedStudents { get; set; }

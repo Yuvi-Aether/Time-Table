@@ -31,6 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<FacultyEntity>().HasIndex(x => x.EmployeeCode).IsUnique();
         modelBuilder.Entity<SubjectEntity>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<RoomEntity>().HasIndex(x => x.Name).IsUnique();
+        modelBuilder.Entity<RoomEntity>().HasIndex(x => x.PreferredDepartmentId);
         modelBuilder.Entity<TimePeriodEntity>().HasIndex(x => new { x.Day, x.PeriodNumber }).IsUnique();
         modelBuilder.Entity<FacultySubjectEntity>().HasKey(x => new { x.FacultyId, x.SubjectId });
         modelBuilder.Entity<AvailabilityEntity>().HasIndex(x => new { x.ResourceId, x.TimePeriodId }).IsUnique();
@@ -44,6 +45,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Faculty).WithMany(x => x.Subjects).HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Subject).WithMany(x => x.Faculty).HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<BranchEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<RoomEntity>().HasOne(x => x.PreferredDepartment).WithMany().HasForeignKey(x => x.PreferredDepartmentId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Faculty).WithMany().HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);

@@ -285,6 +285,9 @@ namespace TimetableGenerator.Data.Migrations
                     b.Property<int>("Capacity")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("PreferredDepartmentId")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -300,6 +303,9 @@ namespace TimetableGenerator.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("SpaceType")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
@@ -309,6 +315,8 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("PreferredDepartmentId");
 
                     b.ToTable("Room");
 
@@ -586,6 +594,13 @@ namespace TimetableGenerator.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Building");
+
+                    b.HasOne("TimetableGenerator.Data.DepartmentEntity", "PreferredDepartment")
+                        .WithMany()
+                        .HasForeignKey("PreferredDepartmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("PreferredDepartment");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.SectionEntity", b =>
