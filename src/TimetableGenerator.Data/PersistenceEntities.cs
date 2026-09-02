@@ -28,6 +28,9 @@ public sealed class FacultyEntity
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string EmployeeCode { get; set; }
     public required string Name { get; set; }
+    public string? ShortName { get; set; }
+    /// <summary>Optional future reference to a cabin/office in the Rooms/Labs master.</summary>
+    public Guid? CabinRoomId { get; set; }
     public Guid? DepartmentId { get; set; }
     public DepartmentEntity? Department { get; set; }
     public Guid? BaseBuildingId { get; set; }
