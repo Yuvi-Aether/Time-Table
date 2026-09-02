@@ -2,6 +2,200 @@
 
 ## 0. Mission
 
+## 0A. Current Product Direction — Pre-Solver Implementation Priority
+
+The immediate development priority is to complete the real college configuration, data-entry, and timetable-viewing features BEFORE changing or integrating the production solver.
+
+Do not replace the current demo/sample solver input yet. The application must first have a complete, database-backed setup workflow so the solver can later consume real data without repeatedly changing the UI/data model.
+
+The implementation order is:
+
+1. Academic Year / Department / Program / Semester / Section / Lab Batch
+2. Global Subject Master
+3. Program + Semester → Subject curriculum/usage mapping
+4. Faculty Master
+5. Faculty ↔ Subject assignments
+6. Buildings / Rooms / Labs
+7. Time Periods / working days / breaks
+8. Faculty availability and preferences
+9. Course Offerings
+10. Dashboard and setup-status information
+11. Timetable viewer and all required filtered views
+12. Only then integrate the real database data with the production solver
+
+During this phase, do NOT redesign solver constraints or replace solver demo data unless explicitly requested.
+
+### 0A.1 Subject Master vs Subject Usage
+
+A Subject is a reusable global academic definition. It must NOT be duplicated simply because CE, IT, another department, or another section uses the same subject.
+
+The application must provide a separate curriculum/usage mapping:
+
+```text
+Program / Branch
+        +
+Semester
+        ↓
+Subjects used for this curriculum
+```
+
+Example:
+
+```text
+Computer Engineering + Semester 5
+    ├── Data Structures
+    ├── Operating Systems
+    └── Computer Networks
+
+Information Technology + Semester 5
+    ├── Data Structures
+    ├── Operating Systems
+    └── Web Technologies
+```
+
+The same Subject record may therefore be selected by multiple Program/Semester combinations.
+
+Course Offering remains the actual teaching instance for a specific academic year, program/branch, semester, and section.
+
+### 0A.2 Lab Batch Model
+
+Class sections and lab batches are different concepts.
+
+Example:
+
+```text
+CE-A  (~75–80 students)
+    ├── A1 (~25–30)
+    ├── A2 (~25–30)
+    ├── A3 (~25–30)
+    └── A4 (~25–30)
+
+CE-B  (~75–80 students)
+    ├── B1 (~25–30)
+    ├── B2 (~25–30)
+    ├── B3 (~25–30)
+    └── B4 (~25–30)
+```
+
+A Lab Batch is NOT a permanent merged group.
+
+A lab batch can attend different subjects with different faculty and different labs at different times.
+
+Example:
+
+```text
+A1 → DBMS Lab → Faculty X → Lab 1 → 2 hours
+A1 → Networks Lab → Faculty Y → Lab 2 → 2 hours
+A1 → OS Lab → Faculty Z → Lab 1 → 2 hours
+```
+
+Faculty/resource shortage may cause a temporary shared session such as:
+
+```text
+A1 + B1 → same lab subject → same faculty → same lab → same 2-hour session
+```
+
+This is a session-level scheduling decision, not a permanent A1/B1 merge.
+
+### 0A.3 Session Duration Rules
+
+Unless explicitly overridden by configuration:
+
+- Lecture/Theory = 1 hour / one timetable period
+- Lab/Practical = 2 consecutive hours / two consecutive timetable periods
+- Tutorial = configurable duration, defaulting to the subject configuration
+
+A subject with:
+
+```text
+Lecture = 3 hours/week
+Lab = 2 hours/week
+```
+
+requires:
+
+```text
+3 × 1-hour lecture sessions
++
+1 × 2-hour consecutive lab session
+```
+
+Do not treat the 2-hour lab as two unrelated lab sessions.
+
+### 0A.4 One Global Master Schedule, Multiple Readable Views
+
+The system must generate and maintain ONE authoritative master timetable for the selected scheduling scope.
+
+The UI must then provide filtered/readable views of that same timetable.
+
+Required views:
+
+1. Master Timetable — all departments/programs/semesters/sections/batches
+2. Department-wise Timetable
+3. Program/Branch-wise Timetable
+4. Semester-wise Timetable
+5. Section-wise Timetable
+6. Faculty-wise Timetable
+7. Room-wise Timetable
+8. Lab-wise Timetable
+9. Lab-Batch-wise Timetable
+
+Examples of section views:
+
+```text
+Sem-5 CE-A
+Sem-5 CE-B
+Sem-5 IT-A
+```
+
+A user should be able to select:
+
+```text
+Program → Semester → Section
+```
+
+and receive a clean timetable for that group.
+
+These are views/filters over the master result. Do NOT maintain separate independent timetable datasets for each view.
+
+The master schedule must still be solved globally so shared faculty, rooms, and labs cannot conflict across departments, programs, semesters, sections, or lab batches.
+
+### 0A.5 Timetable Viewer Hierarchy
+
+The preferred navigation is:
+
+```text
+Timetable
+├── Master
+├── Department
+├── Program / Branch
+├── Semester
+├── Section
+├── Faculty
+├── Room
+├── Lab
+└── Lab Batch
+```
+
+Useful filters include:
+
+- Academic Year
+- Department
+- Program / Branch
+- Semester
+- Section
+- Lab Batch
+- Faculty
+- Subject
+- Room / Lab
+- Day
+- Session Type
+
+Filtering must never modify the underlying timetable.
+
+---
+
+
 Build a production-quality cross-platform desktop application that automatically generates a college/university master timetable from faculty, subjects, sections, rooms, time slots, faculty availability, and faculty preferences.
 
 The application must target:
@@ -1893,7 +2087,7 @@ Combined Data Structures Lecture
 
 This should be modeled explicitly rather than treating the sections as the same section.
 
-For MVP, support one section per Course Offering. Design the model so combined groups can be added later.
+A Course Offering normally belongs to one class section. Lab scheduling may additionally target the section's Lab Batches. Combined groups remain an explicit session-level concept and must not turn sections or lab batches into permanent merged entities.
 
 ---
 
@@ -2285,19 +2479,46 @@ Main navigation:
 
 ```text
 Dashboard
-Faculty
-Subjects
-Course Offerings
-Sections
-Rooms
-Buildings
-Time Periods
-Faculty Preferences
+
+Academic Setup
+├── Academic Years
+├── Departments
+├── Programs / Branches
+├── Semesters
+├── Class Sections
+└── Lab Batches
+
+Curriculum
+├── Subject Master
+└── Program / Semester Subjects
+
+People
+├── Faculty
+├── Faculty ↔ Subjects
+└── Faculty Availability / Preferences
+
+Resources
+├── Buildings / Locations
+├── Rooms
+└── Labs
+
+Scheduling Setup
+├── Time Periods
+└── Course Offerings
+
+Timetable
+├── Master
+├── Department-wise
+├── Program / Branch-wise
+├── Semester-wise
+├── Section-wise
+├── Faculty-wise
+├── Room-wise
+├── Lab-wise
+└── Lab-Batch-wise
+
 Generate Timetable
-Master Timetable
-Faculty Timetables
-Section Timetables
-Room Timetables
+Validate
 Workload
 Reports
 Settings
@@ -2307,18 +2528,44 @@ Settings
 
 # 11. Dashboard
 
+The dashboard must read live data from the database and act as an overview of the complete timetable configuration.
+
 Show:
 
 - Active academic year
-- Total faculty
-- Total subjects
-- Total sections
-- Total rooms
+- Departments
+- Programs / Branches
+- Semesters
+- Class sections
+- Lab batches
+- Master subjects
+- Program/Semester subject mappings
+- Faculty
+- Faculty ↔ Subject assignments
+- Buildings / Locations
+- Rooms
+- Labs
+- Time periods
+- Course offerings
 - Total weekly teaching hours
 - Current timetable status
 - Last generation status
 - Number of conflicts
 - Number of unassigned sessions
+
+Also show setup readiness indicators, for example:
+
+```text
+Academic Structure        ✓
+Subjects                  ✓
+Curriculum Mapping        ✓
+Faculty                   ✓
+Faculty ↔ Subjects        ⚠ 3 subjects have no qualified faculty
+Rooms / Labs              ✓
+Time Periods              ✓
+Course Offerings          ⚠ 5 missing faculty assignments
+Timetable                 Not Generated
+```
 
 Buttons:
 
@@ -2329,7 +2576,7 @@ Buttons:
 - Validate
 - Export
 
----
+The dashboard must not maintain duplicate copies of setup data. It is a read-only summary over the authoritative database.
 
 # 12. Faculty Management UI
 
@@ -2364,57 +2611,161 @@ Example:
 
 # 13. Subject Management
 
+Subject is a GLOBAL reusable master entity.
+
+Do NOT create separate Subject records for CE and IT merely because both programs use the subject.
+
 Fields:
 
 - Code
 - Name
-- Department
-- Lecture hours
-- Lab hours
-- Tutorial hours
-- Room requirement
-- Session duration
-- Consecutive requirement
+- Department/category metadata if retained by the existing domain model
+- Lecture hours per week
+- Lab hours per week
+- Tutorial hours per week
+- IsLab
+- Required room type
+- Default session duration
+- Requires consecutive periods
 
 Example:
 
 ```text
-Subject: Data Structures
-Lecture: 3 hours/week
-Lab: 2 hours/week
+Subject Master
+--------------------------------
+CS501 | Data Structures
+CS502 | Operating Systems
+CS503 | Computer Networks
 ```
 
----
+### 13.1 Program / Semester Subject Mapping
+
+Provide a separate UI for selecting which master subjects are used by each Program/Branch + Semester.
+
+Workflow:
+
+```text
+Program / Branch: [ Computer Engineering ▼ ]
+Semester:         [ 5 ▼ ]
+
+Subjects used in this curriculum:
+☑ Data Structures
+☑ Operating Systems
+☑ Computer Networks
+☐ Artificial Intelligence
+
+[ Save Curriculum ]
+```
+
+The same subject may be selected for multiple program/semester combinations.
+
+Do not duplicate the Subject entity to achieve this.
+
+This mapping is used when creating Course Offerings for the sections belonging to that Program/Semester.
+
+### 13.2 Subject Hours
+
+The subject definition may provide defaults, but Course Offering must retain the actual weekly hours used for the specific academic offering.
+
+For example:
+
+```text
+Data Structures
+Lecture: 3
+Lab:     2
+```
+
+means:
+
+```text
+3 × 1-hour lecture sessions
++
+1 × 2-hour consecutive lab session
+```
 
 # 14. Course Offering Management
 
-Allow the administrator to assign:
+Allow the administrator to create the actual teaching requirements for each academic group.
 
-- Subject
+A Course Offering identifies:
+
+- Academic Year
+- Department
+- Program / Branch
+- Semester
 - Section
+- Subject
 - Faculty
 - Required weekly lecture hours
 - Required weekly lab hours
 - Required tutorial hours
+- Active/inactive status
 
-Display faculty compatibility.
+The Subject must normally be selected from the subjects mapped to the selected Program/Branch + Semester.
 
-Only faculty assigned/qualified for a subject should normally be selectable.
+Faculty selection must normally be restricted to Faculty ↔ Subject assignments.
 
----
+### 14.1 Course Offering UI Workflow
 
-# 15. Room Management
+```text
+Academic Year:  [ 2026-27 ▼ ]
+Program:        [ Computer Engineering ▼ ]
+Semester:       [ 5 ▼ ]
+Section:        [ CE-A ▼ ]
 
-Room fields:
+Subject:        [ Data Structures ▼ ]
+Faculty:        [ Prof. Sharma ▼ ]
+
+Lecture Hours:  [ 3 ]
+Lab Hours:      [ 2 ]
+Tutorial Hours: [ 0 ]
+
+[ Save Course Offering ]
+```
+
+### 14.2 Lab Course Offerings
+
+For a lab/practical offering, the system must support the appropriate Lab Batch assignments.
+
+Example:
+
+```text
+CE-A
+  ├── A1 → DBMS Lab
+  ├── A2 → DBMS Lab
+  ├── A3 → DBMS Lab
+  └── A4 → DBMS Lab
+```
+
+A batch may have different subjects, faculty, and labs at different times.
+
+Do not permanently associate a Lab Batch with a single subject/faculty/lab.
+
+### 14.3 Validation
+
+The UI should warn when:
+
+- The selected subject is not mapped to the Program/Semester.
+- The selected faculty is not assigned to the subject.
+- Required weekly hours are invalid.
+- A lab offering lacks an appropriate lab/resource requirement.
+- Section/batch relationships are inconsistent.
+
+# 15. Room and Lab Management
+
+Provide separate, clear management for general rooms and laboratories while allowing a common Room/resource model where the current schema already supports it.
+
+Room/resource fields:
 
 - Name
-- Building
+- Building / Location
 - Type
 - Capacity
 - Lab/non-lab
 - Availability
+- IsActive
 
-Room types should be extensible.
+Room types must be extensible.
 
 Examples:
 
@@ -2424,7 +2775,32 @@ Examples:
 - Physics Lab
 - Seminar Hall
 
----
+### 15.1 Lab-specific settings
+
+Where supported by the data model, laboratories should also support:
+
+- Maximum safe capacity
+- Whether combined lab sessions are allowed
+- Maximum combined students
+- Required equipment/type metadata as needed
+
+A lab must be able to host different subjects and different batches at different times.
+
+Example:
+
+```text
+Lab 1
+09:00-11:00 → CE-A1 → DBMS Lab → Faculty X
+11:00-13:00 → CE-B2 → Networks Lab → Faculty Y
+```
+
+A lab cannot host two simultaneous sessions.
+
+### 15.2 Lab Batch Resource Usage
+
+Lab batches are assigned to lab sessions through Course Offerings/timetable scheduling.
+
+A Lab Batch is not permanently tied to one lab, subject, or faculty member.
 
 # 16. Time Period Configuration
 
@@ -2489,6 +2865,43 @@ X.XX seconds
 ```
 
 ---
+
+# 17A. Pre-Solver Completion Gate
+
+Before replacing demo/sample solver input with database-driven production scheduling, the following features must exist and be usable in the application:
+
+- Academic Year management
+- Department management
+- Program / Branch management
+- Semester management
+- Class Section management
+- Lab Batch management
+- Global Subject Master
+- Program + Semester → Subject mapping
+- Faculty management
+- Faculty ↔ Subject assignment
+- Building / Location management
+- Room management
+- Lab management
+- Time Period management
+- Faculty availability/preferences management
+- Course Offering management
+- Dashboard with live setup status
+- Master timetable viewer foundation
+- Department-wise timetable view
+- Program/Branch-wise timetable view
+- Semester-wise timetable view
+- Section-wise timetable view
+- Faculty-wise timetable view
+- Room-wise timetable view
+- Lab-wise timetable view
+- Lab-Batch-wise timetable view
+
+The solver may continue using its existing deterministic/demo input during this phase.
+
+After this gate is complete, integrate a database-to-solver input adapter so the production solver consumes the authoritative Course Offering, Faculty, Room/Lab, Time Period, availability, and preference data.
+
+Do not duplicate database data inside the solver. Build an explicit input DTO/model projection from the database.
 
 # 18. Solver Design
 
@@ -2717,28 +3130,151 @@ This is a core feature.
 
 # 25. Timetable Views
 
-## Master timetable
+The generated master timetable is the authoritative schedule.
 
-Show:
+Provide the following readable views over the same underlying result:
+
+## 25.1 Master Timetable
+
+Show the entire selected timetable scope.
+
+Columns/cell information should include:
 
 - Day
 - Period
+- Program / Branch
+- Semester
 - Section
+- Lab Batch when applicable
 - Subject
+- Session Type
 - Faculty
+- Room / Lab
+- Duration
+- Combined group indicator when applicable
+
+## 25.2 Department-wise Timetable
+
+Select:
+
+```text
+Department
+```
+
+and show all programs, semesters, sections, and relevant batches in that department.
+
+## 25.3 Program / Branch-wise Timetable
+
+Select:
+
+```text
+Program / Branch
+```
+
+and show all semesters and sections in that program.
+
+## 25.4 Semester-wise Timetable
+
+Select:
+
+```text
+Program / Branch
+Semester
+```
+
+Example:
+
+```text
+Computer Engineering
+Semester 5
+```
+
+Show all sections belonging to that program/semester.
+
+## 25.5 Section-wise Timetable
+
+Select:
+
+```text
+Program / Branch
+Semester
+Section
+```
+
+Examples:
+
+```text
+Sem-5 CE-A
+Sem-5 CE-B
+Sem-5 IT-A
+```
+
+This view should be optimized for readability as a student/class timetable.
+
+## 25.6 Faculty Timetable
+
+Filter by faculty and show all sessions taught by that faculty across the complete master timetable.
+
+## 25.7 Room Timetable
+
+Filter by room and show all bookings across the complete master timetable.
+
+## 25.8 Lab Timetable
+
+Filter by laboratory and show all lab sessions using that lab.
+
+## 25.9 Lab-Batch Timetable
+
+Filter by:
+
+```text
+Program → Semester → Section → Lab Batch
+```
+
+Example:
+
+```text
+CE → Semester 5 → CE-A → A1
+```
+
+Show the batch's actual lab subject, faculty, lab, day, time, and duration.
+
+## 25.10 Filters
+
+Support:
+
+- Academic Year
+- Department
+- Program / Branch
+- Semester
+- Section
+- Lab Batch
+- Faculty
+- Subject
 - Room
+- Lab
+- Day
+- Session Type
 
-## Faculty timetable
+Filters only change the displayed view. They must not modify the underlying timetable.
 
-Filter by faculty.
+## 25.11 One Authoritative Timetable
 
-## Section timetable
+Do NOT create separate independent timetable datasets for department, semester, section, faculty, room, or lab views.
 
-Filter by section.
+Use:
 
-## Room timetable
+```text
+                 MASTER TIMETABLE
+                        ↓
+       ┌────────┬───────┼───────┬────────┐
+       ↓        ↓       ↓       ↓        ↓
+ Department  Program  Semester Section Faculty
+       ↓
+    Room / Lab / Lab Batch views
+```
 
-Filter by room.
+All views must remain consistent because they are projections/filters of the same master result.
 
 Provide:
 
@@ -2746,8 +3282,6 @@ Provide:
 - Filter
 - Print
 - Export
-
----
 
 # 26. Visual Conflict Indicators
 

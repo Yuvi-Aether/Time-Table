@@ -109,7 +109,8 @@
 
             <Border Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"
                     CornerRadius="10"
-                    Padding="20">
+                    Padding="20"
+                    IsVisible="False">
 
                 <Grid ColumnDefinitions="330,*"
                       ColumnSpacing="22"

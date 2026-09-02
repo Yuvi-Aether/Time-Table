@@ -36,7 +36,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         modelBuilder.Entity<FacultyEntity>().ToTable(t => t.HasCheckConstraint("CK_Faculty_LoadRange", "MinimumWeeklyHours <= TargetWeeklyHours AND TargetWeeklyHours <= MaximumWeeklyHours"));
         modelBuilder.Entity<SectionEntity>().ToTable(t => t.HasCheckConstraint("CK_Section_Capacity", "Capacity > 0"));
-        modelBuilder.Entity<LabBatchEntity>().ToTable(t => t.HasCheckConstraint("CK_LabBatch_Capacity", "Capacity > 0"));
+        modelBuilder.Entity<LabBatchEntity>().ToTable("LabBatch", t => t.HasCheckConstraint("CK_LabBatch_Capacity", "Capacity > 0"));
         modelBuilder.Entity<RoomEntity>().ToTable(t => t.HasCheckConstraint("CK_Room_Capacity", "Capacity > 0"));
         modelBuilder.Entity<CourseOfferingEntity>().ToTable(t => t.HasCheckConstraint("CK_Offering_Hours", "LectureHours >= 0 AND LabHours >= 0 AND TutorialHours >= 0"));
 
