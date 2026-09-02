@@ -1,0 +1,59 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace TimetableGenerator.Data;
+
+/// <summary>SQLite persistence boundary for a single timetable project.</summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<AcademicYearEntity> AcademicYears => Set<AcademicYearEntity>();
+    public DbSet<DepartmentEntity> Departments => Set<DepartmentEntity>();
+    public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
+    public DbSet<BranchEntity> Branches => Set<BranchEntity>();
+    public DbSet<SemesterEntity> Semesters => Set<SemesterEntity>();
+    public DbSet<SectionEntity> Sections => Set<SectionEntity>();
+    public DbSet<LabBatchEntity> LabBatches => Set<LabBatchEntity>();
+    public DbSet<FacultyEntity> Faculty => Set<FacultyEntity>();
+    public DbSet<SubjectEntity> Subjects => Set<SubjectEntity>();
+    public DbSet<FacultySubjectEntity> FacultySubjects => Set<FacultySubjectEntity>();
+    public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
+    public DbSet<TimePeriodEntity> TimePeriods => Set<TimePeriodEntity>();
+    public DbSet<CourseOfferingEntity> CourseOfferings => Set<CourseOfferingEntity>();
+    public DbSet<AvailabilityEntity> Availability => Set<AvailabilityEntity>();
+    public DbSet<TimetableEntryEntity> TimetableEntries => Set<TimetableEntryEntity>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<AcademicYearEntity>().HasIndex(x => x.Name).IsUnique();
+        modelBuilder.Entity<DepartmentEntity>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<BuildingEntity>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<FacultyEntity>().HasIndex(x => x.EmployeeCode).IsUnique();
+        modelBuilder.Entity<SubjectEntity>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<RoomEntity>().HasIndex(x => x.Name).IsUnique();
+        modelBuilder.Entity<TimePeriodEntity>().HasIndex(x => new { x.Day, x.PeriodNumber }).IsUnique();
+        modelBuilder.Entity<FacultySubjectEntity>().HasKey(x => new { x.FacultyId, x.SubjectId });
+        modelBuilder.Entity<AvailabilityEntity>().HasIndex(x => new { x.ResourceId, x.TimePeriodId }).IsUnique();
+
+        modelBuilder.Entity<FacultyEntity>().ToTable(t => t.HasCheckConstraint("CK_Faculty_LoadRange", "MinimumWeeklyHours <= TargetWeeklyHours AND TargetWeeklyHours <= MaximumWeeklyHours"));
+        modelBuilder.Entity<SectionEntity>().ToTable(t => t.HasCheckConstraint("CK_Section_Capacity", "Capacity > 0"));
+        modelBuilder.Entity<LabBatchEntity>().ToTable(t => t.HasCheckConstraint("CK_LabBatch_Capacity", "Capacity > 0"));
+        modelBuilder.Entity<RoomEntity>().ToTable(t => t.HasCheckConstraint("CK_Room_Capacity", "Capacity > 0"));
+        modelBuilder.Entity<CourseOfferingEntity>().ToTable(t => t.HasCheckConstraint("CK_Offering_Hours", "LectureHours >= 0 AND LabHours >= 0 AND TutorialHours >= 0"));
+
+        modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Faculty).WithMany(x => x.Subjects).HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Subject).WithMany(x => x.Faculty).HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<BranchEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Faculty).WithMany().HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.AcademicYear).WithMany().HasForeignKey(x => x.AcademicYearId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<LabBatchEntity>().HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<LabBatchEntity>().HasIndex(x => new { x.SectionId, x.Name }).IsUnique();
+        
+        modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.CourseOffering).WithMany().HasForeignKey(x => x.CourseOfferingId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.StartTimePeriod).WithMany().HasForeignKey(x => x.StartTimePeriodId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TimetableEntryEntity>().HasIndex(x => new { x.CourseOfferingId, x.SessionType, x.StartTimePeriodId }).IsUnique(false);
+        modelBuilder.Entity<TimetableEntryEntity>().ToTable(t => t.HasCheckConstraint("CK_TimetableEntry_Duration", "Duration > 0"));
+    }
+}

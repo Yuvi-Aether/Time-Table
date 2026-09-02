@@ -1,0 +1,174 @@
+using TimetableGenerator.Core;
+
+namespace TimetableGenerator.Data;
+
+public sealed class AcademicYearEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public sealed class DepartmentEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public required string Code { get; set; }
+}
+
+public sealed class BuildingEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public required string Code { get; set; }
+}
+
+public sealed class FacultyEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string EmployeeCode { get; set; }
+    public required string Name { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public DepartmentEntity? Department { get; set; }
+    public Guid? BaseBuildingId { get; set; }
+    public BuildingEntity? BaseBuilding { get; set; }
+    public int MinimumWeeklyHours { get; set; }
+    public int TargetWeeklyHours { get; set; }
+    public int MaximumWeeklyHours { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<FacultySubjectEntity> Subjects { get; } = [];
+}
+
+public sealed class SubjectEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Code { get; set; }
+    public required string Name { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public DepartmentEntity? Department { get; set; }
+    public int LectureHoursPerWeek { get; set; }
+    public int LabHoursPerWeek { get; set; }
+    public int TutorialHoursPerWeek { get; set; }
+    public RoomType? RequiredRoomType { get; set; }
+    public int DefaultSessionDuration { get; set; } = 1;
+    public bool RequiresConsecutivePeriods { get; set; }
+    public List<FacultySubjectEntity> Faculty { get; } = [];
+}
+
+public sealed class FacultySubjectEntity
+{
+    public Guid FacultyId { get; set; }
+    public FacultyEntity Faculty { get; set; } = null!;
+    public Guid SubjectId { get; set; }
+    public SubjectEntity Subject { get; set; } = null!;
+}
+
+public sealed class BranchEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public required string Code { get; set; }
+    // Kept for compatibility with existing data. A program may optionally be
+    // associated with an organisational department, but it is not its parent
+    // in the timetable setup hierarchy.
+    public Guid? DepartmentId { get; set; }
+    public DepartmentEntity? Department { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class SemesterEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public int Number { get; set; }
+    public Guid BranchId { get; set; }
+    public BranchEntity Branch { get; set; } = null!;
+    public Guid AcademicYearId { get; set; }
+    public AcademicYearEntity AcademicYear { get; set; } = null!;
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class SectionEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public Guid SemesterId { get; set; }
+    public SemesterEntity Semester { get; set; } = null!;
+    public int Capacity { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+/// <summary>A small practical batch belonging to one large class section.</summary>
+public sealed class LabBatchEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid SectionId { get; set; }
+    public SectionEntity Section { get; set; } = null!;
+    public required string Name { get; set; }
+    public int Capacity { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class RoomEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Name { get; set; }
+    public Guid BuildingId { get; set; }
+    public BuildingEntity Building { get; set; } = null!;
+    public RoomType Type { get; set; }
+    public int Capacity { get; set; }
+    public bool IsLab { get; set; }
+    public bool IsActive { get; set; } = true;
+    public bool AllowCombinedLab { get; set; }
+    public int? MaximumCombinedStudents { get; set; }
+}
+
+public sealed class TimePeriodEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public required string Day { get; set; }
+    public int PeriodNumber { get; set; }
+    public TimeOnly StartTime { get; set; }
+    public TimeOnly EndTime { get; set; }
+    public bool IsBreak { get; set; }
+}
+
+public sealed class CourseOfferingEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid AcademicYearId { get; set; }
+    public AcademicYearEntity AcademicYear { get; set; } = null!;
+    public Guid SubjectId { get; set; }
+    public SubjectEntity Subject { get; set; } = null!;
+    public Guid SectionId { get; set; }
+    public SectionEntity Section { get; set; } = null!;
+    public Guid FacultyId { get; set; }
+    public FacultyEntity Faculty { get; set; } = null!;
+    public int LectureHours { get; set; }
+    public int LabHours { get; set; }
+    public int TutorialHours { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class AvailabilityEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid ResourceId { get; set; }
+    public Guid TimePeriodId { get; set; }
+    public AvailabilityType Type { get; set; }
+}
+
+public sealed class TimetableEntryEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid CourseOfferingId { get; set; }
+    public CourseOfferingEntity CourseOffering { get; set; } = null!;
+    public Guid RoomId { get; set; }
+    public RoomEntity Room { get; set; } = null!;
+    public Guid StartTimePeriodId { get; set; }
+    public TimePeriodEntity StartTimePeriod { get; set; } = null!;
+    public int Duration { get; set; }
+    public SessionType SessionType { get; set; }
+    public bool IsLocked { get; set; }
+    public required string Source { get; set; } = "Generated";
+}

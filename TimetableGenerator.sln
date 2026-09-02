@@ -1,0 +1,42 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TimetableGenerator.Core", "src\TimetableGenerator.Core\TimetableGenerator.Core.csproj", "{1A1E77A1-8B85-4E31-8BF1-72EC358E9B36}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TimetableGenerator.Solver", "src\TimetableGenerator.Solver\TimetableGenerator.Solver.csproj", "{B995B1B4-21C0-4BCE-B1C2-FB5B22D93727}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TimetableGenerator.Data", "src\TimetableGenerator.Data\TimetableGenerator.Data.csproj", "{7E071FA6-02CB-4CB3-A2A8-39A18BDFD0CF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TimetableGenerator.App", "src\TimetableGenerator.App\TimetableGenerator.App.csproj", "{D681A69F-B014-49C2-9C9C-285091151B78}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TimetableGenerator.Solver.Tests", "tests\TimetableGenerator.Solver.Tests\TimetableGenerator.Solver.Tests.csproj", "{C3CC1DDC-9C22-4EA8-BE65-9604A11EF12A}"
+EndProject
+Global
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {1A1E77A1-8B85-4E31-8BF1-72EC358E9B36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {1A1E77A1-8B85-4E31-8BF1-72EC358E9B36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {1A1E77A1-8B85-4E31-8BF1-72EC358E9B36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {1A1E77A1-8B85-4E31-8BF1-72EC358E9B36}.Release|Any CPU.Build.0 = Release|Any CPU
+    {B995B1B4-21C0-4BCE-B1C2-FB5B22D93727}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {B995B1B4-21C0-4BCE-B1C2-FB5B22D93727}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {B995B1B4-21C0-4BCE-B1C2-FB5B22D93727}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {B995B1B4-21C0-4BCE-B1C2-FB5B22D93727}.Release|Any CPU.Build.0 = Release|Any CPU
+    {7E071FA6-02CB-4CB3-A2A8-39A18BDFD0CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {7E071FA6-02CB-4CB3-A2A8-39A18BDFD0CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {7E071FA6-02CB-4CB3-A2A8-39A18BDFD0CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {7E071FA6-02CB-4CB3-A2A8-39A18BDFD0CF}.Release|Any CPU.Build.0 = Release|Any CPU
+    {D681A69F-B014-49C2-9C9C-285091151B78}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {D681A69F-B014-49C2-9C9C-285091151B78}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {D681A69F-B014-49C2-9C9C-285091151B78}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {D681A69F-B014-49C2-9C9C-285091151B78}.Release|Any CPU.Build.0 = Release|Any CPU
+    {C3CC1DDC-9C22-4EA8-BE65-9604A11EF12A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {C3CC1DDC-9C22-4EA8-BE65-9604A11EF12A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {C3CC1DDC-9C22-4EA8-BE65-9604A11EF12A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {C3CC1DDC-9C22-4EA8-BE65-9604A11EF12A}.Release|Any CPU.Build.0 = Release|Any CPU
+  EndGlobalSection
+EndGlobal

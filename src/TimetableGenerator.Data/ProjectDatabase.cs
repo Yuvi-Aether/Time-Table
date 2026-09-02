@@ -1,0 +1,77 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace TimetableGenerator.Data;
+
+public static class ProjectDatabase
+{
+    public static string DefaultDatabasePath
+    {
+        get
+        {
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TimetableGenerator");
+            Directory.CreateDirectory(directory);
+            return Path.Combine(directory, "timetable.db");
+        }
+    }
+
+    /// <summary>Creates options for a project-local SQLite database.</summary>
+    public static DbContextOptions<AppDbContext> CreateOptions(string databasePath) =>
+        new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={databasePath};Foreign Keys=True").Options;
+
+    /// <summary>Creates the database schema. Future schema changes should use EF migrations.</summary>
+    public static async Task InitializeAsync(string databasePath, CancellationToken cancellationToken = default)
+    {
+        await using var db = new AppDbContext(CreateOptions(databasePath));
+        await db.Database.EnsureCreatedAsync(cancellationToken);
+        await UpgradeLegacySchemaAsync(db, cancellationToken);
+    }
+
+    /// <summary>
+    /// Upgrades databases created before migrations were introduced. New databases
+    /// are already current after EnsureCreated; old databases are upgraded in-place.
+    /// </summary>
+    private static async Task UpgradeLegacySchemaAsync(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var connection = db.Database.GetDbConnection();
+        await connection.OpenAsync(cancellationToken);
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA table_info('Branch');";
+            var departmentIsRequired = false;
+            {
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    if (string.Equals(reader.GetString(1), "DepartmentId", StringComparison.Ordinal) && reader.GetInt64(3) == 1)
+                        departmentIsRequired = true;
+                }
+            }
+
+            if (departmentIsRequired)
+            {
+                // SQLite requires rebuilding the table to make an existing column nullable.
+                await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF;", cancellationToken);
+                try
+                {
+                    await db.Database.ExecuteSqlRawAsync("CREATE TABLE \"__BranchUpgrade\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_Branch\" PRIMARY KEY, \"Name\" TEXT NOT NULL, \"Code\" TEXT NOT NULL, \"DepartmentId\" TEXT NULL, \"IsActive\" INTEGER NOT NULL DEFAULT 1, CONSTRAINT \"FK_Branch_Department_DepartmentId\" FOREIGN KEY (\"DepartmentId\") REFERENCES \"Department\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+                    await db.Database.ExecuteSqlRawAsync("INSERT INTO \"__BranchUpgrade\" (\"Id\", \"Name\", \"Code\", \"DepartmentId\", \"IsActive\") SELECT \"Id\", \"Name\", \"Code\", \"DepartmentId\", \"IsActive\" FROM \"Branch\";", cancellationToken);
+                    await db.Database.ExecuteSqlRawAsync("DROP TABLE \"Branch\";", cancellationToken);
+                    await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"__BranchUpgrade\" RENAME TO \"Branch\";", cancellationToken);
+                    await db.Database.ExecuteSqlRawAsync("CREATE INDEX \"IX_Branch_DepartmentId\" ON \"Branch\" (\"DepartmentId\");", cancellationToken);
+                }
+                finally
+                {
+                    await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;", cancellationToken);
+                }
+            }
+
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"LabBatch\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_LabBatch\" PRIMARY KEY, \"SectionId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, \"Capacity\" INTEGER NOT NULL, \"IsActive\" INTEGER NOT NULL, CONSTRAINT \"CK_LabBatch_Capacity\" CHECK (Capacity > 0), CONSTRAINT \"FK_LabBatch_Section_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Section\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_LabBatch_SectionId_Name\" ON \"LabBatch\" (\"SectionId\", \"Name\");", cancellationToken);
+        }
+        finally
+        {
+            await connection.CloseAsync();
+        }
+    }
+}

@@ -1,0 +1,30 @@
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.csproj.AssemblyReference.cache
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.AssemblyInfoInputs.cache
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.AssemblyInfo.cs
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.csproj.CoreCompileInputs.cache
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.deps.json
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.pdb
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Core.dll
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Core.pdb
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\Timetabl.21621757.Up2Date
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\refint\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.pdb
+C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\ref\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.pdb
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Core.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Core.pdb
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.csproj.AssemblyReference.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.AssemblyInfoInputs.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.AssemblyInfo.cs
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.csproj.CoreCompileInputs.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\Timetabl.21621757.Up2Date
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\refint\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.pdb
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\ref\TimetableGenerator.Solver.dll

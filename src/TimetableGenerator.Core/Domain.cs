@@ -1,0 +1,50 @@
+namespace TimetableGenerator.Core;
+
+public enum RoomType { Classroom, ComputerLab, ElectronicsLab, PhysicsLab, SeminarHall }
+public enum SessionType { Lecture, Lab, Tutorial }
+public enum AvailabilityType { Available, Unavailable, Preferred, Avoid }
+
+public sealed record Faculty(Guid Id, string EmployeeCode, string Name, int MinimumWeeklyHours, int TargetWeeklyHours, int MaximumWeeklyHours, bool IsActive = true);
+public sealed record Section(Guid Id, string Name, int Capacity, bool IsActive = true);
+public sealed record Room(Guid Id, string Name, RoomType Type, int Capacity, bool IsLab, bool IsActive = true);
+public sealed record Subject(Guid Id, string Code, string Name, int DefaultSessionDuration, bool RequiresConsecutivePeriods, RoomType? RequiredRoomType = null);
+public sealed record CourseOffering(Guid Id, Subject Subject, Section Section, Faculty Faculty, int LectureHours, int LabHours, int TutorialHours);
+public sealed record TimePeriod(Guid Id, string Day, int PeriodNumber, TimeOnly StartTime, TimeOnly EndTime, bool IsBreak = false)
+{
+    public string Label => $"{Day} P{PeriodNumber} ({StartTime:HH\\:mm}-{EndTime:HH\\:mm})";
+}
+
+public sealed record Availability(Guid ResourceId, Guid TimePeriodId, AvailabilityType Type);
+public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room, TimePeriod StartPeriod, int Duration, SessionType SessionType, bool IsLocked = false, string Source = "Generated")
+{
+    public Faculty Faculty => Offering.Faculty;
+    public Section Section => Offering.Section;
+    public Subject Subject => Offering.Subject;
+}
+
+public sealed class TimetableProblem
+{
+    public required IReadOnlyList<Faculty> Faculty { get; init; }
+    public required IReadOnlyList<Room> Rooms { get; init; }
+    public required IReadOnlyList<TimePeriod> Periods { get; init; }
+    public required IReadOnlyList<CourseOffering> Offerings { get; init; }
+    public IReadOnlyList<Availability> FacultyAvailability { get; init; } = [];
+    public IReadOnlyList<Availability> RoomAvailability { get; init; } = [];
+    public IReadOnlyList<Availability> SectionAvailability { get; init; } = [];
+    public IReadOnlyList<TimetableEntry> LockedEntries { get; init; } = [];
+}
+
+public sealed record ValidationIssue(string Code, string Message, bool IsError = true);
+public sealed class ValidationResult
+{
+    public List<ValidationIssue> Issues { get; } = [];
+    public bool IsValid => Issues.All(x => !x.IsError);
+    public void Error(string code, string message) => Issues.Add(new ValidationIssue(code, message));
+    public void Warning(string code, string message) => Issues.Add(new ValidationIssue(code, message, false));
+}
+
+public sealed class WorkloadCalculator
+{
+    public static int WeeklyHours(Faculty faculty, IEnumerable<TimetableEntry> entries) => entries.Where(x => x.Faculty.Id == faculty.Id).Sum(x => x.Duration);
+    public static IReadOnlyDictionary<string, int> DailyHours(Faculty faculty, IEnumerable<TimetableEntry> entries) => entries.Where(x => x.Faculty.Id == faculty.Id).GroupBy(x => x.StartPeriod.Day).ToDictionary(x => x.Key, x => x.Sum(y => y.Duration));
+}
