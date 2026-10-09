@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using TimetableGenerator.Core;
 using TimetableGenerator.Data;
 
@@ -78,6 +79,18 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     }
 
     private void Save()
+    {
+        try
+        {
+            SaveRoom();
+        }
+        catch (Exception ex) when (ex is DbUpdateException or SqliteException or InvalidOperationException)
+        {
+            Message = $"Could not save '{RoomSpaceNumber.Trim()}': {ex.GetBaseException().Message}";
+        }
+    }
+
+    private void SaveRoom()
     {
         if (string.IsNullOrWhiteSpace(RoomSpaceNumber)) { Message = "Room/Space No. is required."; return; }
         if (!int.TryParse(Capacity, out var capacity) || capacity <= 0) { Message = "Capacity must be a whole number greater than 0."; return; }
@@ -169,8 +182,10 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         SelectedPreferredDepartment = null;
     }
 
-    private static RoomType LegacyRoomType(PhysicalSpaceType type) =>
-        type == PhysicalSpaceType.Lab ? RoomType.ComputerLab : RoomType.Classroom;
+    private static RoomType LegacyRoomType(PhysicalSpaceType type)
+    {
+        return type == PhysicalSpaceType.Lab ? RoomType.ComputerLab : RoomType.Classroom;
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
@@ -178,13 +193,22 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         field = value;
         OnPropertyChanged(propertyName);
     }
-    private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+    {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
 
     private sealed class DelegateCommand(Action execute) : ICommand
     {
         public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter) => true;
-        public void Execute(object? parameter) => execute();
+        public bool CanExecute(object? parameter)
+        {
+            return true;
+        }
+
+        public void Execute(object? parameter)
+        {
+            execute();
+        }
     }
 }

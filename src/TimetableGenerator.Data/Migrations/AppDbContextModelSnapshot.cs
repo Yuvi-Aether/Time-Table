@@ -36,7 +36,7 @@ namespace TimetableGenerator.Data.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("AcademicYear");
+                    b.ToTable("AcademicYears");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.AvailabilityEntity", b =>
@@ -88,7 +88,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("DepartmentId");
 
-                    b.ToTable("Branch");
+                    b.ToTable("Branches");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.LabBatchEntity", b =>
@@ -135,7 +135,7 @@ namespace TimetableGenerator.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Building");
+                    b.ToTable("Buildings");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.CourseOfferingEntity", b =>
@@ -180,7 +180,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("SubjectId");
 
-                    b.ToTable("CourseOffering");
+                    b.ToTable("CourseOfferings");
 
                     b.HasCheckConstraint("CK_Offering_Hours", "LectureHours >= 0 AND LabHours >= 0 AND TutorialHours >= 0");
                 });
@@ -204,7 +204,7 @@ namespace TimetableGenerator.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("Department");
+                    b.ToTable("Departments");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.FacultyEntity", b =>
@@ -267,7 +267,32 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("SubjectId");
 
-                    b.ToTable("FacultySubject");
+                    b.ToTable("FacultySubjects");
+                });
+
+            modelBuilder.Entity("TimetableGenerator.Data.DepartmentLabZonePreferenceEntity", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("DepartmentId").HasColumnType("TEXT");
+                    b.Property<string>("ZonePrefix").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("DepartmentId").IsUnique();
+                    b.ToTable("DepartmentLabZonePreference");
+                });
+
+            modelBuilder.Entity("TimetableGenerator.Data.SectionLectureRoomPreferenceEntity", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<Guid>("DepartmentId").HasColumnType("TEXT");
+                    b.Property<Guid>("RoomId").HasColumnType("TEXT");
+                    b.Property<Guid>("SectionId").HasColumnType("TEXT");
+                    b.Property<Guid>("SemesterId").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("DepartmentId", "SemesterId", "SectionId").IsUnique();
+                    b.HasIndex("RoomId");
+                    b.HasIndex("SectionId");
+                    b.HasIndex("SemesterId");
+                    b.ToTable("SectionLectureRoomPreference");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.RoomEntity", b =>
@@ -348,7 +373,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("SemesterId");
 
-                    b.ToTable("Section");
+                    b.ToTable("Sections");
 
                     b.HasCheckConstraint("CK_Section_Capacity", "Capacity > 0");
                 });
@@ -383,7 +408,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("BranchId");
 
-                    b.ToTable("Semester");
+                    b.ToTable("Semesters");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.SubjectEntity", b =>
@@ -435,7 +460,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("DepartmentId");
 
-                    b.ToTable("Subject");
+                    b.ToTable("Subjects");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.TimePeriodEntity", b =>
@@ -465,7 +490,7 @@ namespace TimetableGenerator.Data.Migrations
                     b.HasIndex("Day", "PeriodNumber")
                         .IsUnique();
 
-                    b.ToTable("TimePeriod");
+                    b.ToTable("TimePeriods");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.TimetableEntryEntity", b =>
@@ -504,7 +529,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("StartTimePeriodId");
 
-                    b.ToTable("TimetableEntry");
+                    b.ToTable("TimetableEntries");
 
                     b.HasCheckConstraint("CK_TimetableEntry_Duration", "Duration > 0");
                 });
@@ -583,6 +608,28 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.Navigation("Faculty");
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("TimetableGenerator.Data.DepartmentLabZonePreferenceEntity", b =>
+                {
+                    b.HasOne("TimetableGenerator.Data.DepartmentEntity", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("TimetableGenerator.Data.SectionLectureRoomPreferenceEntity", b =>
+                {
+                    b.HasOne("TimetableGenerator.Data.DepartmentEntity", "Department").WithMany().HasForeignKey("DepartmentId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("TimetableGenerator.Data.RoomEntity", "Room").WithMany().HasForeignKey("RoomId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("TimetableGenerator.Data.SectionEntity", "Section").WithMany().HasForeignKey("SectionId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.HasOne("TimetableGenerator.Data.SemesterEntity", "Semester").WithMany().HasForeignKey("SemesterId").OnDelete(DeleteBehavior.Restrict).IsRequired();
+                    b.Navigation("Department");
+                    b.Navigation("Room");
+                    b.Navigation("Section");
+                    b.Navigation("Semester");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.RoomEntity", b =>

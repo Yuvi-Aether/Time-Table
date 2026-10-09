@@ -1054,3 +1054,8 @@ C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.App\obj\Debug\
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.App\obj\Debug\net10.0\TimetableGenerator.App.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.App\obj\Debug\net10.0\TimetableGenerator.App.genruntimeconfig.cache
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.App\obj\Debug\net10.0\ref\TimetableGenerator.App.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.exe
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.runtimeconfig.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.pdb

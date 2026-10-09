@@ -12,7 +12,7 @@ namespace TimetableGenerator.Data.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "TimetableEntry",
+                name: "TimetableEntries",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "TEXT", nullable: false),
@@ -26,41 +26,41 @@ namespace TimetableGenerator.Data.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_TimetableEntry", x => x.Id);
+                    table.PrimaryKey("PK_TimetableEntries", x => x.Id);
                     table.CheckConstraint("CK_TimetableEntry_Duration", "Duration > 0");
                     table.ForeignKey(
-                        name: "FK_TimetableEntry_CourseOffering_CourseOfferingId",
+                        name: "FK_TimetableEntries_CourseOfferings_CourseOfferingId",
                         column: x => x.CourseOfferingId,
-                        principalTable: "CourseOffering",
+                        principalTable: "CourseOfferings",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_TimetableEntry_Room_RoomId",
+                        name: "FK_TimetableEntries_Room_RoomId",
                         column: x => x.RoomId,
                         principalTable: "Room",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_TimetableEntry_TimePeriod_StartTimePeriodId",
+                        name: "FK_TimetableEntries_TimePeriods_StartTimePeriodId",
                         column: x => x.StartTimePeriodId,
-                        principalTable: "TimePeriod",
+                        principalTable: "TimePeriods",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateIndex(
                 name: "IX_TimetableEntry_CourseOfferingId_SessionType_StartTimePeriodId",
-                table: "TimetableEntry",
+                table: "TimetableEntries",
                 columns: ["CourseOfferingId", "SessionType", "StartTimePeriodId"]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_TimetableEntry_RoomId",
-                table: "TimetableEntry",
+                table: "TimetableEntries",
                 column: "RoomId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TimetableEntry_StartTimePeriodId",
-                table: "TimetableEntry",
+                table: "TimetableEntries",
                 column: "StartTimePeriodId");
         }
 
@@ -68,7 +68,7 @@ namespace TimetableGenerator.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "TimetableEntry");
+                name: "TimetableEntries");
         }
     }
 }

@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TimetableGenerator.App.RoomAllocationPreferencesView">
+  <ScrollViewer>
+    <StackPanel Margin="28" Spacing="18">
+      <TextBlock Text="Room Allocation Preferences" FontSize="24" FontWeight="SemiBold" />
+      <TextBlock Text="These are preferences for later timetable allocation; they do not change the current solver." Opacity="0.75" TextWrapping="Wrap" />
+
+      <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+        <Grid ColumnDefinitions="290,*" ColumnSpacing="22">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Lecture Room Preference" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="Department" />
+            <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedLectureDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <TextBlock Text="Semester" />
+            <ComboBox ItemsSource="{Binding LectureSemesters}" SelectedItem="{Binding SelectedLectureSemester}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <TextBlock Text="Class Section" />
+            <ComboBox ItemsSource="{Binding LectureSections}" SelectedItem="{Binding SelectedLectureSection}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <TextBlock Text="Preferred Classroom" />
+            <ComboBox ItemsSource="{Binding ClassroomRooms}" SelectedItem="{Binding SelectedClassroom}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <Button Content="Save lecture preference" Command="{Binding SaveLecturePreferenceCommand}" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding LectureMessage}" TextWrapping="Wrap" Opacity="0.8" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="8">
+            <TextBlock Text="Section Lecture Room Preferences" FontSize="18" FontWeight="SemiBold" />
+            <DataGrid Height="280" ItemsSource="{Binding LecturePreferences}" SelectedItem="{Binding SelectedLecturePreference}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Semester.Name}" Width="*" /><DataGridTextColumn Header="Section" Binding="{Binding Section.Name}" Width="*" /><DataGridTextColumn Header="Preferred Classroom" Binding="{Binding Room.Name}" Width="*" /></DataGrid.Columns></DataGrid>
+            <Button Content="Delete selected lecture preference" Command="{Binding DeleteLecturePreferenceCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+        <Grid ColumnDefinitions="290,*" ColumnSpacing="22">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Lab Zone Preference" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="Department" />
+            <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedLabZoneDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+            <TextBlock Text="Room-number prefix / zone" />
+            <TextBox Text="{Binding LabZonePrefix}" Watermark="e.g. 81" />
+            <Button Content="Save lab zone" Command="{Binding SaveLabZonePreferenceCommand}" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding LabZoneMessage}" TextWrapping="Wrap" Opacity="0.8" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="8">
+            <TextBlock Text="Department Lab Zone Preferences" FontSize="18" FontWeight="SemiBold" />
+            <DataGrid Height="190" ItemsSource="{Binding LabZonePreferences}" SelectedItem="{Binding SelectedLabZonePreference}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Zone Prefix" Binding="{Binding ZonePrefix}" Width="*" /></DataGrid.Columns></DataGrid>
+            <Button Content="Delete selected lab zone" Command="{Binding DeleteLabZonePreferenceCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

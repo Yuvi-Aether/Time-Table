@@ -158,12 +158,14 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
 
         _viewModel.AddProgramCommand.Execute(null);
 
-        Assert.Equal("Program name and code are required.", _viewModel.ProgramMessage);
+        Assert.Equal("Branch name and code are required.", _viewModel.ProgramMessage);
     }
 
     [Fact]
-    public void AddProgramSucceedsWithoutDepartment()
+    public void AddProgramSucceedsWithDepartment()
     {
+        var department = CreateDepartmentForBranch();
+        _viewModel.SelectedBranchDepartment = department;
         _viewModel.ProgramName = "Computer Engineering";
         _viewModel.ProgramCode = "CE";
 
@@ -171,7 +173,7 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
 
         Assert.Contains("Added", _viewModel.ProgramMessage);
         Assert.Single(_viewModel.Programs);
-        Assert.Null(_viewModel.Programs.Single().DepartmentId);
+        Assert.Equal(department.Id, _viewModel.Programs.Single().DepartmentId);
     }
 
     [Fact]
@@ -209,10 +211,13 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.AcademicYearName = "2025-26";
         _viewModel.AddAcademicYearCommand.Execute(null);
 
+        var department = CreateDepartmentForBranch();
+        _viewModel.SelectedBranchDepartment = department;
         _viewModel.ProgramName = "Computer Engineering";
         _viewModel.ProgramCode = "CE";
         _viewModel.AddProgramCommand.Execute(null);
 
+        _viewModel.SelectedSemesterDepartment = department;
         _viewModel.SelectedSemesterYear = _viewModel.SemesterYearList.FirstOrDefault();
         _viewModel.SelectedSemesterBranch = _viewModel.SemesterBranchList.FirstOrDefault();
         _viewModel.SemesterName = "Sem-5";
@@ -220,6 +225,8 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.AddSemesterCommand.Execute(null);
 
         // Now add section
+        _viewModel.SelectedSectionDepartment = department;
+        _viewModel.SelectedSectionBranch = _viewModel.SectionBranchList.FirstOrDefault();
         _viewModel.SelectedSectionSemester = _viewModel.SectionSemesterList.FirstOrDefault();
         _viewModel.SectionName = "CSE-A";
         _viewModel.SectionCapacity = 30;
@@ -237,19 +244,27 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
     {
         _viewModel.AcademicYearName = "2025-26";
         _viewModel.AddAcademicYearCommand.Execute(null);
+        var department = CreateDepartmentForBranch();
+        _viewModel.SelectedBranchDepartment = department;
         _viewModel.ProgramName = "Computer Engineering";
         _viewModel.ProgramCode = "CE";
         _viewModel.AddProgramCommand.Execute(null);
+        _viewModel.SelectedSemesterDepartment = department;
         _viewModel.SelectedSemesterYear = _viewModel.SemesterYearList.First();
         _viewModel.SelectedSemesterBranch = _viewModel.SemesterBranchList.First();
         _viewModel.SemesterName = "Semester 5";
         _viewModel.SemesterNumber = 5;
         _viewModel.AddSemesterCommand.Execute(null);
+        _viewModel.SelectedSectionDepartment = department;
+        _viewModel.SelectedSectionBranch = _viewModel.SectionBranchList.First();
         _viewModel.SelectedSectionSemester = _viewModel.SectionSemesterList.First();
         _viewModel.SectionName = "CE-A";
         _viewModel.SectionCapacity = 80;
         _viewModel.AddSectionCommand.Execute(null);
 
+        _viewModel.SelectedLabBatchDepartment = department;
+        _viewModel.SelectedLabBatchBranch = _viewModel.LabBatchBranchList.First();
+        _viewModel.SelectedLabBatchSemester = _viewModel.LabBatchSemesterList.First();
         _viewModel.SelectedLabBatchSection = _viewModel.LabBatchSectionList.First();
         _viewModel.LabBatchName = "A1";
         _viewModel.LabBatchCapacity = 25;
@@ -260,6 +275,9 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         Assert.Equal("CE-A", batch.Section.Name);
         Assert.Equal(25, batch.Capacity);
 
+        _viewModel.SelectedLabBatchDepartment = department;
+        _viewModel.SelectedLabBatchBranch = _viewModel.LabBatchBranchList.First();
+        _viewModel.SelectedLabBatchSemester = _viewModel.LabBatchSemesterList.First();
         _viewModel.SelectedLabBatchSection = _viewModel.LabBatchSectionList.First();
         _viewModel.LabBatchName = "A1";
         _viewModel.LabBatchCapacity = 25;
@@ -272,9 +290,12 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
     {
         _viewModel.AcademicYearName = "2025-26";
         _viewModel.AddAcademicYearCommand.Execute(null);
+        var department = CreateDepartmentForBranch();
+        _viewModel.SelectedBranchDepartment = department;
         _viewModel.ProgramName = "Computer Engineering";
         _viewModel.ProgramCode = "CE";
         _viewModel.AddProgramCommand.Execute(null);
+        _viewModel.SelectedSemesterDepartment = department;
         _viewModel.SelectedSemesterYear = _viewModel.SemesterYearList.First();
         _viewModel.SelectedSemesterBranch = _viewModel.SemesterBranchList.First();
         _viewModel.SemesterName = "Semester 5";
@@ -282,7 +303,7 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.AddSemesterCommand.Execute(null);
         _viewModel.SelectedProgram = _viewModel.Programs.FirstOrDefault();
         _viewModel.DeleteProgramCommand.Execute(null);
-        Assert.Contains("Cannot delete a program with semesters", _viewModel.ProgramMessage);
+        Assert.Contains("Cannot delete a branch with semesters", _viewModel.ProgramMessage);
     }
 
     [Fact]
@@ -301,5 +322,13 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         // Assert
         Assert.Contains("Activated", _viewModel.AcademicYearMessage);
         Assert.True(_viewModel.AcademicYears.First().IsActive);
+    }
+
+    private DepartmentEntity CreateDepartmentForBranch()
+    {
+        _viewModel.DepartmentName = "Computer Science";
+        _viewModel.DepartmentCode = "CSE";
+        _viewModel.AddDepartmentCommand.Execute(null);
+        return Assert.Single(_viewModel.Departments);
     }
 }

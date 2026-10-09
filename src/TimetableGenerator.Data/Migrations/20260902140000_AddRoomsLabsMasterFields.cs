@@ -27,7 +27,7 @@ public partial class AddRoomsLabsMasterFields : Migration
             name: "FK_Room_Department_PreferredDepartmentId",
             table: "Room",
             column: "PreferredDepartmentId",
-            principalTable: "Department",
+            principalTable: "Departments",
             principalColumn: "Id",
             onDelete: ReferentialAction.SetNull);
     }

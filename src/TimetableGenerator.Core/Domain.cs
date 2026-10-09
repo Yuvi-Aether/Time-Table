@@ -31,6 +31,10 @@ public sealed class TimetableProblem
     public IReadOnlyList<Availability> FacultyAvailability { get; init; } = [];
     public IReadOnlyList<Availability> RoomAvailability { get; init; } = [];
     public IReadOnlyList<Availability> SectionAvailability { get; init; } = [];
+    /// <summary>Optional soft lecture-room preference, keyed by class section ID.</summary>
+    public IReadOnlyDictionary<Guid, Guid> PreferredLectureRoomBySection { get; init; } = new Dictionary<Guid, Guid>();
+    /// <summary>Optional soft lab room-number prefix preference, keyed by class section ID.</summary>
+    public IReadOnlyDictionary<Guid, string> PreferredLabRoomPrefixBySection { get; init; } = new Dictionary<Guid, string>();
     public IReadOnlyList<TimetableEntry> LockedEntries { get; init; } = [];
 }
 

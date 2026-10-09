@@ -222,9 +222,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void Generate()
     {
-        Status = "Generating the demo timetable…";
+        Status = "Generating timetable…";
         Days.Clear();
-        var result = TimetableSolver.Solve(DemoProblemFactory.Create());
+        TimetableGenerator.Core.TimetableProblem problem;
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+            problem = new PersistedTimetableProblemFactory(db).Create();
+        }
+        catch (InvalidOperationException exception)
+        {
+            Status = "SETUP REQUIRED";
+            Summary = exception.Message;
+            return;
+        }
+        var result = TimetableSolver.Solve(problem);
         Status = result.Status.ToString().ToUpperInvariant();
         Summary = result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible
             ? $"{result.Entries.Count} sessions • {result.Validation.Issues.Count(x => x.IsError)} errors • score {result.ObjectiveValue:F0}"
@@ -249,8 +261,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private sealed class DelegateCommand(Action execute) : ICommand
     {
         public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter) => true;
-        public void Execute(object? parameter) => execute();
+        public bool CanExecute(object? parameter)
+        {
+            return true;
+        }
+
+
+        public void Execute(object? parameter)
+        {
+            execute();
+        }
+
     }
 
     private static readonly string[] DayOrder = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];

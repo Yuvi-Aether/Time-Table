@@ -150,6 +150,30 @@ public sealed class RoomEntity
     public int? MaximumCombinedStudents { get; set; }
 }
 
+/// <summary>Soft lecture-room preference for one department, semester, and class section.</summary>
+public sealed class SectionLectureRoomPreferenceEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DepartmentId { get; set; }
+    public DepartmentEntity Department { get; set; } = null!;
+    public Guid SemesterId { get; set; }
+    public SemesterEntity Semester { get; set; } = null!;
+    public Guid SectionId { get; set; }
+    public SectionEntity Section { get; set; } = null!;
+    /// <summary>Must be a RoomEntity whose SpaceType is Classroom.</summary>
+    public Guid RoomId { get; set; }
+    public RoomEntity Room { get; set; } = null!;
+}
+
+/// <summary>Soft lab-room number zone preference for one department.</summary>
+public sealed class DepartmentLabZonePreferenceEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DepartmentId { get; set; }
+    public DepartmentEntity Department { get; set; } = null!;
+    public required string ZonePrefix { get; set; }
+}
+
 public sealed class TimePeriodEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -12,7 +12,7 @@ public partial class AddLabBatchesAndMakeProgramDepartmentOptional : Migration
     {
         migrationBuilder.AlterColumn<Guid>(
             name: "DepartmentId",
-            table: "Branch",
+            table: "Branches",
             type: "TEXT",
             nullable: true,
             oldClrType: typeof(Guid),
@@ -35,7 +35,7 @@ public partial class AddLabBatchesAndMakeProgramDepartmentOptional : Migration
                 table.ForeignKey(
                     name: "FK_LabBatch_Section_SectionId",
                     column: x => x.SectionId,
-                    principalTable: "Section",
+                    principalTable: "Sections",
                     principalColumn: "Id",
                     onDelete: ReferentialAction.Restrict);
             });
@@ -52,7 +52,7 @@ public partial class AddLabBatchesAndMakeProgramDepartmentOptional : Migration
         migrationBuilder.DropTable(name: "LabBatch");
         migrationBuilder.AlterColumn<Guid>(
             name: "DepartmentId",
-            table: "Branch",
+            table: "Branches",
             type: "TEXT",
             nullable: false,
             oldClrType: typeof(Guid),

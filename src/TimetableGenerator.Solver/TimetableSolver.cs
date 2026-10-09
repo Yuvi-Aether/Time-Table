@@ -4,7 +4,7 @@ using TimetableGenerator.Core;
 namespace TimetableGenerator.Solver;
 
 public enum GenerationStatus { Optimal, Feasible, Infeasible, Invalid }
-public sealed record SolverSettings(double MaximumSolveSeconds = 10, int RandomSeed = 42, int Workers = 1, int PreferredPeriodWeight = 10, int AvoidPeriodWeight = 10);
+public sealed record SolverSettings(double MaximumSolveSeconds = 10, int RandomSeed = 42, int Workers = 1, int PreferredPeriodWeight = 10, int AvoidPeriodWeight = 10, int PreferredLectureRoomWeight = 10, int PreferredLabRoomZoneWeight = 10);
 public sealed class SolverResult
 {
     public required GenerationStatus Status { get; init; }
@@ -41,7 +41,7 @@ public sealed class TimetableSolver
         AddResourceConflicts(model, all, problem.Periods, x => x.Entry.Section.Id);
         AddResourceConflicts(model, all, problem.Periods, x => x.Entry.Room.Id);
         AddWorkloadMaximums(model, all, problem.Faculty);
-        AddPreferenceObjective(model, all, problem.FacultyAvailability, settings);
+        AddPreferenceObjective(model, all, problem.FacultyAvailability, problem.PreferredLectureRoomBySection, problem.PreferredLabRoomPrefixBySection, settings);
 
         var solver = new CpSolver { StringParameters = $"max_time_in_seconds:{settings.MaximumSolveSeconds} num_search_workers:{settings.Workers} random_seed:{settings.RandomSeed}" };
         cancellationToken.ThrowIfCancellationRequested();
@@ -127,7 +127,7 @@ public sealed class TimetableSolver
         foreach (var member in faculty) model.Add(LinearExpr.Sum(candidates.Where(x => x.Entry.Faculty.Id == member.Id).Select(x => LinearExpr.Term(x.Variable, x.Entry.Duration))) <= member.MaximumWeeklyHours);
     }
 
-    private static void AddPreferenceObjective(CpModel model, IEnumerable<Candidate> candidates, IEnumerable<Availability> availability, SolverSettings settings)
+    private static void AddPreferenceObjective(CpModel model, IEnumerable<Candidate> candidates, IEnumerable<Availability> availability, IReadOnlyDictionary<Guid, Guid> preferredLectureRoomBySection, IReadOnlyDictionary<Guid, string> preferredLabRoomPrefixBySection, SolverSettings settings)
     {
         var terms = new List<LinearExpr>();
         foreach (var candidate in candidates)
@@ -136,6 +136,14 @@ public sealed class TimetableSolver
             var avoided = availability.Where(x => x.ResourceId == candidate.Entry.Faculty.Id && x.Type == AvailabilityType.Avoid).Select(x => x.TimePeriodId).ToHashSet();
             if (candidate.OccupiedPeriodIds.Any(preferred.Contains)) terms.Add(LinearExpr.Term(candidate.Variable, -settings.PreferredPeriodWeight));
             if (candidate.OccupiedPeriodIds.Any(avoided.Contains)) terms.Add(LinearExpr.Term(candidate.Variable, settings.AvoidPeriodWeight));
+            if (candidate.Entry.SessionType == SessionType.Lecture &&
+                preferredLectureRoomBySection.TryGetValue(candidate.Entry.Section.Id, out var preferredRoomId) &&
+                candidate.Entry.Room.Id == preferredRoomId)
+                terms.Add(LinearExpr.Term(candidate.Variable, -settings.PreferredLectureRoomWeight));
+            if (candidate.Entry.SessionType == SessionType.Lab &&
+                preferredLabRoomPrefixBySection.TryGetValue(candidate.Entry.Section.Id, out var preferredPrefix) &&
+                candidate.Entry.Room.Name.StartsWith(preferredPrefix, StringComparison.OrdinalIgnoreCase))
+                terms.Add(LinearExpr.Term(candidate.Variable, -settings.PreferredLabRoomZoneWeight));
         }
         if (terms.Count > 0) model.Minimize(LinearExpr.Sum(terms));
     }
