@@ -13,8 +13,6 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
     private DepartmentEntity? _selectedDepartment;
     private BranchEntity? _selectedProgram;
     private SemesterEntity? _selectedSemester;
-    private SubjectEntity? _selectedAvailableSubject;
-    private ProgramSemesterSubjectEntity? _selectedAssignedSubject;
     private string _message = "Select a branch and semester to manage its global subjects.";
 
     public ObservableCollection<DepartmentEntity> Departments { get; } = [];
@@ -22,6 +20,8 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
     public ObservableCollection<SemesterEntity> Semesters { get; } = [];
     public ObservableCollection<SubjectEntity> AvailableSubjects { get; } = [];
     public ObservableCollection<ProgramSemesterSubjectEntity> AssignedSubjects { get; } = [];
+    public ObservableCollection<SubjectEntity> SelectedAvailableSubjects { get; } = [];
+    public ObservableCollection<ProgramSemesterSubjectEntity> SelectedAssignedSubjects { get; } = [];
     public ICommand AddCommand { get; }
     public ICommand RemoveCommand { get; }
 
@@ -47,9 +47,8 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
         get => _selectedSemester;
         set { Set(ref _selectedSemester, value); RefreshSubjects(); }
     }
-    public SubjectEntity? SelectedAvailableSubject { get => _selectedAvailableSubject; set => Set(ref _selectedAvailableSubject, value); }
-    public ProgramSemesterSubjectEntity? SelectedAssignedSubject { get => _selectedAssignedSubject; set => Set(ref _selectedAssignedSubject, value); }
     public string Message { get => _message; set => Set(ref _message, value); }
+    public event EventHandler? SubjectSelectionsReset;
 
     public ProgramSemesterSubjectViewModel(string? databasePath = null)
     {
@@ -67,6 +66,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
         Semesters.Clear();
         AvailableSubjects.Clear();
         AssignedSubjects.Clear();
+        ResetSubjectSelections();
         SelectedProgram = null;
         if (SelectedDepartment == null)
         {
@@ -85,6 +85,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
     private void LoadSemesters()
     {
         Semesters.Clear(); AvailableSubjects.Clear(); AssignedSubjects.Clear();
+        ResetSubjectSelections();
         SelectedSemester = null;
         if (SelectedProgram == null) return;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
@@ -95,7 +96,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
     private void RefreshSubjects()
     {
         AvailableSubjects.Clear(); AssignedSubjects.Clear();
-        SelectedAvailableSubject = null; SelectedAssignedSubject = null;
+        ResetSubjectSelections();
         if (SelectedProgram == null || SelectedSemester == null) return;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         if (!db.Semesters.Any(x => x.Id == SelectedSemester.Id && x.BranchId == SelectedProgram.Id))
@@ -119,42 +120,97 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
         return int.TryParse(code.AsSpan(2, 2), out var semesterNumber) ? semesterNumber : null;
     }
 
+    public void SetAvailableSubjectSelection(IEnumerable<SubjectEntity> subjects)
+    {
+        SelectedAvailableSubjects.Clear();
+        foreach (var subject in subjects.DistinctBy(x => x.Id))
+            SelectedAvailableSubjects.Add(subject);
+    }
+
+    public void SetAssignedSubjectSelection(IEnumerable<ProgramSemesterSubjectEntity> mappings)
+    {
+        SelectedAssignedSubjects.Clear();
+        foreach (var mapping in mappings.DistinctBy(x => x.Id))
+            SelectedAssignedSubjects.Add(mapping);
+    }
+
+    private void ResetSubjectSelections()
+    {
+        SelectedAvailableSubjects.Clear();
+        SelectedAssignedSubjects.Clear();
+        SubjectSelectionsReset?.Invoke(this, EventArgs.Empty);
+    }
+
     private void Add()
     {
-        if (SelectedProgram == null || SelectedSemester == null || SelectedAvailableSubject == null)
+        if (SelectedProgram == null || SelectedSemester == null)
         {
-            Message = "Select a branch, semester, and global subject.";
+            Message = "Select a branch and semester before adding subjects.";
             return;
         }
+        var subjectIds = SelectedAvailableSubjects.Select(x => x.Id).Distinct().ToArray();
+        if (subjectIds.Length == 0)
+        {
+            Message = "Select one or more available subjects to add.";
+            return;
+        }
+        var branchId = SelectedProgram.Id;
+        var semesterId = SelectedSemester.Id;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        if (!db.Semesters.Any(x => x.Id == SelectedSemester.Id && x.BranchId == SelectedProgram.Id))
+        if (!db.Semesters.Any(x => x.Id == semesterId && x.BranchId == branchId))
         {
             Message = "The selected semester does not belong to the selected branch.";
             return;
         }
-        if (db.ProgramSemesterSubjects.Any(x => x.BranchId == SelectedProgram.Id && x.SemesterId == SelectedSemester.Id && x.SubjectId == SelectedAvailableSubject.Id))
-        {
-            Message = "This subject is already assigned to the selected branch and semester.";
-            return;
-        }
-        db.ProgramSemesterSubjects.Add(new ProgramSemesterSubjectEntity { BranchId = SelectedProgram.Id, SemesterId = SelectedSemester.Id, SubjectId = SelectedAvailableSubject.Id });
+        var existingIds = db.ProgramSemesterSubjects
+            .Where(x => x.BranchId == branchId && x.SemesterId == semesterId && subjectIds.Contains(x.SubjectId))
+            .Select(x => x.SubjectId)
+            .ToHashSet();
+        var subjectsToAdd = db.Subjects.AsNoTracking()
+            .Where(x => subjectIds.Contains(x.Id))
+            .Select(x => x.Id)
+            .ToList()
+            .Where(x => !existingIds.Contains(x))
+            .Distinct()
+            .ToList();
+        foreach (var subjectId in subjectsToAdd)
+            db.ProgramSemesterSubjects.Add(new ProgramSemesterSubjectEntity
+            {
+                BranchId = branchId,
+                SemesterId = semesterId,
+                SubjectId = subjectId
+            });
         db.SaveChanges();
-        Message = $"Assigned '{SelectedAvailableSubject.Code}'.";
+        Message = subjectsToAdd.Count == 0
+            ? "The selected subjects are already assigned or no longer available."
+            : $"Added {subjectsToAdd.Count} subject(s) to the selected branch and semester.";
         RefreshSubjects();
     }
 
     private void Remove()
     {
-        if (SelectedAssignedSubject == null) { Message = "Select an assigned subject to remove."; return; }
+        if (SelectedProgram == null || SelectedSemester == null)
+        {
+            Message = "Select a branch and semester before removing subjects.";
+            return;
+        }
+        var mappingIds = SelectedAssignedSubjects.Select(x => x.Id).Distinct().ToArray();
+        if (mappingIds.Length == 0)
+        {
+            Message = "Select one or more assigned subjects to remove.";
+            return;
+        }
+        var branchId = SelectedProgram.Id;
+        var semesterId = SelectedSemester.Id;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var mapping = db.ProgramSemesterSubjects.FirstOrDefault(x =>
-            x.Id == SelectedAssignedSubject.Id &&
-            x.BranchId == SelectedProgram!.Id &&
-            x.SemesterId == SelectedSemester!.Id);
-        if (mapping == null) return;
-        db.ProgramSemesterSubjects.Remove(mapping);
+        var mappings = db.ProgramSemesterSubjects
+            .Where(x => mappingIds.Contains(x.Id) && x.BranchId == branchId && x.SemesterId == semesterId)
+            .ToList();
+        db.ProgramSemesterSubjects.RemoveRange(mappings);
         db.SaveChanges();
-        Message = "Removed assignment.";
+        Message = mappings.Count == 0
+            ? "The selected assignments are no longer present."
+            : $"Removed {mappings.Count} subject assignment(s).";
         RefreshSubjects();
     }
 

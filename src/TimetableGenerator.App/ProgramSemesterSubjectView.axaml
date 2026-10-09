@@ -24,12 +24,12 @@
         <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="16" MinWidth="760">
           <StackPanel Spacing="8">
             <TextBlock Text="Available Global Subjects" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="300" ItemsSource="{Binding AvailableSubjects}" SelectedItem="{Binding SelectedAvailableSubject}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="150" /><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="AvailableSubjectsGrid" Height="300" ItemsSource="{Binding AvailableSubjects}" SelectionMode="Extended" SelectionChanged="OnAvailableSubjectsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="150" /><DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
           </StackPanel>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="8"><Button Content="Add →" Command="{Binding AddCommand}" Padding="14,8" /><Button Content="← Remove" Command="{Binding RemoveCommand}" Padding="14,8" /></StackPanel>
           <StackPanel Grid.Column="2" Spacing="8">
             <TextBlock Text="Assigned to Branch and Semester" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="300" ItemsSource="{Binding AssignedSubjects}" SelectedItem="{Binding SelectedAssignedSubject}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Subject.Code}" Width="150" /><DataGridTextColumn Header="Name" Binding="{Binding Subject.Name}" Width="*" /></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="AssignedSubjectsGrid" Height="300" ItemsSource="{Binding AssignedSubjects}" SelectionMode="Extended" SelectionChanged="OnAssignedSubjectsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Subject.Code}" Width="150" /><DataGridTextColumn Header="Name" Binding="{Binding Subject.Name}" Width="*" /></DataGrid.Columns></DataGrid>
           </StackPanel>
         </Grid>
       </StackPanel>

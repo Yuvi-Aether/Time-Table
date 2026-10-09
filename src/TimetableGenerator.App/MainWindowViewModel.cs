@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Data.Sqlite;
 using TimetableGenerator.Solver;
 using TimetableGenerator.Data;
 using Microsoft.EntityFrameworkCore;
@@ -11,23 +12,27 @@ namespace TimetableGenerator.App;
 
 public sealed class MainWindowViewModel : INotifyPropertyChanged
 {
+    private readonly string _databasePath;
     private string _status = "Ready — load the included demo configuration to test the solver.";
     private string _summary = "No timetable has been generated yet.";
     private string _employeeCode = string.Empty;
     private string _facultyName = string.Empty;
     private string _facultyShortName = string.Empty;
-    private string _cabinRoomId = string.Empty;
     private string _minimumHours = "0";
     private string _targetHours = "18";
     private string _maximumHours = "24";
     private string _facultyMessage = "Enter a faculty member, then select Save faculty.";
     private FacultyEntity? _selectedFaculty;
-    private SubjectEntity? _selectedAvailableSubject;
-    private FacultySubjectEntity? _selectedAssignedSubject;
+    private FacultyDirectoryRow? _selectedFacultyRow;
+    private CabinOption? _selectedCabin;
     public ObservableCollection<DaySchedule> Days { get; } = [];
     public ObservableCollection<FacultyEntity> Faculty { get; } = [];
+    public ObservableCollection<FacultyDirectoryRow> FacultyDirectory { get; } = [];
     public ObservableCollection<SubjectEntity> AvailableFacultySubjects { get; } = [];
     public ObservableCollection<FacultySubjectEntity> AssignedFacultySubjects { get; } = [];
+    public ObservableCollection<SubjectEntity> SelectedAvailableSubjects { get; } = [];
+    public ObservableCollection<FacultySubjectEntity> SelectedAssignedSubjects { get; } = [];
+    public ObservableCollection<CabinOption> CabinOptions { get; } = [];
     public ICommand GenerateCommand { get; }
     public ICommand SaveFacultyCommand { get; }
     public ICommand ToggleFacultyActiveCommand { get; }
@@ -39,7 +44,16 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public string EmployeeCode { get => _employeeCode; set => Set(ref _employeeCode, value); }
     public string FacultyName { get => _facultyName; set => Set(ref _facultyName, value); }
     public string FacultyShortName { get => _facultyShortName; set => Set(ref _facultyShortName, value); }
-    public string CabinRoomId { get => _cabinRoomId; set => Set(ref _cabinRoomId, value); }
+    public CabinOption? SelectedCabin { get => _selectedCabin; set => Set(ref _selectedCabin, value); }
+    public FacultyDirectoryRow? SelectedFacultyRow
+    {
+        get => _selectedFacultyRow;
+        set
+        {
+            Set(ref _selectedFacultyRow, value);
+            SelectedFaculty = value?.Faculty;
+        }
+    }
     public string MinimumHours { get => _minimumHours; set => Set(ref _minimumHours, value); }
     public string TargetHours { get => _targetHours; set => Set(ref _targetHours, value); }
     public string MaximumHours { get => _maximumHours; set => Set(ref _maximumHours, value); }
@@ -50,25 +64,42 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         set
         {
             Set(ref _selectedFaculty, value);
+            var matchingRow = value == null ? null : FacultyDirectory.FirstOrDefault(x => x.Id == value.Id);
+            if (!ReferenceEquals(_selectedFacultyRow, matchingRow))
+            {
+                _selectedFacultyRow = matchingRow;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedFacultyRow)));
+            }
             if (value != null)
             {
                 EmployeeCode = value.EmployeeCode;
                 FacultyName = value.Name;
                 FacultyShortName = value.ShortName ?? string.Empty;
-                CabinRoomId = value.CabinRoomId?.ToString("D") ?? string.Empty;
+                RefreshCabins(value.CabinRoomId);
+                SelectedCabin = value.CabinRoomId is Guid cabinId
+                    ? CabinOptions.FirstOrDefault(x => x.RoomId == cabinId)
+                    : null;
                 MinimumHours = value.MinimumWeeklyHours.ToString(CultureInfo.InvariantCulture);
                 TargetHours = value.TargetWeeklyHours.ToString(CultureInfo.InvariantCulture);
                 MaximumHours = value.MaximumWeeklyHours.ToString(CultureInfo.InvariantCulture);
-                FacultyMessage = "Editing selected faculty. Select a global subject to assign it.";
+                FacultyMessage = value.CabinRoomId is Guid assignedId && SelectedCabin?.RoomId != assignedId
+                    ? "The previous cabin is no longer an active cabin. Choose an active cabin before saving."
+                    : value.CabinRoomId == null
+                        ? "This faculty member has no cabin. Select an active cabin before saving."
+                        : "Editing selected faculty. Select one or more global subjects to assign them.";
+            }
+            else
+            {
+                RefreshCabins(null);
             }
             RefreshFacultySubjects();
         }
     }
-    public SubjectEntity? SelectedAvailableSubject { get => _selectedAvailableSubject; set => Set(ref _selectedAvailableSubject, value); }
-    public FacultySubjectEntity? SelectedAssignedSubject { get => _selectedAssignedSubject; set => Set(ref _selectedAssignedSubject, value); }
+    public event EventHandler? SubjectSelectionsReset;
 
-    public MainWindowViewModel()
+    public MainWindowViewModel(string? databasePath = null)
     {
+        _databasePath = databasePath ?? ProjectDatabase.DefaultDatabasePath;
         GenerateCommand = new DelegateCommand(Generate);
         SaveFacultyCommand = new DelegateCommand(SaveFaculty);
         ToggleFacultyActiveCommand = new DelegateCommand(ToggleFacultyActive);
@@ -80,10 +111,91 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void RefreshFaculty()
     {
-        ProjectDatabase.InitializeAsync(ProjectDatabase.DefaultDatabasePath).GetAwaiter().GetResult();
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+        ProjectDatabase.InitializeAsync(_databasePath).GetAwaiter().GetResult();
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var assignedCabinNames = db.Rooms.AsNoTracking()
+            .Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
+            .ToDictionary(x => x.Id, x => x.Name);
+        var facultyMembers = db.Faculty.AsNoTracking().OrderBy(x => x.Name).ToList();
         Faculty.Clear();
-        foreach (var faculty in db.Faculty.AsNoTracking().OrderBy(x => x.Name)) Faculty.Add(faculty);
+        FacultyDirectory.Clear();
+        foreach (var faculty in facultyMembers)
+        {
+            Faculty.Add(faculty);
+            var cabinName = faculty.CabinRoomId is Guid cabinId && assignedCabinNames.TryGetValue(cabinId, out var name)
+                ? name
+                : "—";
+            FacultyDirectory.Add(new FacultyDirectoryRow(faculty, cabinName));
+        }
+        RefreshCabins(SelectedCabin?.RoomId);
+    }
+
+    private void RefreshCabins(Guid? preferredRoomId)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var assignedByOthers = db.Faculty.AsNoTracking()
+                .Where(x => x.CabinRoomId != null && (SelectedFaculty == null || x.Id != SelectedFaculty.Id))
+                .GroupBy(x => x.CabinRoomId!.Value)
+                .Select(x => new { RoomId = x.Key, AssignmentCount = x.Count() })
+                .ToDictionary(x => x.RoomId, x => x.AssignmentCount);
+            var activeCabins = db.Rooms.AsNoTracking().Include(x => x.Building)
+                .Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
+                .OrderBy(x => x.Building.Name).ThenBy(x => x.Name)
+                .Select(x => new { x.Id, x.Name, x.Capacity, BuildingName = x.Building.Name })
+                .ToList()
+                .Where(x => !assignedByOthers.TryGetValue(x.Id, out var assignmentCount) || assignmentCount < x.Capacity)
+                .DistinctBy(x => x.Id)
+                .ToList();
+
+            CabinOptions.Clear();
+            foreach (var room in activeCabins)
+                CabinOptions.Add(new CabinOption(room.Id, room.Name));
+            SelectedCabin = preferredRoomId is Guid id
+                ? CabinOptions.FirstOrDefault(x => x.RoomId == id)
+                : null;
+            if (preferredRoomId != null && SelectedCabin == null)
+                FacultyMessage = "The selected cabin is no longer available. Choose an active, unassigned cabin.";
+            else if (SelectedFaculty?.CabinRoomId != null && SelectedCabin == null)
+                FacultyMessage = "The assigned cabin is no longer active or no longer a cabin. Select an available cabin before saving.";
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
+        {
+            FacultyMessage = $"Could not load cabins: {exception.GetBaseException().Message}";
+        }
+    }
+
+    public void RefreshFacultyCabinData()
+    {
+        RefreshCabins(SelectedCabin?.RoomId);
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var assignedCabins = db.Faculty.AsNoTracking()
+            .ToDictionary(x => x.Id, x => x.CabinRoomId);
+        var activeCabinNames = db.Rooms.AsNoTracking()
+            .Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
+            .ToDictionary(x => x.Id, x => x.Name);
+        foreach (var row in FacultyDirectory)
+        {
+            assignedCabins.TryGetValue(row.Id, out var assignedCabinId);
+            row.Faculty.CabinRoomId = assignedCabinId;
+            var cabinName = assignedCabinId is Guid id && activeCabinNames.TryGetValue(id, out var name)
+                ? name
+                : "—";
+            row.UpdateDesignatedCabin(cabinName);
+        }
+    }
+
+    public void SetAvailableSubjectSelection(IEnumerable<SubjectEntity> subjects)
+    {
+        SelectedAvailableSubjects.Clear();
+        foreach (var subject in subjects.DistinctBy(x => x.Id)) SelectedAvailableSubjects.Add(subject);
+    }
+
+    public void SetAssignedSubjectSelection(IEnumerable<FacultySubjectEntity> subjects)
+    {
+        SelectedAssignedSubjects.Clear();
+        foreach (var subject in subjects.DistinctBy(x => x.SubjectId)) SelectedAssignedSubjects.Add(subject);
     }
 
     private void SaveFaculty()
@@ -98,15 +210,29 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             FacultyMessage = "Use whole numbers where 0 ≤ minimum ≤ target ≤ maximum.";
             return;
         }
-        Guid? cabinRoomId = null;
-        var parsedCabinRoomId = Guid.Empty;
-        if (!string.IsNullOrWhiteSpace(CabinRoomId) && !Guid.TryParse(CabinRoomId.Trim(), out parsedCabinRoomId))
+        if (SelectedCabin == null)
         {
-            FacultyMessage = "Cabin/Office room ID must be a valid ID.";
+            FacultyMessage = "Select an active cabin before saving this faculty member.";
             return;
         }
-        if (!string.IsNullOrWhiteSpace(CabinRoomId)) cabinRoomId = parsedCabinRoomId;
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+        var cabinRoomId = SelectedCabin.RoomId;
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var cabin = db.Rooms.AsNoTracking()
+            .Where(x => x.Id == cabinRoomId && x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
+            .Select(x => new { x.Id, x.Capacity })
+            .FirstOrDefault();
+        if (cabin == null)
+        {
+            FacultyMessage = "The selected cabin is no longer active or is not a cabin. Refresh the cabin list and choose an active cabin.";
+            return;
+        }
+        var assignmentCount = db.Faculty.Count(x => x.CabinRoomId == cabinRoomId && (SelectedFaculty == null || x.Id != SelectedFaculty.Id));
+        if (assignmentCount >= cabin.Capacity)
+        {
+            RefreshFacultyCabinData();
+            FacultyMessage = "This cabin has reached its faculty capacity. Select another available cabin.";
+            return;
+        }
         if (db.Faculty.Any(x => x.EmployeeCode == EmployeeCode.Trim() && (SelectedFaculty == null || x.Id != SelectedFaculty.Id)))
         {
             FacultyMessage = $"Faculty code {EmployeeCode.Trim()} already exists.";
@@ -127,22 +253,31 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             faculty.TargetWeeklyHours = target;
             faculty.MaximumWeeklyHours = maximum;
         }
-        db.SaveChanges();
-        FacultyMessage = $"Saved {FacultyName.Trim()}.";
-        EmployeeCode = FacultyName = FacultyShortName = CabinRoomId = string.Empty;
-        SelectedFaculty = null;
-        RefreshFaculty();
+        try
+        {
+            db.SaveChanges();
+            FacultyMessage = $"Saved {FacultyName.Trim()}.";
+            EmployeeCode = FacultyName = FacultyShortName = string.Empty;
+            SelectedCabin = null;
+            SelectedFaculty = null;
+            RefreshFaculty();
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
+        {
+            FacultyMessage = $"Could not save faculty: {exception.GetBaseException().Message}";
+        }
     }
 
     private void RefreshFacultySubjects()
     {
         AvailableFacultySubjects.Clear();
         AssignedFacultySubjects.Clear();
-        SelectedAvailableSubject = null;
-        SelectedAssignedSubject = null;
+        SelectedAvailableSubjects.Clear();
+        SelectedAssignedSubjects.Clear();
+        SubjectSelectionsReset?.Invoke(this, EventArgs.Empty);
         if (SelectedFaculty == null) return;
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var assigned = db.FacultySubjects.AsNoTracking().Include(x => x.Subject)
             .Where(x => x.FacultyId == SelectedFaculty.Id)
             .OrderBy(x => x.Subject.Code)
@@ -156,7 +291,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private void ToggleFacultyActive()
     {
         if (SelectedFaculty == null) { FacultyMessage = "Select a faculty member to toggle."; return; }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var faculty = db.Faculty.FirstOrDefault(x => x.Id == SelectedFaculty.Id);
         if (faculty == null) return;
         faculty.IsActive = !faculty.IsActive;
@@ -169,7 +304,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private void DeleteFaculty()
     {
         if (SelectedFaculty == null) { FacultyMessage = "Select a faculty member to delete."; return; }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var faculty = db.Faculty.FirstOrDefault(x => x.Id == SelectedFaculty.Id);
         if (faculty == null) return;
         if (db.CourseOfferings.Any(x => x.FacultyId == faculty.Id))
@@ -187,37 +322,56 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
     private void AddFacultySubject()
     {
-        if (SelectedFaculty == null || SelectedAvailableSubject == null)
+        if (SelectedFaculty == null || SelectedAvailableSubjects.Count == 0)
         {
-            FacultyMessage = "Select a faculty member and an available global subject.";
+            FacultyMessage = "Select a faculty member and one or more available global subjects.";
             return;
         }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
-        if (db.FacultySubjects.Any(x => x.FacultyId == SelectedFaculty.Id && x.SubjectId == SelectedAvailableSubject.Id))
+        var facultyId = SelectedFaculty.Id;
+        var subjectIds = SelectedAvailableSubjects.Select(x => x.Id).Distinct().ToArray();
+        try
         {
-            FacultyMessage = "This subject is already assigned to the selected faculty member.";
-            return;
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var alreadyAssigned = db.FacultySubjects.Where(x => x.FacultyId == facultyId && subjectIds.Contains(x.SubjectId))
+                .Select(x => x.SubjectId).ToHashSet();
+            var subjectsToAdd = db.Subjects.AsNoTracking().Where(x => subjectIds.Contains(x.Id) && !alreadyAssigned.Contains(x.Id)).ToList();
+            foreach (var subject in subjectsToAdd)
+                db.FacultySubjects.Add(new FacultySubjectEntity { FacultyId = facultyId, SubjectId = subject.Id });
+            db.SaveChanges();
+            FacultyMessage = subjectsToAdd.Count == 0
+                ? "The selected subjects are already assigned or no longer available."
+                : $"Assigned {subjectsToAdd.Count} subject(s).";
+            RefreshFacultySubjects();
         }
-        db.FacultySubjects.Add(new FacultySubjectEntity { FacultyId = SelectedFaculty.Id, SubjectId = SelectedAvailableSubject.Id });
-        db.SaveChanges();
-        FacultyMessage = $"Assigned '{SelectedAvailableSubject.Code}'.";
-        RefreshFacultySubjects();
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
+        {
+            FacultyMessage = $"Could not assign subjects: {exception.GetBaseException().Message}";
+        }
     }
 
     private void RemoveFacultySubject()
     {
-        if (SelectedFaculty == null || SelectedAssignedSubject == null)
+        if (SelectedFaculty == null || SelectedAssignedSubjects.Count == 0)
         {
-            FacultyMessage = "Select an assigned subject to remove.";
+            FacultyMessage = "Select one or more assigned subjects to remove.";
             return;
         }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
-        var assignment = db.FacultySubjects.FirstOrDefault(x => x.FacultyId == SelectedFaculty.Id && x.SubjectId == SelectedAssignedSubject.SubjectId);
-        if (assignment == null) return;
-        db.FacultySubjects.Remove(assignment);
-        db.SaveChanges();
-        FacultyMessage = "Removed subject assignment.";
-        RefreshFacultySubjects();
+        var facultyId = SelectedFaculty.Id;
+        var subjectIds = SelectedAssignedSubjects.Select(x => x.SubjectId).Distinct().ToArray();
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var assignments = db.FacultySubjects
+                .Where(x => x.FacultyId == facultyId && subjectIds.Contains(x.SubjectId)).ToList();
+            db.FacultySubjects.RemoveRange(assignments);
+            db.SaveChanges();
+            FacultyMessage = $"Removed {assignments.Count} subject assignment(s).";
+            RefreshFacultySubjects();
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
+        {
+            FacultyMessage = $"Could not remove subject assignments: {exception.GetBaseException().Message}";
+        }
     }
 
     private void Generate()
@@ -227,7 +381,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         TimetableGenerator.Core.TimetableProblem problem;
         try
         {
-            using var db = new AppDbContext(ProjectDatabase.CreateOptions(ProjectDatabase.DefaultDatabasePath));
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
             problem = new PersistedTimetableProblemFactory(db).Create();
         }
         catch (InvalidOperationException exception)
@@ -279,3 +433,29 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
 
 public sealed record DaySchedule(string Name, IReadOnlyList<PeriodCell> Periods);
 public sealed record PeriodCell(string Label, string Content);
+public sealed record CabinOption(Guid RoomId, string Label);
+
+public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designatedCabin) : INotifyPropertyChanged
+{
+    private string _designatedCabin = designatedCabin;
+
+    public FacultyEntity Faculty { get; } = faculty;
+    public Guid Id => Faculty.Id;
+    public string EmployeeCode => Faculty.EmployeeCode;
+    public string Name => Faculty.Name;
+    public string? ShortName => Faculty.ShortName;
+    public int MinimumWeeklyHours => Faculty.MinimumWeeklyHours;
+    public int TargetWeeklyHours => Faculty.TargetWeeklyHours;
+    public int MaximumWeeklyHours => Faculty.MaximumWeeklyHours;
+    public bool IsActive => Faculty.IsActive;
+    public string DesignatedCabin => _designatedCabin;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void UpdateDesignatedCabin(string value)
+    {
+        if (_designatedCabin == value) return;
+        _designatedCabin = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DesignatedCabin)));
+    }
+}

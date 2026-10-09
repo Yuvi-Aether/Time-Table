@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Selection;
 using Avalonia.Markup.Xaml;
+using TimetableGenerator.Data;
 
 namespace TimetableGenerator.App;
 
@@ -8,6 +10,26 @@ public partial class ProgramSemesterSubjectView : UserControl
     public ProgramSemesterSubjectView()
     {
         AvaloniaXamlLoader.Load(this);
-        DataContext = new ProgramSemesterSubjectViewModel();
+        var viewModel = new ProgramSemesterSubjectViewModel();
+        DataContext = viewModel;
+        viewModel.SubjectSelectionsReset += (_, _) => ClearSubjectSelections();
+    }
+
+    private void OnAvailableSubjectsSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid grid && DataContext is ProgramSemesterSubjectViewModel viewModel)
+            viewModel.SetAvailableSubjectSelection(grid.SelectedItems.OfType<SubjectEntity>());
+    }
+
+    private void OnAssignedSubjectsSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid grid && DataContext is ProgramSemesterSubjectViewModel viewModel)
+            viewModel.SetAssignedSubjectSelection(grid.SelectedItems.OfType<ProgramSemesterSubjectEntity>());
+    }
+
+    private void ClearSubjectSelections()
+    {
+        if (this.FindControl<DataGrid>("AvailableSubjectsGrid") is { } available) available.SelectedItems.Clear();
+        if (this.FindControl<DataGrid>("AssignedSubjectsGrid") is { } assigned) assigned.SelectedItems.Clear();
     }
 }

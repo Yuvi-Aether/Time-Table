@@ -511,6 +511,18 @@ C:\Users\shiya\Documents\Time-Table\tests\TimetableGenerator.Solver.Tests\obj\De
 C:\Users\shiya\Documents\Time-Table\tests\TimetableGenerator.Solver.Tests\obj\Debug\net10.0\TimetableGenerator.Solver.Tests.pdb
 C:\Users\shiya\Documents\Time-Table\tests\TimetableGenerator.Solver.Tests\obj\Debug\net10.0\TimetableGenerator.Solver.Tests.genruntimeconfig.cache
 C:\Users\shiya\Documents\Time-Table\tests\TimetableGenerator.Solver.Tests\obj\Debug\net10.0\ref\TimetableGenerator.Solver.Tests.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\.msCoverageSourceRootsMapping_TimetableGenerator.Solver.Tests
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.runtimeconfig.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.exe
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\testhost.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\xunit.abstractions.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\testhost.exe
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\xunit.runner.visualstudio.testadapter.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.runtimeconfig.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\.msCoverageSourceRootsMapping_TimetableGenerator.Solver.Tests
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\testhost.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\xunit.abstractions.dll
@@ -1124,15 +1136,3 @@ C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\obj\Debug\net10.0\TimetableGenerator.Solver.Tests.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\obj\Debug\net10.0\TimetableGenerator.Solver.Tests.genruntimeconfig.cache
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\obj\Debug\net10.0\ref\TimetableGenerator.Solver.Tests.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\.msCoverageSourceRootsMapping_TimetableGenerator.Solver.Tests
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.deps.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.runtimeconfig.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.App.exe
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\testhost.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\xunit.abstractions.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\testhost.exe
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\xunit.runner.visualstudio.testadapter.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.deps.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.runtimeconfig.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.Tests.pdb

@@ -13,6 +13,9 @@ C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net1
 C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\refint\TimetableGenerator.Solver.dll
 C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.pdb
 C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Solver\obj\Debug\net10.0\ref\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.deps.json
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.dll
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\bin\Debug\net10.0\TimetableGenerator.Solver.pdb
@@ -28,6 +31,3 @@ C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Deb
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\refint\TimetableGenerator.Solver.dll
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\TimetableGenerator.Solver.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Solver\obj\Debug\net10.0\ref\TimetableGenerator.Solver.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.deps.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Solver.pdb

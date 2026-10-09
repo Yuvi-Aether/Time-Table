@@ -22,6 +22,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
 
     public ObservableCollection<RoomEntity> Rooms { get; } = [];
     public ObservableCollection<DepartmentEntity> Departments { get; } = [];
+    public event EventHandler? RoomCatalogChanged;
     public IReadOnlyList<PhysicalSpaceType> SpaceTypes { get; } = Enum.GetValues<PhysicalSpaceType>();
     public ICommand SaveCommand { get; }
     public ICommand ToggleActiveCommand { get; }
@@ -141,6 +142,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
             Message = $"Updated '{number}'.";
         }
         db.SaveChanges();
+        RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
         ClearForm();
         Refresh();
     }
@@ -153,6 +155,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         if (room == null) return;
         room.IsActive = !room.IsActive;
         db.SaveChanges();
+        RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
         Message = room.IsActive ? "Activated." : "Deactivated.";
         ClearForm();
         Refresh();
@@ -168,6 +171,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         if (db.Faculty.Any(x => x.CabinRoomId == room.Id)) { Message = "Cannot delete a space assigned as a faculty cabin."; return; }
         db.Rooms.Remove(room);
         db.SaveChanges();
+        RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
         Message = "Deleted.";
         ClearForm();
         Refresh();

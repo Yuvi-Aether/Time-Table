@@ -15,6 +15,10 @@ C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Data\obj\Debug\net10.
 C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Data\obj\Debug\net10.0\TimetableGenerator.Data.pdb
 C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Data\obj\Debug\net10.0\TimetableGenerator.Data.genruntimeconfig.cache
 C:\Users\shiya\Documents\Time-Table\src\TimetableGenerator.Data\obj\Debug\net10.0\ref\TimetableGenerator.Data.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.runtimeconfig.json
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.dll
+C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\bin\Debug\net10.0\TimetableGenerator.Data.deps.json
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\bin\Debug\net10.0\TimetableGenerator.Data.runtimeconfig.json
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\bin\Debug\net10.0\TimetableGenerator.Data.dll
@@ -32,7 +36,3 @@ C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\TimetableGenerator.Data.pdb
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\TimetableGenerator.Data.genruntimeconfig.cache
 C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\ref\TimetableGenerator.Data.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.deps.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.runtimeconfig.json
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.dll
-C:\Users\shiya\Documents\Time-Table - Copy\artifacts\final-build\Debug\net10.0\TimetableGenerator.Data.pdb
