@@ -1,0 +1,7 @@
+# .NET build output
+**/bin/
+**/obj/
+
+# Repository-local build and verification artifacts
+/artifacts/
+**/artifacts/

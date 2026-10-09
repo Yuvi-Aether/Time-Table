@@ -8,6 +8,55 @@ namespace TimetableGenerator.Solver.Tests;
 public sealed class FacultyWorkflowTests
 {
     [Fact]
+    public async Task SavingFacultyDetailsPreservesRankedPreferencesAndCancelRestoresSavedValues()
+    {
+        var databasePath = TemporaryDatabasePath();
+        try
+        {
+            await ProjectDatabase.InitializeAsync(databasePath);
+            Guid facultyId;
+            Guid cabinId;
+            await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
+            {
+                var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
+                var cabin = new RoomEntity { Name = "8113", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
+                var faculty = new FacultyEntity { EmployeeCode = "F-201", Name = "Dr. One", CabinRoomId = cabin.Id };
+                var subject = new SubjectEntity { Code = "CS101", Name = "Programming" };
+                setup.AddRange(building, cabin, faculty, subject);
+                await setup.SaveChangesAsync();
+                facultyId = faculty.Id;
+                cabinId = cabin.Id;
+                setup.FacultyPreferences.Add(new FacultyPreferenceEntity { FacultyId = facultyId, Preference1SubjectId = subject.Id });
+                await setup.SaveChangesAsync();
+            }
+
+            var viewModel = new MainWindowViewModel(databasePath);
+            var row = viewModel.FacultyDirectory.Single(x => x.Id == facultyId);
+            viewModel.SelectedFacultyRow = row;
+            Assert.Equal("Preference 1 — Programming", row.Preference1);
+            viewModel.FacultyName = "Dr. Updated";
+            viewModel.SaveFacultyCommand.Execute(null);
+
+            Assert.Equal(facultyId, viewModel.SelectedFaculty?.Id);
+            Assert.Equal("Preference 1 — Programming", Assert.Single(viewModel.FacultyDirectory).Preference1);
+            Assert.Equal("Dr. Updated", viewModel.FacultyName);
+
+            viewModel.FacultyName = "Unsaved change";
+            viewModel.CancelFacultyEditCommand.Execute(null);
+            Assert.Null(viewModel.SelectedFaculty);
+            Assert.Empty(viewModel.FacultyName);
+            Assert.Equal("Preference 1 — Programming", Assert.Single(viewModel.FacultyDirectory).Preference1);
+            await using var verify = new AppDbContext(ProjectDatabase.CreateOptions(databasePath));
+            Assert.Equal("Dr. Updated", (await verify.Faculty.SingleAsync(x => x.Id == facultyId)).Name);
+            Assert.Equal(cabinId, await verify.Faculty.Where(x => x.Id == facultyId).Select(x => x.CabinRoomId).SingleAsync());
+        }
+        finally
+        {
+            DeleteTemporaryDatabase(databasePath);
+        }
+    }
+
+    [Fact]
     public async Task CabinOptionsLoadRefreshAndPreserveTheValidSelection()
     {
         var databasePath = TemporaryDatabasePath();
@@ -262,72 +311,6 @@ public sealed class FacultyWorkflowTests
             roomViewModel.SelectedRoom = roomViewModel.Rooms.Single(x => x.Id == cabinId);
             roomViewModel.DeleteCommand.Execute(null);
             Assert.Empty(facultyViewModel.CabinOptions);
-        }
-        finally
-        {
-            DeleteTemporaryDatabase(databasePath);
-        }
-    }
-
-    [Fact]
-    public async Task FacultySubjectSelectionSupportsBatchAddRemoveAndDoesNotLeakBetweenFaculty()
-    {
-        var databasePath = TemporaryDatabasePath();
-        try
-        {
-            await ProjectDatabase.InitializeAsync(databasePath);
-            Guid facultyOneId;
-            Guid facultyTwoId;
-            Guid subjectOneId;
-            Guid subjectTwoId;
-            await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
-            {
-                var facultyOne = new FacultyEntity { EmployeeCode = "F-201", Name = "Dr. One" };
-                var facultyTwo = new FacultyEntity { EmployeeCode = "F-202", Name = "Dr. Two" };
-                var subjectOne = new SubjectEntity { Code = "CS101", Name = "Programming" };
-                var subjectTwo = new SubjectEntity { Code = "CS102", Name = "Data Structures" };
-                setup.AddRange(facultyOne, facultyTwo, subjectOne, subjectTwo);
-                await setup.SaveChangesAsync();
-                facultyOneId = facultyOne.Id;
-                facultyTwoId = facultyTwo.Id;
-                subjectOneId = subjectOne.Id;
-                subjectTwoId = subjectTwo.Id;
-            }
-
-            var viewModel = new MainWindowViewModel(databasePath);
-            viewModel.SelectedFaculty = viewModel.Faculty.Single(x => x.Id == facultyOneId);
-            viewModel.SetAvailableSubjectSelection(viewModel.AvailableFacultySubjects);
-            viewModel.AddFacultySubjectCommand.Execute(null);
-            await using (var verify = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
-                Assert.Equal(2, await verify.FacultySubjects.CountAsync(x => x.FacultyId == facultyOneId));
-            viewModel.SetAvailableSubjectSelection(new[]
-            {
-                new SubjectEntity { Id = subjectOneId, Code = "CS101", Name = "Programming" },
-                new SubjectEntity { Id = subjectTwoId, Code = "CS102", Name = "Data Structures" }
-            });
-            viewModel.AddFacultySubjectCommand.Execute(null);
-            await using (var verify = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
-                Assert.Equal(2, await verify.FacultySubjects.CountAsync(x => x.FacultyId == facultyOneId));
-
-            viewModel.SetAssignedSubjectSelection(viewModel.AssignedFacultySubjects);
-            viewModel.RemoveFacultySubjectCommand.Execute(null);
-            await using (var verify = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
-                Assert.Empty(await verify.FacultySubjects.Where(x => x.FacultyId == facultyOneId).ToListAsync());
-
-            viewModel.SetAvailableSubjectSelection(viewModel.AvailableFacultySubjects.Where(x => x.Id == subjectOneId));
-            viewModel.SelectedFaculty = viewModel.Faculty.Single(x => x.Id == facultyTwoId);
-            Assert.Empty(viewModel.SelectedAvailableSubjects);
-            viewModel.AddFacultySubjectCommand.Execute(null);
-            Assert.Contains("Select", viewModel.FacultyMessage);
-            await using (var verify = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
-                Assert.Empty(await verify.FacultySubjects.ToListAsync());
-
-            viewModel.SetAvailableSubjectSelection(viewModel.AvailableFacultySubjects);
-            viewModel.AddFacultySubjectCommand.Execute(null);
-            viewModel.SetAssignedSubjectSelection(viewModel.AssignedFacultySubjects.Where(x => x.SubjectId == subjectTwoId));
-            viewModel.RemoveFacultySubjectCommand.Execute(null);
-            await using var final = new AppDbContext(ProjectDatabase.CreateOptions(databasePath));
-            Assert.Equal(subjectOneId, await final.FacultySubjects.Where(x => x.FacultyId == facultyTwoId).Select(x => x.SubjectId).SingleAsync());
         }
         finally
         {

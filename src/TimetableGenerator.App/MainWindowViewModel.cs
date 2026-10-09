@@ -28,17 +28,16 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<DaySchedule> Days { get; } = [];
     public ObservableCollection<FacultyEntity> Faculty { get; } = [];
     public ObservableCollection<FacultyDirectoryRow> FacultyDirectory { get; } = [];
-    public ObservableCollection<SubjectEntity> AvailableFacultySubjects { get; } = [];
-    public ObservableCollection<FacultySubjectEntity> AssignedFacultySubjects { get; } = [];
-    public ObservableCollection<SubjectEntity> SelectedAvailableSubjects { get; } = [];
-    public ObservableCollection<FacultySubjectEntity> SelectedAssignedSubjects { get; } = [];
+    public ObservableCollection<FacultyPreferenceDisplay> FacultyPreferences { get; } = [];
     public ObservableCollection<CabinOption> CabinOptions { get; } = [];
     public ICommand GenerateCommand { get; }
     public ICommand SaveFacultyCommand { get; }
     public ICommand ToggleFacultyActiveCommand { get; }
     public ICommand DeleteFacultyCommand { get; }
-    public ICommand AddFacultySubjectCommand { get; }
-    public ICommand RemoveFacultySubjectCommand { get; }
+    public ICommand CancelFacultyEditCommand { get; }
+    public ICommand DownloadFacultyPreferenceTemplateCommand { get; }
+    public ICommand ImportFacultyPreferencesCommand { get; }
+    public bool IsEditingFaculty => SelectedFaculty != null;
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
     public string EmployeeCode { get => _employeeCode; set => Set(ref _employeeCode, value); }
@@ -70,6 +69,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 _selectedFacultyRow = matchingRow;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedFacultyRow)));
             }
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEditingFaculty)));
             if (value != null)
             {
                 EmployeeCode = value.EmployeeCode;
@@ -86,16 +86,17 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                     ? "The previous cabin is no longer an active cabin. Choose an active cabin before saving."
                     : value.CabinRoomId == null
                         ? "This faculty member has no cabin. Select an active cabin before saving."
-                        : "Editing selected faculty. Select one or more global subjects to assign them.";
+                        : "Editing selected faculty details.";
             }
             else
             {
                 RefreshCabins(null);
             }
-            RefreshFacultySubjects();
+            RefreshFacultyPreferences();
         }
     }
-    public event EventHandler? SubjectSelectionsReset;
+    public event EventHandler? DownloadFacultyPreferenceTemplateRequested;
+    public event EventHandler? ImportFacultyPreferencesRequested;
 
     public MainWindowViewModel(string? databasePath = null)
     {
@@ -104,9 +105,71 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         SaveFacultyCommand = new DelegateCommand(SaveFaculty);
         ToggleFacultyActiveCommand = new DelegateCommand(ToggleFacultyActive);
         DeleteFacultyCommand = new DelegateCommand(DeleteFaculty);
-        AddFacultySubjectCommand = new DelegateCommand(AddFacultySubject);
-        RemoveFacultySubjectCommand = new DelegateCommand(RemoveFacultySubject);
+        CancelFacultyEditCommand = new DelegateCommand(CancelFacultyEdit);
+        DownloadFacultyPreferenceTemplateCommand = new DelegateCommand(() => DownloadFacultyPreferenceTemplateRequested?.Invoke(this, EventArgs.Empty));
+        ImportFacultyPreferencesCommand = new DelegateCommand(() => ImportFacultyPreferencesRequested?.Invoke(this, EventArgs.Empty));
         RefreshFaculty();
+    }
+
+    public FacultyPreferenceImportPreview ValidateFacultyPreferenceImport(Stream stream)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var preview = FacultyPreferenceWorkbook.Validate(db, stream);
+            FacultyMessage = preview.CanImport
+                ? $"Workbook validated: {preview.Rows.Count} faculty row(s) ready to review."
+                : $"Workbook has {preview.Errors.Count} validation error(s); no preferences were changed.";
+            return preview;
+        }
+        catch (Exception exception)
+        {
+            FacultyMessage = $"Could not validate preferences: {exception.GetBaseException().Message}";
+            return new FacultyPreferenceImportPreview([], [FacultyMessage]);
+        }
+    }
+
+    public void ReportFacultyPreferenceError(string message) => FacultyMessage = message;
+
+    public void ConfirmFacultyPreferenceImport(FacultyPreferenceImportPreview preview)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            FacultyPreferenceWorkbook.Apply(db, preview);
+            RefreshFacultyPreferences();
+            FacultyMessage = $"Imported ranked preferences for {preview.Rows.Count} faculty member(s).";
+        }
+        catch (Exception exception)
+        {
+            FacultyMessage = $"Import failed; no preferences were changed: {exception.GetBaseException().Message}";
+        }
+    }
+
+    public byte[] CreateFacultyPreferenceTemplate()
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        return FacultyPreferenceWorkbook.GenerateTemplate(db);
+    }
+
+    private void RefreshFacultyPreferences()
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var preferences = db.FacultyPreferences.AsNoTracking()
+            .Include(x => x.Preference1Subject).Include(x => x.Preference2Subject).Include(x => x.Preference3Subject)
+            .ToDictionary(x => x.FacultyId);
+        foreach (var row in FacultyDirectory)
+        {
+            preferences.TryGetValue(row.Id, out var pref);
+            row.UpdatePreferences(pref?.Preference1Subject?.Name, pref?.Preference2Subject?.Name, pref?.Preference3Subject?.Name);
+        }
+        FacultyPreferences.Clear();
+        if (SelectedFaculty != null && preferences.TryGetValue(SelectedFaculty.Id, out var selected))
+        {
+            FacultyPreferences.Add(new(1, selected.Preference1Subject?.Name));
+            FacultyPreferences.Add(new(2, selected.Preference2Subject?.Name));
+            FacultyPreferences.Add(new(3, selected.Preference3Subject?.Name));
+        }
     }
 
     private void RefreshFaculty()
@@ -186,18 +249,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    public void SetAvailableSubjectSelection(IEnumerable<SubjectEntity> subjects)
-    {
-        SelectedAvailableSubjects.Clear();
-        foreach (var subject in subjects.DistinctBy(x => x.Id)) SelectedAvailableSubjects.Add(subject);
-    }
-
-    public void SetAssignedSubjectSelection(IEnumerable<FacultySubjectEntity> subjects)
-    {
-        SelectedAssignedSubjects.Clear();
-        foreach (var subject in subjects.DistinctBy(x => x.SubjectId)) SelectedAssignedSubjects.Add(subject);
-    }
-
     private void SaveFaculty()
     {
         if (string.IsNullOrWhiteSpace(EmployeeCode) || string.IsNullOrWhiteSpace(FacultyName))
@@ -256,11 +307,13 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         try
         {
             db.SaveChanges();
+            var savedFacultyId = SelectedFaculty?.Id;
             FacultyMessage = $"Saved {FacultyName.Trim()}.";
-            EmployeeCode = FacultyName = FacultyShortName = string.Empty;
-            SelectedCabin = null;
-            SelectedFaculty = null;
             RefreshFaculty();
+            if (savedFacultyId is Guid id)
+                SelectedFacultyRow = FacultyDirectory.FirstOrDefault(x => x.Id == id);
+            else
+                ClearFacultyForm();
         }
         catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
         {
@@ -268,24 +321,21 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         }
     }
 
-    private void RefreshFacultySubjects()
+    public void CancelFacultyEdit()
     {
-        AvailableFacultySubjects.Clear();
-        AssignedFacultySubjects.Clear();
-        SelectedAvailableSubjects.Clear();
-        SelectedAssignedSubjects.Clear();
-        SubjectSelectionsReset?.Invoke(this, EventArgs.Empty);
-        if (SelectedFaculty == null) return;
+        SelectedFacultyRow = null;
+        ClearFacultyForm();
+        FacultyMessage = "Editing cancelled. Select a faculty member or enter details for a new one.";
+    }
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var assigned = db.FacultySubjects.AsNoTracking().Include(x => x.Subject)
-            .Where(x => x.FacultyId == SelectedFaculty.Id)
-            .OrderBy(x => x.Subject.Code)
-            .ToList();
-        foreach (var assignment in assigned) AssignedFacultySubjects.Add(assignment);
-        var assignedIds = assigned.Select(x => x.SubjectId).ToHashSet();
-        foreach (var subject in db.Subjects.AsNoTracking().OrderBy(x => x.Code).ToList().Where(x => !assignedIds.Contains(x.Id)))
-            AvailableFacultySubjects.Add(subject);
+    private void ClearFacultyForm()
+    {
+        EmployeeCode = FacultyName = FacultyShortName = string.Empty;
+        MinimumHours = "0";
+        TargetHours = "18";
+        MaximumHours = "24";
+        SelectedCabin = null;
+        SelectedFaculty = null;
     }
 
     private void ToggleFacultyActive()
@@ -312,66 +362,11 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             FacultyMessage = "Cannot delete a faculty member that is used by course offerings.";
             return;
         }
-        db.FacultySubjects.RemoveRange(db.FacultySubjects.Where(x => x.FacultyId == faculty.Id));
         db.Faculty.Remove(faculty);
         db.SaveChanges();
         FacultyMessage = "Deleted.";
         SelectedFaculty = null;
         RefreshFaculty();
-    }
-
-    private void AddFacultySubject()
-    {
-        if (SelectedFaculty == null || SelectedAvailableSubjects.Count == 0)
-        {
-            FacultyMessage = "Select a faculty member and one or more available global subjects.";
-            return;
-        }
-        var facultyId = SelectedFaculty.Id;
-        var subjectIds = SelectedAvailableSubjects.Select(x => x.Id).Distinct().ToArray();
-        try
-        {
-            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            var alreadyAssigned = db.FacultySubjects.Where(x => x.FacultyId == facultyId && subjectIds.Contains(x.SubjectId))
-                .Select(x => x.SubjectId).ToHashSet();
-            var subjectsToAdd = db.Subjects.AsNoTracking().Where(x => subjectIds.Contains(x.Id) && !alreadyAssigned.Contains(x.Id)).ToList();
-            foreach (var subject in subjectsToAdd)
-                db.FacultySubjects.Add(new FacultySubjectEntity { FacultyId = facultyId, SubjectId = subject.Id });
-            db.SaveChanges();
-            FacultyMessage = subjectsToAdd.Count == 0
-                ? "The selected subjects are already assigned or no longer available."
-                : $"Assigned {subjectsToAdd.Count} subject(s).";
-            RefreshFacultySubjects();
-        }
-        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
-        {
-            FacultyMessage = $"Could not assign subjects: {exception.GetBaseException().Message}";
-        }
-    }
-
-    private void RemoveFacultySubject()
-    {
-        if (SelectedFaculty == null || SelectedAssignedSubjects.Count == 0)
-        {
-            FacultyMessage = "Select one or more assigned subjects to remove.";
-            return;
-        }
-        var facultyId = SelectedFaculty.Id;
-        var subjectIds = SelectedAssignedSubjects.Select(x => x.SubjectId).Distinct().ToArray();
-        try
-        {
-            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            var assignments = db.FacultySubjects
-                .Where(x => x.FacultyId == facultyId && subjectIds.Contains(x.SubjectId)).ToList();
-            db.FacultySubjects.RemoveRange(assignments);
-            db.SaveChanges();
-            FacultyMessage = $"Removed {assignments.Count} subject assignment(s).";
-            RefreshFacultySubjects();
-        }
-        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
-        {
-            FacultyMessage = $"Could not remove subject assignments: {exception.GetBaseException().Message}";
-        }
     }
 
     private void Generate()
@@ -438,6 +433,9 @@ public sealed record CabinOption(Guid RoomId, string Label);
 public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designatedCabin) : INotifyPropertyChanged
 {
     private string _designatedCabin = designatedCabin;
+    private string _preference1 = "—";
+    private string _preference2 = "—";
+    private string _preference3 = "—";
 
     public FacultyEntity Faculty { get; } = faculty;
     public Guid Id => Faculty.Id;
@@ -449,6 +447,9 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
     public int MaximumWeeklyHours => Faculty.MaximumWeeklyHours;
     public bool IsActive => Faculty.IsActive;
     public string DesignatedCabin => _designatedCabin;
+    public string Preference1 => _preference1;
+    public string Preference2 => _preference2;
+    public string Preference3 => _preference3;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -458,4 +459,23 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
         _designatedCabin = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DesignatedCabin)));
     }
+
+    public void UpdatePreferences(string? first, string? second, string? third)
+    {
+        Update(nameof(Preference1), ref _preference1, $"Preference 1 — {first ?? "—"}");
+        Update(nameof(Preference2), ref _preference2, $"Preference 2 — {second ?? "—"}");
+        Update(nameof(Preference3), ref _preference3, $"Preference 3 — {third ?? "—"}");
+    }
+
+    private void Update(string property, ref string field, string value)
+    {
+        if (field == value) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
+    }
+}
+
+public sealed record FacultyPreferenceDisplay(int Rank, string? SubjectName)
+{
+    public string Label => $"Preference {Rank} — {SubjectName ?? "—"}";
 }

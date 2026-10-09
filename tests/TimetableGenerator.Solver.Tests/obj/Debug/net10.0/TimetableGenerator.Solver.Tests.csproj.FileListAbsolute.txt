@@ -528,7 +528,6 @@ C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\xunit.abstractions.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\TimetableGenerator.App.deps.json
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\TimetableGenerator.App.runtimeconfig.json
-C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\TimetableGenerator.App.exe
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\testhost.exe
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\xunit.runner.visualstudio.testadapter.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\TimetableGenerator.Solver.Tests.deps.json
@@ -556,6 +555,11 @@ C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Avalonia.Win32.Automation.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Avalonia.Win32.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Avalonia.X11.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\ClosedXML.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\ClosedXML.Parser.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\DocumentFormat.OpenXml.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\DocumentFormat.OpenXml.Framework.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\ExcelNumberFormat.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Google.OrTools.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Google.Protobuf.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\HarfBuzzSharp.dll
@@ -584,10 +588,13 @@ C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Microsoft.TestPlatform.Utilities.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Microsoft.VisualStudio.TestPlatform.Common.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Newtonsoft.Json.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\RBush.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\SixLabors.Fonts.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\SkiaSharp.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\SQLitePCLRaw.batteries_v2.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\SQLitePCLRaw.core.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\SQLitePCLRaw.provider.e_sqlite3.dll
+C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\System.IO.Packaging.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\Tmds.DBus.Protocol.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\xunit.assert.dll
 C:\Users\shiya\Documents\Time-Table - Copy\tests\TimetableGenerator.Solver.Tests\bin\Debug\net10.0\xunit.core.dll

@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
+    <!-- Keep repository-local verification outputs out of SDK default source globs. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildThisFileDirectory)artifacts/**;$(MSBuildThisFileDirectory)**/artifacts/**</DefaultItemExcludes>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -150,6 +150,19 @@ public sealed class RoomEntity
     public int? MaximumCombinedStudents { get; set; }
 }
 
+/// <summary>Three ranked, optional subject preferences for a faculty member.</summary>
+public sealed class FacultyPreferenceEntity
+{
+    public Guid FacultyId { get; set; }
+    public FacultyEntity Faculty { get; set; } = null!;
+    public Guid? Preference1SubjectId { get; set; }
+    public SubjectEntity? Preference1Subject { get; set; }
+    public Guid? Preference2SubjectId { get; set; }
+    public SubjectEntity? Preference2Subject { get; set; }
+    public Guid? Preference3SubjectId { get; set; }
+    public SubjectEntity? Preference3Subject { get; set; }
+}
+
 /// <summary>Soft lecture-room preference for one department, semester, and class section.</summary>
 public sealed class SectionLectureRoomPreferenceEntity
 {

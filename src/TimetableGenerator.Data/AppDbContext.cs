@@ -16,6 +16,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<SubjectEntity> Subjects => Set<SubjectEntity>();
     public DbSet<ProgramSemesterSubjectEntity> ProgramSemesterSubjects => Set<ProgramSemesterSubjectEntity>();
     public DbSet<FacultySubjectEntity> FacultySubjects => Set<FacultySubjectEntity>();
+    public DbSet<FacultyPreferenceEntity> FacultyPreferences => Set<FacultyPreferenceEntity>();
     public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
     public DbSet<SectionLectureRoomPreferenceEntity> SectionLectureRoomPreferences => Set<SectionLectureRoomPreferenceEntity>();
     public DbSet<DepartmentLabZonePreferenceEntity> DepartmentLabZonePreferences => Set<DepartmentLabZonePreferenceEntity>();
@@ -38,6 +39,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<DepartmentLabZonePreferenceEntity>().HasIndex(x => x.DepartmentId).IsUnique();
         modelBuilder.Entity<TimePeriodEntity>().HasIndex(x => new { x.Day, x.PeriodNumber }).IsUnique();
         modelBuilder.Entity<FacultySubjectEntity>().HasKey(x => new { x.FacultyId, x.SubjectId });
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasKey(x => x.FacultyId);
         modelBuilder.Entity<AvailabilityEntity>().HasIndex(x => new { x.ResourceId, x.TimePeriodId }).IsUnique();
 
         // These names are part of the established SQLite schema. Keep them explicit
@@ -55,6 +57,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<TimetableEntryEntity>().ToTable("TimetableEntries");
         modelBuilder.Entity<AvailabilityEntity>().ToTable("Availability");
         modelBuilder.Entity<FacultySubjectEntity>().ToTable("FacultySubjects");
+        modelBuilder.Entity<FacultyPreferenceEntity>().ToTable("FacultyPreferences");
 
         modelBuilder.Entity<FacultyEntity>().ToTable(t => t.HasCheckConstraint("CK_Faculty_LoadRange", "MinimumWeeklyHours <= TargetWeeklyHours AND TargetWeeklyHours <= MaximumWeeklyHours"));
         modelBuilder.Entity<SectionEntity>().ToTable(t => t.HasCheckConstraint("CK_Section_Capacity", "Capacity > 0"));
@@ -65,6 +68,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
         modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Faculty).WithMany(x => x.Subjects).HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Subject).WithMany(x => x.Faculty).HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Faculty).WithOne().HasForeignKey<FacultyPreferenceEntity>(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference1Subject).WithMany().HasForeignKey(x => x.Preference1SubjectId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference2Subject).WithMany().HasForeignKey(x => x.Preference2SubjectId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference3Subject).WithMany().HasForeignKey(x => x.Preference3SubjectId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<BranchEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<RoomEntity>().HasOne(x => x.PreferredDepartment).WithMany().HasForeignKey(x => x.PreferredDepartmentId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<SectionLectureRoomPreferenceEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
