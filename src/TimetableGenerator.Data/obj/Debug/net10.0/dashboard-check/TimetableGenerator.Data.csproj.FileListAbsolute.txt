@@ -1,0 +1,17 @@
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\dashboard-check\TimetableGenerator.Data.deps.json
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\dashboard-check\TimetableGenerator.Data.runtimeconfig.json
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\dashboard-check\TimetableGenerator.Data.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\dashboard-check\TimetableGenerator.Data.pdb
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\dashboard-check\TimetableGenerator.Core.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\dashboard-check\TimetableGenerator.Core.pdb
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.csproj.AssemblyReference.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.AssemblyInfoInputs.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.AssemblyInfo.cs
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.csproj.CoreCompileInputs.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\Timetabl.BBA3F08A.Up2Date
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\refint\TimetableGenerator.Data.dll
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.pdb
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\TimetableGenerator.Data.genruntimeconfig.cache
+C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Data\obj\Debug\net10.0\dashboard-check\ref\TimetableGenerator.Data.dll
