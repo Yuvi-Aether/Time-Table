@@ -14,16 +14,55 @@ public partial class AcademicStructureView : UserControl
 
     private async void DeleteDivisionClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not AcademicStructureViewModel vm || vm.SelectedAcademicDivision is null) return;
-        if (await ConfirmDelete($"Delete division '{vm.SelectedAcademicDivision.Name}'? Divisions with batches must be emptied first."))
+        if (DataContext is not AcademicStructureViewModel vm) return;
+        var count = vm.SelectedStructureDivisions.Count > 0 ? vm.SelectedStructureDivisions.Count : vm.SelectedStructureDivision is null ? 0 : 1;
+        if (count == 0) return;
+        var description = count == 1 && vm.SelectedStructureDivision is not null
+            ? $"Delete division '{vm.SelectedStructureDivision.Name}' and all its batches? This cannot be undone."
+            : $"Delete {count} selected divisions and all their batches? This cannot be undone.";
+        if (await ConfirmDelete(description))
             vm.DeleteSelectedAcademicDivision();
     }
 
     private async void DeleteBatchClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is not AcademicStructureViewModel vm || vm.SelectedAcademicBatch is null) return;
-        if (await ConfirmDelete($"Delete batch '{vm.SelectedAcademicBatch.Name}'?"))
+        if (DataContext is not AcademicStructureViewModel vm) return;
+        var count = vm.SelectedStructureBatches.Count > 0 ? vm.SelectedStructureBatches.Count : vm.SelectedStructureBatch is null ? 0 : 1;
+        if (count == 0) return;
+        var description = count == 1 && vm.SelectedStructureBatch is not null
+            ? $"Delete batch '{vm.SelectedStructureBatch.Name}'?"
+            : $"Delete {count} selected batches?";
+        if (await ConfirmDelete(description))
             vm.DeleteSelectedAcademicBatch();
+    }
+
+    private async void DeleteSemestersClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not AcademicStructureViewModel vm) return;
+        var count = vm.SelectedSemesters.Count > 0 ? vm.SelectedSemesters.Count : vm.SelectedSemester is null ? 0 : 1;
+        if (count == 0) return;
+        var description = count == 1 && vm.SelectedSemester is not null
+            ? $"Delete semester '{vm.SelectedSemester.Name}'? This cannot be undone."
+            : $"Delete {count} selected semesters? This cannot be undone.";
+        if (await ConfirmDelete(description)) vm.DeleteSelectedSemestersCommand.Execute(null);
+    }
+
+    private void SemestersSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid grid && DataContext is AcademicStructureViewModel vm)
+            vm.SetSelectedSemesters(grid.SelectedItems.OfType<TimetableGenerator.Data.SemesterEntity>());
+    }
+
+    private void DivisionsSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid grid && DataContext is AcademicStructureViewModel vm)
+            vm.SetSelectedStructureDivisions(grid.SelectedItems.OfType<TimetableGenerator.Data.SectionEntity>());
+    }
+
+    private void BatchesSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid grid && DataContext is AcademicStructureViewModel vm)
+            vm.SetSelectedStructureBatches(grid.SelectedItems.OfType<TimetableGenerator.Data.LabBatchEntity>());
     }
 
     private async Task<bool> ConfirmDelete(string message)

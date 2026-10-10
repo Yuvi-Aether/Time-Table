@@ -336,62 +336,150 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
     public void AutomaticAcademicStructureCreatesRequestedHierarchyAndRejectsDuplicates()
     {
         var department = CreateDepartmentForBranch();
-        _viewModel.SelectedStructureDepartment = department;
+        var semester = CreateSemesterForStructure(department);
         _viewModel.DivisionCountText = "3";
         _viewModel.BatchesPerDivisionText = "2";
 
         _viewModel.GenerateAcademicStructureCommand.Execute(null);
 
         Assert.Contains("Created 3 divisions and 6 batches", _viewModel.AcademicStructureMessage);
-        Assert.Collection(_viewModel.AcademicDivisions,
+        Assert.Collection(_viewModel.StructureDivisions,
             x => Assert.Equal("Division A", x.Name),
             x => Assert.Equal("Division B", x.Name),
             x => Assert.Equal("Division C", x.Name));
-        Assert.Collection(_viewModel.AcademicDivisions[0].Batches,
+        _viewModel.SelectedStructureDivision = _viewModel.StructureDivisions[0];
+        Assert.Collection(_viewModel.StructureBatches,
             x => Assert.Equal("Batch A1", x.Name),
             x => Assert.Equal("Batch A2", x.Name));
         _viewModel.GenerateAcademicStructureCommand.Execute(null);
         Assert.Contains("already has divisions", _viewModel.AcademicStructureMessage);
         using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_testDbPath};").Options);
-        Assert.Equal(3, db.AcademicDivisions.Count());
-        Assert.Equal(6, db.AcademicBatches.Count());
+        Assert.Equal(3, db.Sections.Count(x => x.SemesterId == semester.Id));
+        Assert.Equal(6, db.LabBatches.Count());
     }
 
     [Fact]
     public void ManualStructureSupportsDifferentBatchCountsRenameAndSafeDelete()
     {
         var department = CreateDepartmentForBranch();
-        _viewModel.SelectedStructureDepartment = department;
-        _viewModel.NewDivisionName = "North";
+        CreateSemesterForStructure(department);
+        _viewModel.StructureNewDivisionName = "North";
         _viewModel.AddAcademicDivisionCommand.Execute(null);
-        var division = Assert.Single(_viewModel.AcademicDivisions);
-        _viewModel.NewBatchName = "N1";
+        var division = Assert.Single(_viewModel.StructureDivisions);
+        _viewModel.StructureNewBatchName = "N1";
         _viewModel.AddAcademicBatchCommand.Execute(null);
-        _viewModel.NewBatchName = "N2";
+        _viewModel.StructureNewBatchName = "N2";
         _viewModel.AddAcademicBatchCommand.Execute(null);
-        Assert.Equal(2, _viewModel.AcademicBatches.Count);
-        _viewModel.SelectedAcademicDivision = division;
+        Assert.Equal(2, _viewModel.StructureBatches.Count);
+        _viewModel.SelectedStructureDivision = division;
         _viewModel.DivisionEditName = "North Wing";
         _viewModel.SaveAcademicDivisionNameCommand.Execute(null);
-        Assert.Equal("North Wing", Assert.Single(_viewModel.AcademicDivisions).Name);
-        _viewModel.DeleteSelectedAcademicDivision();
-        Assert.Contains("Remove this division’s batches", _viewModel.AcademicStructureMessage);
-        _viewModel.SelectedAcademicBatch = _viewModel.AcademicBatches[0];
+        Assert.Equal("North Wing", Assert.Single(_viewModel.StructureDivisions).Name);
+        _viewModel.SelectedStructureBatch = _viewModel.StructureBatches[0];
         _viewModel.BatchEditName = "N-A";
         _viewModel.SaveAcademicBatchNameCommand.Execute(null);
-        Assert.Contains(_viewModel.AcademicBatches, x => x.Name == "N-A");
+        Assert.Contains(_viewModel.StructureBatches, x => x.Name == "N-A");
         _viewModel.DeleteSelectedAcademicBatch();
-        Assert.Single(_viewModel.AcademicBatches);
+        Assert.Single(_viewModel.StructureBatches);
+        _viewModel.DeleteSelectedAcademicDivision();
+        Assert.Contains("Deleted 1 division", _viewModel.AcademicStructureMessage);
+        Assert.Empty(_viewModel.StructureDivisions);
+        Assert.Empty(_viewModel.StructureBatches);
     }
 
     [Fact]
     public void AutomaticStructureRejectsNonPositiveCounts()
     {
-        _viewModel.SelectedStructureDepartment = CreateDepartmentForBranch();
+        CreateSemesterForStructure(CreateDepartmentForBranch());
         _viewModel.DivisionCountText = "0";
         _viewModel.BatchesPerDivisionText = "2";
         _viewModel.GenerateAcademicStructureCommand.Execute(null);
         Assert.Contains("positive whole numbers", _viewModel.AcademicStructureMessage);
-        Assert.Empty(_viewModel.AcademicDivisions);
+        Assert.Empty(_viewModel.StructureDivisions);
+    }
+
+    [Fact]
+    public void SemesterCanBeActivatedAndDeactivatedWithoutLosingStructureSelections()
+    {
+        var department = CreateDepartmentForBranch();
+        var semester = CreateSemesterForStructure(department);
+        _viewModel.StructureNewDivisionName = "Division A";
+        _viewModel.AddAcademicDivisionCommand.Execute(null);
+        _viewModel.SelectedSemester = semester;
+
+        _viewModel.DeactivateSemesterCommand.Execute(null);
+        Assert.Contains("deactivated", _viewModel.SemesterMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(semester.Id, _viewModel.SelectedStructureSemester?.Id);
+        Assert.Equal(department.Id, _viewModel.SelectedStructureDepartment?.Id);
+        Assert.Equal(semester.Id, _viewModel.SelectedSemester?.Id);
+        Assert.Single(_viewModel.StructureDivisions);
+
+        _viewModel.ActivateSemesterCommand.Execute(null);
+        Assert.Contains("activated", _viewModel.SemesterMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(semester.Id, _viewModel.SelectedStructureSemester?.Id);
+        Assert.Single(_viewModel.StructureDivisions);
+        Assert.True(_viewModel.SelectedSemester?.IsActive);
+    }
+
+    [Fact]
+    public void MultiSelectDivisionDeleteAlsoDeletesTheirBatches()
+    {
+        var department = CreateDepartmentForBranch();
+        CreateSemesterForStructure(department);
+        _viewModel.StructureNewDivisionName = "A";
+        _viewModel.AddAcademicDivisionCommand.Execute(null);
+        _viewModel.StructureNewBatchName = "A1";
+        _viewModel.AddAcademicBatchCommand.Execute(null);
+        _viewModel.StructureNewDivisionName = "B";
+        _viewModel.AddAcademicDivisionCommand.Execute(null);
+
+        _viewModel.SetSelectedStructureDivisions(_viewModel.StructureDivisions.ToArray());
+        _viewModel.DeleteSelectedAcademicDivision();
+
+        Assert.Empty(_viewModel.StructureDivisions);
+        Assert.Empty(_viewModel.StructureBatches);
+        Assert.Contains("Deleted 2 division", _viewModel.AcademicStructureMessage);
+    }
+
+    [Fact]
+    public void SemesterActivationAppliesToMultipleSelectedRows()
+    {
+        var department = CreateDepartmentForBranch();
+        var first = CreateSemesterForStructure(department);
+        SemesterEntity second;
+        using (var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_testDbPath};").Options))
+        {
+            second = new SemesterEntity
+            {
+                Name = "Semester 2", Number = 2, BranchId = first.BranchId,
+                AcademicYearId = first.AcademicYearId, IsActive = true
+            };
+            db.Semesters.Add(second);
+            db.SaveChanges();
+        }
+        _viewModel = new AcademicStructureViewModel(_testDbPath);
+        _viewModel.SetSelectedSemesters(_viewModel.Semesters.Where(x => x.Id == first.Id || x.Id == second.Id));
+
+        _viewModel.DeactivateSemesterCommand.Execute(null);
+
+        Assert.All(_viewModel.Semesters.Where(x => x.Id == first.Id || x.Id == second.Id), x => Assert.False(x.IsActive));
+        Assert.Contains("Deactivated 2", _viewModel.SemesterMessage);
+    }
+
+    private SemesterEntity CreateSemesterForStructure(DepartmentEntity department)
+    {
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_testDbPath};").Options);
+        var year = new AcademicYearEntity { Name = "2025-26", IsActive = true };
+        var branch = new BranchEntity { Name = "Computer Engineering", Code = "CE", DepartmentId = department.Id };
+        var semester = new SemesterEntity { Name = "Semester 1", Number = 1, Branch = branch, AcademicYear = year, BranchId = branch.Id, AcademicYearId = year.Id };
+        db.AcademicYears.Add(year);
+        db.Branches.Add(branch);
+        db.Semesters.Add(semester);
+        db.SaveChanges();
+        _viewModel.SelectedStructureYear = year;
+        _viewModel.SelectedStructureDepartment = department;
+        _viewModel.SelectedStructureBranch = branch;
+        _viewModel.SelectedStructureSemester = semester;
+        return semester;
     }
 }
