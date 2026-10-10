@@ -5,7 +5,7 @@
     <Grid ColumnDefinitions="300,*" ColumnSpacing="22">
       <StackPanel Spacing="10">
         <TextBlock Text="Rooms / Labs" FontSize="22" FontWeight="SemiBold" />
-        <TextBlock Text="One master for classrooms, teaching labs, and faculty cabins." TextWrapping="Wrap" Opacity="0.75" />
+        <TextBlock Text="One master for classrooms, teaching labs, and faculty cabins." TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         <TextBlock Text="Room/Space No." />
         <TextBox Text="{Binding RoomSpaceNumber}" Watermark="e.g. CR-101" />
         <TextBlock Text="Type" />
@@ -14,14 +14,14 @@
         <TextBox Text="{Binding Capacity}" Watermark="e.g. 60" />
         <TextBlock Text="Preferred Department (optional)" />
         <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedPreferredDepartment}" DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding CanSelectPreferredDepartment}" />
-        <TextBlock Text="Cabins do not use a preferred department for teaching allocation." TextWrapping="Wrap" Opacity="0.65" FontSize="12" />
+        <TextBlock Text="Cabins do not use a preferred department for teaching allocation." TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" FontSize="12" />
         <Button Content="Save space" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
-        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8" Foreground="{DynamicResource SystemAccentColor}" />
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColor}" />
       </StackPanel>
       <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" MinWidth="540" MinHeight="300">
         <StackPanel>
           <TextBlock Text="Physical spaces" FontSize="22" FontWeight="SemiBold" />
-          <TextBlock Text="Select a record to edit it, or toggle whether it is active." Opacity="0.75" />
+        <TextBlock Text="Select a record to edit it, or toggle whether it is active." Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </StackPanel>
         <Border Grid.Row="1" Height="360" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
           <DataGrid ItemsSource="{Binding Rooms}" SelectedItem="{Binding SelectedRoom}" SelectionMode="Single" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal">

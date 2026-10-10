@@ -19,6 +19,25 @@ public sealed class DepartmentEntity
     public required string Code { get; set; }
 }
 
+/// <summary>A department-level student division used to organize its batches.</summary>
+public sealed class AcademicDivisionEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DepartmentId { get; set; }
+    public required string Name { get; set; }
+    public DepartmentEntity Department { get; set; } = null!;
+    public List<AcademicBatchEntity> Batches { get; } = [];
+}
+
+/// <summary>A named student batch within one academic division.</summary>
+public sealed class AcademicBatchEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DivisionId { get; set; }
+    public required string Name { get; set; }
+    public AcademicDivisionEntity Division { get; set; } = null!;
+}
+
 public sealed class BuildingEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();

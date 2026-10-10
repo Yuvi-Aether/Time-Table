@@ -92,6 +92,25 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public ICommand ToggleLabBatchActiveCommand { get; }
     public ICommand DeleteLabBatchCommand { get; }
 
+    private DepartmentEntity? _selectedStructureDepartment;
+    private AcademicDivisionEntity? _selectedAcademicDivision;
+    private AcademicBatchEntity? _selectedAcademicBatch;
+    private string _divisionCountText = "1";
+    private string _batchesPerDivisionText = "1";
+    private string _newDivisionName = string.Empty;
+    private string _newBatchName = string.Empty;
+    private string _divisionEditName = string.Empty;
+    private string _batchEditName = string.Empty;
+    private string _academicStructureMessage = string.Empty;
+    public ObservableCollection<AcademicDivisionEntity> AcademicDivisions { get; } = [];
+    public ObservableCollection<AcademicBatchEntity> AcademicBatches { get; } = [];
+    public ICommand GenerateAcademicStructureCommand { get; }
+    public ICommand AddAcademicDivisionCommand { get; }
+    public ICommand AddAcademicBatchCommand { get; }
+    public ICommand SaveAcademicDivisionNameCommand { get; }
+    public ICommand SaveAcademicBatchNameCommand { get; }
+    public ICommand CancelAcademicStructureEntryCommand { get; }
+
     // Properties
     public string AcademicYearName { get => _academicYearName; set => Set(ref _academicYearName, value); }
     public string AcademicYearMessage { get => _academicYearMessage; set => Set(ref _academicYearMessage, value); }
@@ -133,6 +152,18 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public BranchEntity? SelectedSectionBranch { get => _selectedSectionBranch; set { Set(ref _selectedSectionBranch, value); LoadSemestersForBranch(SectionSemesterList, value); SelectedSectionSemester = null; } }
     public SemesterEntity? SelectedSectionSemester { get => _selectedSectionSemester; set => Set(ref _selectedSectionSemester, value); }
     public SectionEntity? SelectedSection { get => _selectedSection; set => Set(ref _selectedSection, value); }
+    public void SelectSection(Guid id)
+    {
+        var section = Sections.FirstOrDefault(x => x.Id == id);
+        if (section == null) return;
+        var semester = Semesters.FirstOrDefault(x => x.Id == section.SemesterId);
+        var branch = semester == null ? null : Programs.FirstOrDefault(x => x.Id == semester.BranchId);
+        var department = branch?.DepartmentId is Guid departmentId ? Departments.FirstOrDefault(x => x.Id == departmentId) : null;
+        SelectedSectionDepartment = department;
+        SelectedSectionBranch = branch;
+        SelectedSectionSemester = semester;
+        SelectedSection = section;
+    }
 
     public string LabBatchName { get => _labBatchName; set => Set(ref _labBatchName, value); }
     public int LabBatchCapacity { get => _labBatchCapacity; set => Set(ref _labBatchCapacity, value); }
@@ -142,6 +173,17 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public SemesterEntity? SelectedLabBatchSemester { get => _selectedLabBatchSemester; set { Set(ref _selectedLabBatchSemester, value); LoadSectionsForSemester(value); SelectedLabBatchSection = null; } }
     public SectionEntity? SelectedLabBatchSection { get => _selectedLabBatchSection; set => Set(ref _selectedLabBatchSection, value); }
     public LabBatchEntity? SelectedLabBatch { get => _selectedLabBatch; set => Set(ref _selectedLabBatch, value); }
+
+    public DepartmentEntity? SelectedStructureDepartment { get => _selectedStructureDepartment; set { Set(ref _selectedStructureDepartment, value); LoadAcademicDivisions(); } }
+    public AcademicDivisionEntity? SelectedAcademicDivision { get => _selectedAcademicDivision; set { Set(ref _selectedAcademicDivision, value); DivisionEditName = value?.Name ?? string.Empty; LoadAcademicBatches(); } }
+    public AcademicBatchEntity? SelectedAcademicBatch { get => _selectedAcademicBatch; set { Set(ref _selectedAcademicBatch, value); BatchEditName = value?.Name ?? string.Empty; } }
+    public string DivisionCountText { get => _divisionCountText; set => Set(ref _divisionCountText, value); }
+    public string BatchesPerDivisionText { get => _batchesPerDivisionText; set => Set(ref _batchesPerDivisionText, value); }
+    public string NewDivisionName { get => _newDivisionName; set => Set(ref _newDivisionName, value); }
+    public string NewBatchName { get => _newBatchName; set => Set(ref _newBatchName, value); }
+    public string DivisionEditName { get => _divisionEditName; set => Set(ref _divisionEditName, value); }
+    public string BatchEditName { get => _batchEditName; set => Set(ref _batchEditName, value); }
+    public string AcademicStructureMessage { get => _academicStructureMessage; set => Set(ref _academicStructureMessage, value); }
 
     public AcademicStructureViewModel(string? databasePath = null)
     {
@@ -175,6 +217,12 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         AddLabBatchCommand = new DelegateCommand(AddLabBatch);
         ToggleLabBatchActiveCommand = new DelegateCommand(ToggleLabBatchActive);
         DeleteLabBatchCommand = new DelegateCommand(DeleteLabBatch);
+        GenerateAcademicStructureCommand = new DelegateCommand(GenerateAcademicStructure);
+        AddAcademicDivisionCommand = new DelegateCommand(AddAcademicDivision);
+        AddAcademicBatchCommand = new DelegateCommand(AddAcademicBatch);
+        SaveAcademicDivisionNameCommand = new DelegateCommand(SaveAcademicDivisionName);
+        SaveAcademicBatchNameCommand = new DelegateCommand(SaveAcademicBatchName);
+        CancelAcademicStructureEntryCommand = new DelegateCommand(CancelAcademicStructureEntry);
 
         LoadAllData();
     }
@@ -234,6 +282,161 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     {
         destination.Clear();
         foreach (var department in Departments) destination.Add(department);
+    }
+
+    private void LoadAcademicDivisions()
+    {
+        AcademicDivisions.Clear();
+        AcademicBatches.Clear();
+        SelectedAcademicDivision = null;
+        if (SelectedStructureDepartment is null) return;
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        foreach (var division in db.AcademicDivisions.AsNoTracking().Include(x => x.Batches).Where(x => x.DepartmentId == SelectedStructureDepartment.Id).OrderBy(x => x.Name))
+            AcademicDivisions.Add(division);
+    }
+
+    private void LoadAcademicBatches()
+    {
+        AcademicBatches.Clear();
+        if (SelectedAcademicDivision is null) return;
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        foreach (var batch in db.AcademicBatches.AsNoTracking().Where(x => x.DivisionId == SelectedAcademicDivision.Id).OrderBy(x => x.Name))
+            AcademicBatches.Add(batch);
+    }
+
+    private void GenerateAcademicStructure()
+    {
+        if (SelectedStructureDepartment is null) { AcademicStructureMessage = "Select a department first."; return; }
+        if (!int.TryParse(DivisionCountText, out var divisionCount) || divisionCount <= 0 ||
+            !int.TryParse(BatchesPerDivisionText, out var batchCount) || batchCount <= 0)
+        { AcademicStructureMessage = "Division and batch counts must be positive whole numbers."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        if (db.AcademicDivisions.Any(x => x.DepartmentId == SelectedStructureDepartment.Id))
+        { AcademicStructureMessage = "This department already has divisions. Add or edit them below to avoid duplicates."; return; }
+        using var transaction = db.Database.BeginTransaction();
+        for (var i = 0; i < divisionCount; i++)
+        {
+            var suffix = ToLetters(i);
+            var division = new AcademicDivisionEntity { DepartmentId = SelectedStructureDepartment.Id, Name = $"Division {suffix}" };
+            db.AcademicDivisions.Add(division);
+            for (var j = 1; j <= batchCount; j++)
+                db.AcademicBatches.Add(new AcademicBatchEntity { DivisionId = division.Id, Name = $"Batch {suffix}{j}" });
+        }
+        db.SaveChanges();
+        transaction.Commit();
+        AcademicStructureMessage = $"Created {divisionCount} divisions and {divisionCount * batchCount} batches for {SelectedStructureDepartment.Name}.";
+        LoadAcademicDivisions();
+        SelectedAcademicDivision = AcademicDivisions.FirstOrDefault();
+    }
+
+    private static string ToLetters(int zeroBased)
+    {
+        var label = string.Empty;
+        for (var value = zeroBased + 1; value > 0; value = (value - 1) / 26)
+            label = (char)('A' + (value - 1) % 26) + label;
+        return label;
+    }
+
+    private void AddAcademicDivision()
+    {
+        if (SelectedStructureDepartment is null) { AcademicStructureMessage = "Select a department first."; return; }
+        var name = NewDivisionName.Trim();
+        if (name.Length == 0) { AcademicStructureMessage = "Division name is required."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        if (db.AcademicDivisions.Any(x => x.DepartmentId == SelectedStructureDepartment.Id && x.Name == name))
+        { AcademicStructureMessage = "A division with that name already exists in this department."; return; }
+        var division = new AcademicDivisionEntity { DepartmentId = SelectedStructureDepartment.Id, Name = name };
+        db.AcademicDivisions.Add(division);
+        db.SaveChanges();
+        NewDivisionName = string.Empty;
+        AcademicStructureMessage = $"Added {name}.";
+        LoadAcademicDivisions();
+        SelectedAcademicDivision = AcademicDivisions.FirstOrDefault(x => x.Id == division.Id);
+    }
+
+    private void AddAcademicBatch()
+    {
+        if (SelectedAcademicDivision is null) { AcademicStructureMessage = "Select a division first."; return; }
+        var name = NewBatchName.Trim();
+        if (name.Length == 0) { AcademicStructureMessage = "Batch name is required."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        if (db.AcademicBatches.Any(x => x.DivisionId == SelectedAcademicDivision.Id && x.Name == name))
+        { AcademicStructureMessage = "A batch with that name already exists in this division."; return; }
+        var batch = new AcademicBatchEntity { DivisionId = SelectedAcademicDivision.Id, Name = name };
+        db.AcademicBatches.Add(batch);
+        db.SaveChanges();
+        SelectedAcademicDivision.Batches.Add(batch);
+        NewBatchName = string.Empty;
+        AcademicStructureMessage = $"Added {name} to {SelectedAcademicDivision.Name}.";
+        LoadAcademicBatches();
+    }
+
+    private void SaveAcademicDivisionName()
+    {
+        if (SelectedAcademicDivision is null) { AcademicStructureMessage = "Select a division to rename."; return; }
+        var name = DivisionEditName.Trim();
+        if (name.Length == 0) { AcademicStructureMessage = "Division name is required."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var division = db.AcademicDivisions.FirstOrDefault(x => x.Id == SelectedAcademicDivision.Id);
+        if (division is null) { AcademicStructureMessage = "Division no longer exists. Reload and try again."; return; }
+        if (db.AcademicDivisions.Any(x => x.DepartmentId == division.DepartmentId && x.Id != division.Id && x.Name == name))
+        { AcademicStructureMessage = "A division with that name already exists in this department."; return; }
+        division.Name = name;
+        db.SaveChanges();
+        AcademicStructureMessage = "Division renamed.";
+        LoadAcademicDivisions();
+        SelectedAcademicDivision = AcademicDivisions.FirstOrDefault(x => x.Id == division.Id);
+    }
+
+    private void SaveAcademicBatchName()
+    {
+        if (SelectedAcademicBatch is null) { AcademicStructureMessage = "Select a batch to rename."; return; }
+        var name = BatchEditName.Trim();
+        if (name.Length == 0) { AcademicStructureMessage = "Batch name is required."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var batch = db.AcademicBatches.FirstOrDefault(x => x.Id == SelectedAcademicBatch.Id);
+        if (batch is null) { AcademicStructureMessage = "Batch no longer exists. Reload and try again."; return; }
+        if (db.AcademicBatches.Any(x => x.DivisionId == batch.DivisionId && x.Id != batch.Id && x.Name == name))
+        { AcademicStructureMessage = "A batch with that name already exists in this division."; return; }
+        batch.Name = name;
+        db.SaveChanges();
+        AcademicStructureMessage = "Batch renamed.";
+        LoadAcademicBatches();
+        SelectedAcademicBatch = AcademicBatches.FirstOrDefault(x => x.Id == batch.Id);
+    }
+
+    public void DeleteSelectedAcademicDivision()
+    {
+        if (SelectedAcademicDivision is null) { AcademicStructureMessage = "Select a division to delete."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var division = db.AcademicDivisions.FirstOrDefault(x => x.Id == SelectedAcademicDivision.Id);
+        if (division is null) { AcademicStructureMessage = "Division no longer exists."; return; }
+        if (db.AcademicBatches.Any(x => x.DivisionId == division.Id))
+        { AcademicStructureMessage = "Remove this division’s batches before deleting the division."; return; }
+        db.AcademicDivisions.Remove(division);
+        db.SaveChanges();
+        AcademicStructureMessage = "Division deleted.";
+        LoadAcademicDivisions();
+    }
+
+    public void DeleteSelectedAcademicBatch()
+    {
+        if (SelectedAcademicBatch is null) { AcademicStructureMessage = "Select a batch to delete."; return; }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var batch = db.AcademicBatches.FirstOrDefault(x => x.Id == SelectedAcademicBatch.Id);
+        if (batch is null) { AcademicStructureMessage = "Batch no longer exists."; return; }
+        db.AcademicBatches.Remove(batch);
+        db.SaveChanges();
+        SelectedAcademicDivision?.Batches.RemoveAll(x => x.Id == batch.Id);
+        AcademicStructureMessage = "Batch deleted.";
+        LoadAcademicBatches();
+    }
+
+    private void CancelAcademicStructureEntry()
+    {
+        NewDivisionName = string.Empty;
+        NewBatchName = string.Empty;
+        AcademicStructureMessage = string.Empty;
     }
 
     private void LoadBranchesForDepartment(ObservableCollection<BranchEntity> destination, DepartmentEntity? department)

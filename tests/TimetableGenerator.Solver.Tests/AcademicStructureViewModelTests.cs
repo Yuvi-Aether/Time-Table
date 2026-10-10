@@ -331,4 +331,67 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.AddDepartmentCommand.Execute(null);
         return Assert.Single(_viewModel.Departments);
     }
+
+    [Fact]
+    public void AutomaticAcademicStructureCreatesRequestedHierarchyAndRejectsDuplicates()
+    {
+        var department = CreateDepartmentForBranch();
+        _viewModel.SelectedStructureDepartment = department;
+        _viewModel.DivisionCountText = "3";
+        _viewModel.BatchesPerDivisionText = "2";
+
+        _viewModel.GenerateAcademicStructureCommand.Execute(null);
+
+        Assert.Contains("Created 3 divisions and 6 batches", _viewModel.AcademicStructureMessage);
+        Assert.Collection(_viewModel.AcademicDivisions,
+            x => Assert.Equal("Division A", x.Name),
+            x => Assert.Equal("Division B", x.Name),
+            x => Assert.Equal("Division C", x.Name));
+        Assert.Collection(_viewModel.AcademicDivisions[0].Batches,
+            x => Assert.Equal("Batch A1", x.Name),
+            x => Assert.Equal("Batch A2", x.Name));
+        _viewModel.GenerateAcademicStructureCommand.Execute(null);
+        Assert.Contains("already has divisions", _viewModel.AcademicStructureMessage);
+        using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_testDbPath};").Options);
+        Assert.Equal(3, db.AcademicDivisions.Count());
+        Assert.Equal(6, db.AcademicBatches.Count());
+    }
+
+    [Fact]
+    public void ManualStructureSupportsDifferentBatchCountsRenameAndSafeDelete()
+    {
+        var department = CreateDepartmentForBranch();
+        _viewModel.SelectedStructureDepartment = department;
+        _viewModel.NewDivisionName = "North";
+        _viewModel.AddAcademicDivisionCommand.Execute(null);
+        var division = Assert.Single(_viewModel.AcademicDivisions);
+        _viewModel.NewBatchName = "N1";
+        _viewModel.AddAcademicBatchCommand.Execute(null);
+        _viewModel.NewBatchName = "N2";
+        _viewModel.AddAcademicBatchCommand.Execute(null);
+        Assert.Equal(2, _viewModel.AcademicBatches.Count);
+        _viewModel.SelectedAcademicDivision = division;
+        _viewModel.DivisionEditName = "North Wing";
+        _viewModel.SaveAcademicDivisionNameCommand.Execute(null);
+        Assert.Equal("North Wing", Assert.Single(_viewModel.AcademicDivisions).Name);
+        _viewModel.DeleteSelectedAcademicDivision();
+        Assert.Contains("Remove this division’s batches", _viewModel.AcademicStructureMessage);
+        _viewModel.SelectedAcademicBatch = _viewModel.AcademicBatches[0];
+        _viewModel.BatchEditName = "N-A";
+        _viewModel.SaveAcademicBatchNameCommand.Execute(null);
+        Assert.Contains(_viewModel.AcademicBatches, x => x.Name == "N-A");
+        _viewModel.DeleteSelectedAcademicBatch();
+        Assert.Single(_viewModel.AcademicBatches);
+    }
+
+    [Fact]
+    public void AutomaticStructureRejectsNonPositiveCounts()
+    {
+        _viewModel.SelectedStructureDepartment = CreateDepartmentForBranch();
+        _viewModel.DivisionCountText = "0";
+        _viewModel.BatchesPerDivisionText = "2";
+        _viewModel.GenerateAcademicStructureCommand.Execute(null);
+        Assert.Contains("positive whole numbers", _viewModel.AcademicStructureMessage);
+        Assert.Empty(_viewModel.AcademicDivisions);
+    }
 }

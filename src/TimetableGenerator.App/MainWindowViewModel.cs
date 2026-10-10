@@ -179,7 +179,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         var assignedCabinNames = db.Rooms.AsNoTracking()
             .Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
             .ToDictionary(x => x.Id, x => x.Name);
-        var facultyMembers = db.Faculty.AsNoTracking().OrderBy(x => x.Name).ToList();
+        var facultyMembers = db.Faculty.AsNoTracking().OrderBy(x => x.EmployeeCode).ToList();
         Faculty.Clear();
         FacultyDirectory.Clear();
         foreach (var faculty in facultyMembers)
@@ -190,6 +190,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 : "—";
             FacultyDirectory.Add(new FacultyDirectoryRow(faculty, cabinName));
         }
+        RefreshFacultyPreferences();
         RefreshCabins(SelectedCabin?.RoomId);
     }
 
@@ -462,9 +463,9 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
 
     public void UpdatePreferences(string? first, string? second, string? third)
     {
-        Update(nameof(Preference1), ref _preference1, $"Preference 1 — {first ?? "—"}");
-        Update(nameof(Preference2), ref _preference2, $"Preference 2 — {second ?? "—"}");
-        Update(nameof(Preference3), ref _preference3, $"Preference 3 — {third ?? "—"}");
+        Update(nameof(Preference1), ref _preference1, first ?? "—");
+        Update(nameof(Preference2), ref _preference2, second ?? "—");
+        Update(nameof(Preference3), ref _preference3, third ?? "—");
     }
 
     private void Update(string property, ref string field, string value)

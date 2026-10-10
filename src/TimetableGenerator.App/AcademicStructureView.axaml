@@ -1,6 +1,45 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="TimetableGenerator.App.AcademicStructureView">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="28" Spacing="18">
-    <StackPanel Spacing="4"><TextBlock Text="Academic Structure" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="Academic Year → Department → Branch → Semester → Class Section → Lab Batch" Opacity="0.75" TextWrapping="Wrap" /></StackPanel>
+    <StackPanel Spacing="4"><TextBlock Text="Academic Structure" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="Departments → Divisions → Batches, alongside academic years, programs, semesters, and class sections." Opacity="0.75" TextWrapping="Wrap" /></StackPanel>
+
+    <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Department Divisions &amp; Batches" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock Text="Automatic creation" FontWeight="SemiBold" />
+        <Grid ColumnDefinitions="2*,*,*,Auto" ColumnSpacing="10">
+          <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedStructureDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+          <TextBox Grid.Column="1" Watermark="Number of divisions" Text="{Binding DivisionCountText}" />
+          <TextBox Grid.Column="2" Watermark="Batches per division" Text="{Binding BatchesPerDivisionText}" />
+          <Button Grid.Column="3" Content="Generate structure" Command="{Binding GenerateAcademicStructureCommand}" />
+        </Grid>
+        <TextBlock Text="Manual additions and editing" FontWeight="SemiBold" />
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Add a division" />
+            <TextBox Watermark="Division name" Text="{Binding NewDivisionName}" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Add division" Command="{Binding AddAcademicDivisionCommand}" /><Button Content="Cancel" Command="{Binding CancelAcademicStructureEntryCommand}" /></StackPanel>
+            <TextBlock Text="Saved divisions" FontWeight="SemiBold" />
+            <DataGrid Height="190" ItemsSource="{Binding AcademicDivisions}" SelectedItem="{Binding SelectedAcademicDivision}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Division" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Batches" Binding="{Binding Batches.Count}" Width="80" /></DataGrid.Columns></DataGrid>
+            <TextBox Watermark="Selected division name" Text="{Binding DivisionEditName}" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Rename division" Command="{Binding SaveAcademicDivisionNameCommand}" /><Button Content="Delete division" Click="DeleteDivisionClick" /></StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="8">
+            <TextBlock Text="Batches in selected division" FontWeight="SemiBold" />
+            <TextBlock Text="Select a division to view its batches." Opacity="0.75" />
+            <DataGrid Height="190" ItemsSource="{Binding AcademicBatches}" SelectedItem="{Binding SelectedAcademicBatch}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Batch" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
+            <TextBox Watermark="Selected batch name" Text="{Binding BatchEditName}" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Rename batch" Command="{Binding SaveAcademicBatchNameCommand}" /><Button Content="Delete batch" Click="DeleteBatchClick" /></StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="8">
+            <TextBlock Text="Add a batch" FontWeight="SemiBold" />
+            <TextBox Watermark="Batch name" Text="{Binding NewBatchName}" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Add batch" Command="{Binding AddAcademicBatchCommand}" /><Button Content="Cancel" Command="{Binding CancelAcademicStructureEntryCommand}" /></StackPanel>
+            <TextBlock Text="Batches belong to the selected division. Existing structures are never overwritten by automatic creation." TextWrapping="Wrap" Opacity="0.75" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Text="{Binding AcademicStructureMessage}" TextWrapping="Wrap" Opacity="0.85" />
+      </StackPanel>
+    </Border>
 
     <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><Grid ColumnDefinitions="280,*" ColumnSpacing="20"><StackPanel Spacing="8"><TextBlock Text="Academic Years" FontSize="18" FontWeight="SemiBold"/><TextBox Watermark="e.g. 2025-26" Text="{Binding AcademicYearName}"/><Button Content="Save academic year" Command="{Binding AddAcademicYearCommand}"/><TextBlock Text="{Binding AcademicYearMessage}" TextWrapping="Wrap" Opacity="0.8"/></StackPanel><StackPanel Grid.Column="1" Spacing="8"><TextBlock Text="Academic Years" FontSize="18" FontWeight="SemiBold"/><DataGrid Height="180" ItemsSource="{Binding AcademicYears}" SelectedItem="{Binding SelectedAcademicYear}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Academic Year" Binding="{Binding Name}" Width="*"/><DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="90"/></DataGrid.Columns></DataGrid><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Toggle Active" Command="{Binding ToggleAcademicYearActiveCommand}"/><Button Content="Delete" Command="{Binding DeleteAcademicYearCommand}"/></StackPanel></StackPanel></Grid></Border>
 

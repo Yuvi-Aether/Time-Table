@@ -338,7 +338,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.HasIndex("BuildingId");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("Name", "SpaceType")
                         .IsUnique();
 
                     b.HasIndex("PreferredDepartmentId");

@@ -23,6 +23,11 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     public ObservableCollection<RoomEntity> Rooms { get; } = [];
     public ObservableCollection<DepartmentEntity> Departments { get; } = [];
     public event EventHandler? RoomCatalogChanged;
+    public void SelectRoom(Guid id)
+    {
+        var room = Rooms.FirstOrDefault(x => x.Id == id);
+        if (room != null) SelectedRoom = room;
+    }
     public IReadOnlyList<PhysicalSpaceType> SpaceTypes { get; } = Enum.GetValues<PhysicalSpaceType>();
     public ICommand SaveCommand { get; }
     public ICommand ToggleActiveCommand { get; }
@@ -99,9 +104,9 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
 
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var number = RoomSpaceNumber.Trim();
-        if (db.Rooms.Any(x => x.Name == number && (SelectedRoom == null || x.Id != SelectedRoom.Id)))
+        if (db.Rooms.Any(x => x.Name == number && x.SpaceType == SelectedType && (SelectedRoom == null || x.Id != SelectedRoom.Id)))
         {
-            Message = $"Room/Space No. '{number}' already exists.";
+            Message = $"A {SelectedType.ToString().ToLowerInvariant()} numbered '{number}' already exists.";
             return;
         }
 

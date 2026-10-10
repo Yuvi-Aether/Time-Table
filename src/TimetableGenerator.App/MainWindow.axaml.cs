@@ -1,19 +1,46 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace TimetableGenerator.App;
 
 public partial class MainWindow : Window
 {
+    private static MainWindow? _current;
     public MainWindow()
     {
         InitializeComponent();
+        _current = this;
         var viewModel = new MainWindowViewModel();
         DataContext = viewModel;
         viewModel.DownloadFacultyPreferenceTemplateRequested += async (_, _) => await DownloadFacultyPreferenceTemplateAsync(viewModel);
         viewModel.ImportFacultyPreferencesRequested += async (_, _) => await ImportFacultyPreferencesAsync(viewModel);
         if (this.FindControl<RoomLabsView>("RoomsLabsTabView")?.DataContext is RoomLabsViewModel roomLabsViewModel)
             roomLabsViewModel.RoomCatalogChanged += (_, _) => viewModel.RefreshFacultyCabinData();
+    }
+
+    public static void OpenRecord(string tabHeader, string controlName, object? record)
+    {
+        var current = _current;
+        if (record == null || current == null) return;
+        var tab = current.FindControl<TabControl>("MainTabs");
+        var target = tab?.Items.OfType<TabItem>().FirstOrDefault(x => string.Equals(x.Header?.ToString(), tabHeader, StringComparison.Ordinal));
+        if (tab == null || target == null) return;
+        tab.SelectedItem = target;
+        Dispatcher.UIThread.Post(() =>
+        {
+            switch (record)
+            {
+                case TimetableGenerator.Data.FacultyEntity faculty when current.DataContext is MainWindowViewModel mainVm:
+                    mainVm.SelectedFaculty = mainVm.FacultyDirectory.FirstOrDefault(x => x.Id == faculty.Id)?.Faculty; break;
+                case TimetableGenerator.Data.SectionEntity section when target.Content is AcademicStructureView { DataContext: AcademicStructureViewModel structureVm }:
+                    structureVm.SelectSection(section.Id); break;
+                case TimetableGenerator.Data.RoomEntity room when target.Content is RoomLabsView { DataContext: RoomLabsViewModel roomVm }:
+                    roomVm.SelectRoom(room.Id); break;
+            }
+        });
     }
 
     private async Task DownloadFacultyPreferenceTemplateAsync(MainWindowViewModel viewModel)
@@ -113,6 +140,27 @@ public partial class MainWindow : Window
             && string.Equals(selectedTab.Header?.ToString(), "Faculty", StringComparison.Ordinal)
             && DataContext is MainWindowViewModel viewModel)
             viewModel.RefreshFacultyCabinData();
+        if (tabs.SelectedItem is TabItem dashboardTab
+            && string.Equals(dashboardTab.Header?.ToString(), "Dashboard", StringComparison.Ordinal)
+            && _current?.FindControl<DashboardView>("DashboardTabView")?.DataContext is DashboardViewModel dashboard)
+            dashboard.Refresh();
+    }
+
+    private void OnFacultyDirectoryWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift) || sender is not DataGrid grid)
+            return;
+
+        var horizontalViewer = grid.GetVisualDescendants()
+            .OfType<ScrollViewer>()
+            .FirstOrDefault(viewer => viewer.Extent.Width > viewer.Viewport.Width);
+        if (horizontalViewer == null)
+            return;
+
+        horizontalViewer.Offset = new Avalonia.Vector(
+            Math.Clamp(horizontalViewer.Offset.X - e.Delta.Y * 48, 0, horizontalViewer.ScrollBarMaximum.X),
+            horizontalViewer.Offset.Y);
+        e.Handled = true;
     }
 
 }

@@ -7,6 +7,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 {
     public DbSet<AcademicYearEntity> AcademicYears => Set<AcademicYearEntity>();
     public DbSet<DepartmentEntity> Departments => Set<DepartmentEntity>();
+    public DbSet<AcademicDivisionEntity> AcademicDivisions => Set<AcademicDivisionEntity>();
+    public DbSet<AcademicBatchEntity> AcademicBatches => Set<AcademicBatchEntity>();
     public DbSet<BuildingEntity> Buildings => Set<BuildingEntity>();
     public DbSet<BranchEntity> Branches => Set<BranchEntity>();
     public DbSet<SemesterEntity> Semesters => Set<SemesterEntity>();
@@ -33,7 +35,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<BuildingEntity>().HasIndex(x => x.Code).IsUnique();
         modelBuilder.Entity<FacultyEntity>().HasIndex(x => x.EmployeeCode).IsUnique();
         modelBuilder.Entity<SubjectEntity>().HasIndex(x => x.Code).IsUnique();
-        modelBuilder.Entity<RoomEntity>().HasIndex(x => x.Name).IsUnique();
+        modelBuilder.Entity<RoomEntity>().HasIndex(x => new { x.Name, x.SpaceType }).IsUnique();
         modelBuilder.Entity<RoomEntity>().HasIndex(x => x.PreferredDepartmentId);
         modelBuilder.Entity<SectionLectureRoomPreferenceEntity>().HasIndex(x => new { x.DepartmentId, x.SemesterId, x.SectionId }).IsUnique();
         modelBuilder.Entity<DepartmentLabZonePreferenceEntity>().HasIndex(x => x.DepartmentId).IsUnique();
@@ -46,6 +48,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         // so EF conventions cannot create similarly named parallel tables.
         modelBuilder.Entity<AcademicYearEntity>().ToTable("AcademicYears");
         modelBuilder.Entity<DepartmentEntity>().ToTable("Departments");
+        modelBuilder.Entity<AcademicDivisionEntity>().ToTable("AcademicDivisions");
+        modelBuilder.Entity<AcademicBatchEntity>().ToTable("AcademicBatches");
         modelBuilder.Entity<BuildingEntity>().ToTable("Buildings");
         modelBuilder.Entity<BranchEntity>().ToTable("Branches");
         modelBuilder.Entity<SemesterEntity>().ToTable("Semesters");
@@ -73,6 +77,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference2Subject).WithMany().HasForeignKey(x => x.Preference2SubjectId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference3Subject).WithMany().HasForeignKey(x => x.Preference3SubjectId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<BranchEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<AcademicDivisionEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<AcademicDivisionEntity>().HasIndex(x => new { x.DepartmentId, x.Name }).IsUnique();
+        modelBuilder.Entity<AcademicBatchEntity>().HasOne(x => x.Division).WithMany(x => x.Batches).HasForeignKey(x => x.DivisionId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<AcademicBatchEntity>().HasIndex(x => new { x.DivisionId, x.Name }).IsUnique();
         modelBuilder.Entity<RoomEntity>().HasOne(x => x.PreferredDepartment).WithMany().HasForeignKey(x => x.PreferredDepartmentId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<SectionLectureRoomPreferenceEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<SectionLectureRoomPreferenceEntity>().HasOne(x => x.Semester).WithMany().HasForeignKey(x => x.SemesterId).OnDelete(DeleteBehavior.Restrict);
