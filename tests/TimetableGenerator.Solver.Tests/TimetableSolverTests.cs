@@ -46,4 +46,28 @@ public sealed class TimetableSolverTests
         Assert.Equal(GenerationStatus.Infeasible, result.Status);
         Assert.NotEmpty(result.Diagnostics);
     }
+
+    [Fact]
+    public void LockedSlotRuleForcesTheSubjectSectionAndFacultyIntoTheSelectedPeriod()
+    {
+        var source = DemoProblemFactory.Create();
+        var offering = source.Offerings[0] with { LectureHours = 1, LabHours = 0, TutorialHours = 0 };
+        var faculty = source.Faculty.First(x => x.Id != offering.Faculty.Id);
+        var period = source.Periods.First(x => !x.IsBreak);
+        var problem = new TimetableProblem
+        {
+            Faculty = source.Faculty,
+            Rooms = source.Rooms,
+            Periods = source.Periods,
+            Offerings = [offering],
+            TimeSlotRules = [new TimeSlotRule(period.Id, offering.Subject.Id, offering.Section.Id, faculty.Id, true)]
+        };
+
+        var result = TimetableSolver.Solve(problem);
+
+        Assert.True(result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible, string.Join(Environment.NewLine, result.Diagnostics));
+        var scheduled = Assert.Single(result.Entries);
+        Assert.Equal(period.Id, scheduled.StartPeriod.Id);
+        Assert.Equal(faculty.Id, scheduled.Faculty.Id);
+    }
 }

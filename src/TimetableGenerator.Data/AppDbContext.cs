@@ -25,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TimePeriodEntity> TimePeriods => Set<TimePeriodEntity>();
     public DbSet<CourseOfferingEntity> CourseOfferings => Set<CourseOfferingEntity>();
     public DbSet<AvailabilityEntity> Availability => Set<AvailabilityEntity>();
+    public DbSet<TimeSlotRuleEntity> TimeSlotRules => Set<TimeSlotRuleEntity>();
     public DbSet<TimetableEntryEntity> TimetableEntries => Set<TimetableEntryEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -60,6 +61,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<TimePeriodEntity>().ToTable("TimePeriods");
         modelBuilder.Entity<TimetableEntryEntity>().ToTable("TimetableEntries");
         modelBuilder.Entity<AvailabilityEntity>().ToTable("Availability");
+        modelBuilder.Entity<TimeSlotRuleEntity>().ToTable("TimeSlotRules");
         modelBuilder.Entity<FacultySubjectEntity>().ToTable("FacultySubjects");
         modelBuilder.Entity<FacultyPreferenceEntity>().ToTable("FacultyPreferences");
 
@@ -99,8 +101,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<ProgramSemesterSubjectEntity>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
         
         modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.CourseOffering).WithMany().HasForeignKey(x => x.CourseOfferingId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.FacultyOverride).WithMany().HasForeignKey(x => x.FacultyOverrideId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<TimetableEntryEntity>().HasOne(x => x.StartTimePeriod).WithMany().HasForeignKey(x => x.StartTimePeriodId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.TimePeriod).WithMany().HasForeignKey(x => x.TimePeriodId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.Faculty).WithMany().HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.Semester).WithMany().HasForeignKey(x => x.SemesterId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasIndex(x => new { x.TimePeriodId, x.FacultyId });
         modelBuilder.Entity<TimetableEntryEntity>().HasIndex(x => new { x.CourseOfferingId, x.SessionType, x.StartTimePeriodId }).IsUnique(false);
         modelBuilder.Entity<TimetableEntryEntity>().ToTable(t => t.HasCheckConstraint("CK_TimetableEntry_Duration", "Duration > 0"));
     }

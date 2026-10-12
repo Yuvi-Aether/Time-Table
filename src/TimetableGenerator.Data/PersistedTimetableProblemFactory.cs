@@ -41,12 +41,15 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             x.LectureHours, x.LabHours, x.TutorialHours)).ToList();
         var rooms = roomEntities.Select(x => new Room(x.Id, x.Name, x.Type, x.Capacity, x.IsLab, x.IsActive)).ToList();
         var periods = periodEntities.Select(x => new TimePeriod(x.Id, x.Day, x.PeriodNumber, x.StartTime, x.EndTime, x.IsBreak)).ToList();
-        var faculty = offerings.Select(x => x.Faculty).DistinctBy(x => x.Id).ToList();
+        var faculty = context.Faculty.AsNoTracking().Where(x => x.IsActive)
+            .Select(x => new Faculty(x.Id, x.EmployeeCode, x.Name, x.MinimumWeeklyHours, x.TargetWeeklyHours, x.MaximumWeeklyHours, x.IsActive)).ToList();
         var sectionIds = offerings.Select(x => x.Section.Id).ToHashSet();
         var roomIds = rooms.Select(x => x.Id).ToHashSet();
         var facultyIds = faculty.Select(x => x.Id).ToHashSet();
 
         var availability = context.Availability.AsNoTracking().ToList();
+        var slotRules = context.TimeSlotRules.AsNoTracking().Where(x => !x.IsNoTeaching && x.SubjectId.HasValue && x.SectionId.HasValue)
+            .Select(x => new TimeSlotRule(x.TimePeriodId, x.SubjectId!.Value, x.SectionId!.Value, x.FacultyId, x.IsLocked)).ToList();
         var preferredLectureRooms = context.SectionLectureRoomPreferences.AsNoTracking()
             .Where(x => sectionIds.Contains(x.SectionId) && roomIds.Contains(x.RoomId) &&
                         x.Room.SpaceType == PhysicalSpaceType.Classroom &&
@@ -72,6 +75,7 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             Periods = periods,
             Offerings = offerings,
             FacultyAvailability = availability.Where(x => facultyIds.Contains(x.ResourceId)).Select(x => new Availability(x.ResourceId, x.TimePeriodId, x.Type)).ToList(),
+            TimeSlotRules = slotRules,
             RoomAvailability = availability.Where(x => roomIds.Contains(x.ResourceId)).Select(x => new Availability(x.ResourceId, x.TimePeriodId, x.Type)).ToList(),
             SectionAvailability = availability.Where(x => sectionIds.Contains(x.ResourceId)).Select(x => new Availability(x.ResourceId, x.TimePeriodId, x.Type)).ToList(),
             PreferredLectureRoomBySection = preferredLectureRooms,

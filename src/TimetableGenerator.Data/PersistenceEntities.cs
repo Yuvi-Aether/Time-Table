@@ -241,11 +241,35 @@ public sealed class AvailabilityEntity
     public AvailabilityType Type { get; set; }
 }
 
+/// <summary>A faculty assignment or no-teaching rule attached to one configured time period.</summary>
+public sealed class TimeSlotRuleEntity
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid TimePeriodId { get; set; }
+    public TimePeriodEntity TimePeriod { get; set; } = null!;
+    public Guid FacultyId { get; set; }
+    public FacultyEntity Faculty { get; set; } = null!;
+    public Guid? BranchId { get; set; }
+    public BranchEntity? Branch { get; set; }
+    public Guid? SemesterId { get; set; }
+    public SemesterEntity? Semester { get; set; }
+    public Guid? SectionId { get; set; }
+    public SectionEntity? Section { get; set; }
+    public Guid? SubjectId { get; set; }
+    public SubjectEntity? Subject { get; set; }
+    public bool IsNoTeaching { get; set; }
+    public bool IsLocked { get; set; }
+    public int? PreviousAvailabilityType { get; set; }
+}
+
 public sealed class TimetableEntryEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CourseOfferingId { get; set; }
     public CourseOfferingEntity CourseOffering { get; set; } = null!;
+    /// <summary>Optional generated faculty assignment override from a time-slot rule.</summary>
+    public Guid? FacultyOverrideId { get; set; }
+    public FacultyEntity? FacultyOverride { get; set; }
     public Guid RoomId { get; set; }
     public RoomEntity Room { get; set; } = null!;
     public Guid StartTimePeriodId { get; set; }

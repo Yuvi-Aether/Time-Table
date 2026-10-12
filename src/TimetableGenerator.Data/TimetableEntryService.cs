@@ -15,12 +15,19 @@ public sealed class TimetableEntryService(AppDbContext context)
     /// </summary>
     public async Task SaveEntriesAsync(IReadOnlyList<TimetableEntry> entries, CancellationToken cancellationToken = default)
     {
+        var offeringIds = entries.Select(x => x.Offering.Id).Distinct().ToArray();
+        var originalFacultyByOffering = await context.CourseOfferings.AsNoTracking()
+            .Where(x => offeringIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.FacultyId, cancellationToken);
         foreach (var entry in entries)
         {
             var entity = new TimetableEntryEntity
             {
                 Id = entry.Id,
                 CourseOfferingId = entry.Offering.Id,
+                FacultyOverrideId = originalFacultyByOffering.TryGetValue(entry.Offering.Id, out var originalFacultyId) && originalFacultyId != entry.Faculty.Id
+                    ? entry.Faculty.Id
+                    : null,
                 RoomId = entry.Room.Id,
                 StartTimePeriodId = entry.StartPeriod.Id,
                 Duration = entry.Duration,
@@ -40,12 +47,14 @@ public sealed class TimetableEntryService(AppDbContext context)
     public async Task<List<TimetableEntry>> GetEntriesByAcademicYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
     {
         var entities = await context.TimetableEntries
+            .AsNoTracking()
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Section)
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Faculty)
+            .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
             .Where(x => x.CourseOffering.AcademicYearId == academicYearId)
@@ -61,12 +70,14 @@ public sealed class TimetableEntryService(AppDbContext context)
     public async Task<List<TimetableEntry>> GetAllEntriesAsync(CancellationToken cancellationToken = default)
     {
         var entities = await context.TimetableEntries
+            .AsNoTracking()
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Section)
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Faculty)
+            .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
             .ToListAsync(cancellationToken);
@@ -109,15 +120,7 @@ public sealed class TimetableEntryService(AppDbContext context)
                 entity.CourseOffering.Section.Capacity,
                 entity.CourseOffering.Section.IsActive
             ),
-            new Faculty(
-                entity.CourseOffering.Faculty.Id,
-                entity.CourseOffering.Faculty.EmployeeCode,
-                entity.CourseOffering.Faculty.Name,
-                entity.CourseOffering.Faculty.MinimumWeeklyHours,
-                entity.CourseOffering.Faculty.TargetWeeklyHours,
-                entity.CourseOffering.Faculty.MaximumWeeklyHours,
-                entity.CourseOffering.Faculty.IsActive
-            ),
+            ToDomainFaculty(entity.FacultyOverride ?? entity.CourseOffering.Faculty),
             entity.CourseOffering.LectureHours,
             entity.CourseOffering.LabHours,
             entity.CourseOffering.TutorialHours
@@ -152,4 +155,9 @@ public sealed class TimetableEntryService(AppDbContext context)
             entity.Source
         );
     }
+
+    private static Faculty ToDomainFaculty(FacultyEntity faculty) => new(
+        faculty.Id, faculty.EmployeeCode, faculty.Name,
+        faculty.MinimumWeeklyHours, faculty.TargetWeeklyHours,
+        faculty.MaximumWeeklyHours, faculty.IsActive);
 }

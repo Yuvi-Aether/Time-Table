@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace TimetableGenerator.App;
 
-public sealed class MainWindowViewModel : INotifyPropertyChanged
+public sealed partial class MainWindowViewModel : INotifyPropertyChanged
 {
     private readonly string _databasePath;
     private string _status = "Ready — load the included demo configuration to test the solver.";
@@ -27,7 +27,6 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
     private CabinOption? _selectedCabin;
     public ObservableCollection<DaySchedule> Days { get; } = [];
     public ObservableCollection<TimeSlotRow> TimeSlots { get; } = [];
-    public ObservableCollection<WorkingDayRow> WorkingDays { get; } = [];
     public ObservableCollection<TimetableEntryRow> TimetableEntries { get; } = [];
     public ICommand SaveTimeSlotsCommand { get; }
     public ICommand AddTimeSlotCommand { get; }
@@ -128,6 +127,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         DownloadFacultyPreferenceTemplateCommand = new DelegateCommand(() => DownloadFacultyPreferenceTemplateRequested?.Invoke(this, EventArgs.Empty));
         ImportFacultyPreferencesCommand = new DelegateCommand(() => ImportFacultyPreferencesRequested?.Invoke(this, EventArgs.Empty));
         RefreshFaculty();
+        InitializeTimeSlotRules();
     }
 
     public FacultyPreferenceImportPreview ValidateFacultyPreferenceImport(Stream stream)
@@ -446,9 +446,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             TimeSlots.Add(new TimeSlotRow(period.PeriodNumber, DefaultName(period.PeriodNumber, period.IsBreak), period.StartTime, period.EndTime, period.IsBreak,
                 entities.Where(x => x.PeriodNumber == period.PeriodNumber).Select(x => x.Day).ToHashSet(StringComparer.Ordinal)));
         }
-        WorkingDays.Clear();
-        foreach (var day in AllDayOrder)
-            WorkingDays.Add(new WorkingDayRow(day, entities.Any(x => x.Day == day)));
+        RefreshSlotContextDisplay();
     }
 
     private void AddTimeSlot()
@@ -457,7 +455,8 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
         var number = ordered.Count == 0 ? 1 : ordered[^1].Number + 1;
         var start = ordered.Count == 0 ? new TimeOnly(9, 0) : ordered[^1].EndTime;
         var end = start.AddHours(1);
-        var activeDays = WorkingDays.Where(x => x.IsEnabled).Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+        var activeDays = TimeSlots.SelectMany(x => x.WorkingDayNames).ToHashSet(StringComparer.Ordinal);
+        if (activeDays.Count == 0) activeDays = DayOrder.ToHashSet(StringComparer.Ordinal);
         TimeSlotRow row = new(number, $"Lecture {number}", start, end, false, activeDays);
         TimeSlots.Add(row);
         SelectedTimeSlot = row;
@@ -487,47 +486,45 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
             if (i > 0 && ordered[i - 1].EndTime > row.StartTime)
             { TimeSlotMessage = $"{ordered[i - 1].Name} overlaps {row.Name}."; return; }
         }
-        var enabledDayNames = WorkingDays.Where(x => x.IsEnabled).Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
-        if (enabledDayNames.Count == 0) { TimeSlotMessage = "Enable at least one working day."; return; }
-        if (ordered.Any(x => x.WorkingDayNames.Any(day => !enabledDayNames.Contains(day))))
-        { TimeSlotMessage = "A period is assigned to a day that is disabled. Enable that day or clear its period cells."; return; }
+        var enabledDayNames = ordered.SelectMany(x => x.WorkingDayNames).ToHashSet(StringComparer.Ordinal);
+        if (enabledDayNames.Count == 0) { TimeSlotMessage = "Assign at least one period to a working day."; return; }
 
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var existing = db.TimePeriods.ToList();
-        foreach (var disabling in WorkingDays.Where(x => !x.IsEnabled && existing.Any(p => p.Day == x.Name)))
+        foreach (var disabling in AllDayOrder.Where(day => !enabledDayNames.Contains(day) && existing.Any(p => p.Day == day)))
         {
-            var ids = existing.Where(x => x.Day == disabling.Name).Select(x => x.Id).ToHashSet();
-            if (db.TimetableEntries.Any(x => ids.Contains(x.StartTimePeriodId)) || db.Availability.Any(x => ids.Contains(x.TimePeriodId)))
-            { TimeSlotMessage = $"Cannot disable {disabling.Name}: it has timetable entries or availability configured."; return; }
+            var ids = existing.Where(x => x.Day == disabling).Select(x => x.Id).ToHashSet();
+            if (db.TimetableEntries.Any(x => ids.Contains(x.StartTimePeriodId)) || db.Availability.Any(x => ids.Contains(x.TimePeriodId)) || db.TimeSlotRules.Any(x => ids.Contains(x.TimePeriodId)))
+            { TimeSlotMessage = $"Cannot disable {disabling}: it has timetable entries or availability configured."; return; }
         }
         try
         {
-            foreach (var day in WorkingDays)
+            foreach (var day in AllDayOrder)
             {
-                var dayRows = existing.Where(x => x.Day == day.Name).OrderBy(x => x.PeriodNumber).ToList();
-                if (!day.IsEnabled) { db.TimePeriods.RemoveRange(dayRows); continue; }
+                var dayRows = existing.Where(x => x.Day == day).OrderBy(x => x.PeriodNumber).ToList();
+                if (!enabledDayNames.Contains(day)) { db.TimePeriods.RemoveRange(dayRows); continue; }
                 foreach (var row in ordered)
                 {
                     var dayRow = dayRows.FirstOrDefault(x => x.PeriodNumber == row.Number);
-                    if (!row.WorkingDayNames.Contains(day.Name))
+                    if (!row.WorkingDayNames.Contains(day))
                     {
                         if (dayRow != null)
                         {
-                            if (db.TimetableEntries.Any(e => e.StartTimePeriodId == dayRow.Id) || db.Availability.Any(a => a.TimePeriodId == dayRow.Id))
-                            { TimeSlotMessage = $"Cannot clear {row.Name} on {day.Name}: it has timetable entries or availability configured."; return; }
+                            if (db.TimetableEntries.Any(e => e.StartTimePeriodId == dayRow.Id) || db.Availability.Any(a => a.TimePeriodId == dayRow.Id) || db.TimeSlotRules.Any(r => r.TimePeriodId == dayRow.Id))
+                            { TimeSlotMessage = $"Cannot clear {row.Name} on {day}: it has timetable entries or availability configured."; return; }
                             db.TimePeriods.Remove(dayRow);
                         }
                         continue;
                     }
-                    if (dayRow == null) db.TimePeriods.Add(new TimePeriodEntity { Day = day.Name, PeriodNumber = row.Number, StartTime = row.StartTime, EndTime = row.EndTime, IsBreak = row.IsBreak });
+                    if (dayRow == null) db.TimePeriods.Add(new TimePeriodEntity { Day = day, PeriodNumber = row.Number, StartTime = row.StartTime, EndTime = row.EndTime, IsBreak = row.IsBreak });
                     else { dayRow.StartTime = row.StartTime; dayRow.EndTime = row.EndTime; dayRow.IsBreak = row.IsBreak; }
                 }
                 var retainedNumbers = ordered.Select(x => x.Number).ToHashSet();
                 var removedRows = dayRows.Where(x => !retainedNumbers.Contains(x.PeriodNumber)).ToList();
                 if (removedRows.Count > 0)
                 {
-                    if (removedRows.Any(x => db.TimetableEntries.Any(e => e.StartTimePeriodId == x.Id) || db.Availability.Any(a => a.TimePeriodId == x.Id)))
-                    { TimeSlotMessage = $"Cannot remove an existing {day.Name} period referenced by timetable entries or availability."; return; }
+                    if (removedRows.Any(x => db.TimetableEntries.Any(e => e.StartTimePeriodId == x.Id) || db.Availability.Any(a => a.TimePeriodId == x.Id) || db.TimeSlotRules.Any(r => r.TimePeriodId == x.Id)))
+                    { TimeSlotMessage = $"Cannot remove an existing {day} period referenced by timetable entries or availability."; return; }
                     db.TimePeriods.RemoveRange(removedRows);
                 }
             }
@@ -549,6 +546,7 @@ public sealed class MainWindowViewModel : INotifyPropertyChanged
                 TimetableEntries.Add(new TimetableEntryRow(entry.Id, entry.StartPeriod.Day, entry.StartPeriod.PeriodNumber, entry.StartPeriod.StartTime, entry.StartPeriod.EndTime, entry.Subject.Code, entry.Section.Name, entry.Faculty.Name, entry.Room.Name, entry.SessionType.ToString(), entry.IsLocked));
         }
         catch { /* Database initialization may still be in progress during construction. */ }
+        RefreshSlotContextDisplay();
     }
 
     private void ToggleTimetableEntryLock()
@@ -604,6 +602,8 @@ public sealed class TimeSlotRow(int number, string name, TimeOnly startTime, Tim
     private string _name = name;
     private TimeOnly _startTime = startTime;
     private TimeOnly _endTime = endTime;
+    private readonly Dictionary<string, string> _scheduleText = new(StringComparer.Ordinal);
+    private bool _canEditSlot = true;
     public int Number { get => _number; set { if (_number == value) return; _number = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Number))); } }
     public string Name { get => _name; set { if (_name == value) return; _name = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name))); } }
     public TimeOnly StartTime { get => _startTime; set { if (_startTime == value) return; _startTime = value; NotifyTimeChanged(); } }
@@ -619,14 +619,21 @@ public sealed class TimeSlotRow(int number, string name, TimeOnly startTime, Tim
     public bool Friday { get => WorkingDayNames.Contains("Friday"); set => SetDay("Friday", value); }
     public bool Saturday { get => WorkingDayNames.Contains("Saturday"); set => SetDay("Saturday", value); }
     public bool Sunday { get => WorkingDayNames.Contains("Sunday"); set => SetDay("Sunday", value); }
-    public string MondayCellText => CellText(Monday);
-    public string TuesdayCellText => CellText(Tuesday);
-    public string WednesdayCellText => CellText(Wednesday);
-    public string ThursdayCellText => CellText(Thursday);
-    public string FridayCellText => CellText(Friday);
-    public string SaturdayCellText => CellText(Saturday);
-    public string SundayCellText => CellText(Sunday);
-    private string CellText(bool active) => active ? (IsBreak ? "BREAK" : "✓") : "—";
+    public string MondayCellText => CellText("Monday", Monday);
+    public string TuesdayCellText => CellText("Tuesday", Tuesday);
+    public string WednesdayCellText => CellText("Wednesday", Wednesday);
+    public string ThursdayCellText => CellText("Thursday", Thursday);
+    public string FridayCellText => CellText("Friday", Friday);
+    public string SaturdayCellText => CellText("Saturday", Saturday);
+    public string SundayCellText => CellText("Sunday", Sunday);
+    public bool CanEditSlot { get => _canEditSlot; private set { if (_canEditSlot == value) return; _canEditSlot = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanEditSlot))); } }
+    private string CellText(string day, bool active) => _scheduleText.TryGetValue(day, out var text) ? text : active ? (IsBreak ? "BREAK" : "✓") : "—";
+    public void SetScheduleText(string day, string text, bool canEdit)
+    {
+        _scheduleText[day] = text;
+        CanEditSlot = canEdit;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs($"{day}CellText"));
+    }
     private void SetDay(string day, bool enabled)
     {
         var wasActive = WorkingDayNames.Contains(day);

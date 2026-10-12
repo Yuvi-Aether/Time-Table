@@ -178,6 +178,12 @@ public static class ProjectDatabase
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_SectionLectureRoomPreference_RoomId\" ON \"SectionLectureRoomPreference\" (\"RoomId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_SectionLectureRoomPreference_SectionId\" ON \"SectionLectureRoomPreference\" (\"SectionId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_SectionLectureRoomPreference_SemesterId\" ON \"SectionLectureRoomPreference\" (\"SemesterId\");", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"TimeSlotRules\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_TimeSlotRules\" PRIMARY KEY, \"TimePeriodId\" TEXT NOT NULL, \"FacultyId\" TEXT NOT NULL, \"BranchId\" TEXT NULL, \"SemesterId\" TEXT NULL, \"SectionId\" TEXT NULL, \"SubjectId\" TEXT NULL, \"IsNoTeaching\" INTEGER NOT NULL, \"IsLocked\" INTEGER NOT NULL, \"PreviousAvailabilityType\" INTEGER NULL, CONSTRAINT \"FK_TimeSlotRules_TimePeriods_TimePeriodId\" FOREIGN KEY (\"TimePeriodId\") REFERENCES \"TimePeriods\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_TimeSlotRules_Faculty_FacultyId\" FOREIGN KEY (\"FacultyId\") REFERENCES \"Faculty\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_TimeSlotRules_Branches_BranchId\" FOREIGN KEY (\"BranchId\") REFERENCES \"Branches\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Semesters_SemesterId\" FOREIGN KEY (\"SemesterId\") REFERENCES \"Semesters\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Sections_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Sections\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Subjects_SubjectId\" FOREIGN KEY (\"SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('TimetableEntries') WHERE name = 'FacultyOverrideId';";
+            var hasFacultyOverrideColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasFacultyOverrideColumn)
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"TimetableEntries\" ADD COLUMN \"FacultyOverrideId\" TEXT NULL;", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_TimeSlotRules_TimePeriodId_FacultyId\" ON \"TimeSlotRules\" (\"TimePeriodId\", \"FacultyId\");", cancellationToken);
         }
         finally
         {
@@ -206,7 +212,15 @@ public static class ProjectDatabase
             new("SectionId", "Sections", "RESTRICT"),
             new("RoomId", "Room", "RESTRICT")
         ], null, cancellationToken);
-        await RepairTableForeignKeysAsync(connection, "TimetableEntries", [new("RoomId", "Room", "RESTRICT")], null, cancellationToken);
+        await RepairTableForeignKeysAsync(connection, "TimetableEntries", [new("RoomId", "Room", "RESTRICT"), new("FacultyOverrideId", "Faculty", "SET NULL")], null, cancellationToken);
+        await RepairTableForeignKeysAsync(connection, "TimeSlotRules", [
+            new("TimePeriodId", "TimePeriods", "CASCADE"),
+            new("FacultyId", "Faculty", "CASCADE"),
+            new("BranchId", "Branches", "SET NULL"),
+            new("SemesterId", "Semesters", "SET NULL"),
+            new("SectionId", "Sections", "SET NULL"),
+            new("SubjectId", "Subjects", "SET NULL")
+        ], null, cancellationToken);
     }
 
     private sealed record ExpectedForeignKey(string Column, string PrincipalTable, string OnDelete);

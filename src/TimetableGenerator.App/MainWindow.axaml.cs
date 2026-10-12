@@ -21,6 +21,12 @@ public partial class MainWindow : Window
             roomLabsViewModel.RoomCatalogChanged += (_, _) => viewModel.RefreshFacultyCabinData();
     }
 
+    private void OnTimeSlotCellPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Control { DataContext: TimeSlotRow row, Tag: string day } && DataContext is MainWindowViewModel viewModel)
+            viewModel.SelectTimeSlotCell(row, day);
+    }
+
     public static void OpenRecord(string tabHeader, string controlName, object? record)
     {
         var current = _current;

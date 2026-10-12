@@ -41,7 +41,14 @@ public sealed class TimetableSolver
         AddResourceConflicts(model, all, problem.Periods, x => x.Entry.Section.Id);
         AddResourceConflicts(model, all, problem.Periods, x => x.Entry.Room.Id);
         AddWorkloadMaximums(model, all, problem.Faculty);
-        AddPreferenceObjective(model, all, problem.FacultyAvailability, problem.PreferredLectureRoomBySection, problem.PreferredLabRoomPrefixBySection, settings);
+        foreach (var rule in problem.TimeSlotRules.Where(x => x.IsLocked))
+        {
+            var lockedCandidates = all.Where(x => x.Entry.StartPeriod.Id == rule.TimePeriodId &&
+                x.Entry.Subject.Id == rule.SubjectId && x.Entry.Section.Id == rule.SectionId && x.Entry.Faculty.Id == rule.FacultyId)
+                .Select(x => x.Variable).ToList();
+            model.Add(LinearExpr.Sum(lockedCandidates) == 1);
+        }
+        AddPreferenceObjective(model, all, problem.FacultyAvailability, problem.TimeSlotRules, problem.PreferredLectureRoomBySection, problem.PreferredLabRoomPrefixBySection, settings);
 
         var solver = new CpSolver { StringParameters = $"max_time_in_seconds:{settings.MaximumSolveSeconds} num_search_workers:{settings.Workers} random_seed:{settings.RandomSeed}" };
         cancellationToken.ThrowIfCancellationRequested();
@@ -93,17 +100,27 @@ public sealed class TimetableSolver
 
     private static IEnumerable<Candidate> CreateCandidates(TimetableProblem problem, CourseOffering offering, SessionType sessionType, int duration)
     {
-        var facultyBlocked = Blocked(problem.FacultyAvailability, offering.Faculty.Id);
         var sectionBlocked = Blocked(problem.SectionAvailability, offering.Section.Id);
         foreach (var start in problem.Periods.Where(x => !x.IsBreak).OrderBy(x => x.Day).ThenBy(x => x.PeriodNumber))
         {
+            var ruleFaculties = problem.TimeSlotRules
+                .Where(x => x.TimePeriodId == start.Id && x.SubjectId == offering.Subject.Id && x.SectionId == offering.Section.Id)
+                .Select(x => problem.Faculty.FirstOrDefault(f => f.Id == x.FacultyId))
+                .Where(x => x != null).Cast<Faculty>().DistinctBy(x => x.Id).ToList();
+            var facultyOptions = ruleFaculties.Append(offering.Faculty).DistinctBy(x => x.Id).ToList();
             var occupied = Occupied(start, duration, problem.Periods).ToList();
-            if (occupied.Count != duration || occupied.Any(x => facultyBlocked.Contains(x.Id) || sectionBlocked.Contains(x.Id))) continue;
+            if (occupied.Count != duration || occupied.Any(x => sectionBlocked.Contains(x.Id))) continue;
             foreach (var room in problem.Rooms.Where(x => x.IsActive && x.Capacity >= offering.Section.Capacity && IsRoomCompatible(x, offering.Subject, sessionType)))
             {
                 if (occupied.Any(x => Blocked(problem.RoomAvailability, room.Id).Contains(x.Id))) continue;
-                var entry = new TimetableEntry(Guid.NewGuid(), offering, room, start, duration, sessionType);
-                yield return new Candidate(entry, occupied.Select(x => x.Id).ToHashSet());
+                foreach (var faculty in facultyOptions)
+                {
+                    var facultyBlocked = Blocked(problem.FacultyAvailability, faculty.Id);
+                    if (occupied.Any(x => facultyBlocked.Contains(x.Id))) continue;
+                    var assignedOffering = faculty.Id == offering.Faculty.Id ? offering : offering with { Faculty = faculty };
+                    var entry = new TimetableEntry(Guid.NewGuid(), assignedOffering, room, start, duration, sessionType);
+                    yield return new Candidate(entry, occupied.Select(x => x.Id).ToHashSet());
+                }
             }
         }
     }
@@ -127,7 +144,7 @@ public sealed class TimetableSolver
         foreach (var member in faculty) model.Add(LinearExpr.Sum(candidates.Where(x => x.Entry.Faculty.Id == member.Id).Select(x => LinearExpr.Term(x.Variable, x.Entry.Duration))) <= member.MaximumWeeklyHours);
     }
 
-    private static void AddPreferenceObjective(CpModel model, IEnumerable<Candidate> candidates, IEnumerable<Availability> availability, IReadOnlyDictionary<Guid, Guid> preferredLectureRoomBySection, IReadOnlyDictionary<Guid, string> preferredLabRoomPrefixBySection, SolverSettings settings)
+    private static void AddPreferenceObjective(CpModel model, IEnumerable<Candidate> candidates, IEnumerable<Availability> availability, IEnumerable<TimeSlotRule> slotRules, IReadOnlyDictionary<Guid, Guid> preferredLectureRoomBySection, IReadOnlyDictionary<Guid, string> preferredLabRoomPrefixBySection, SolverSettings settings)
     {
         var terms = new List<LinearExpr>();
         foreach (var candidate in candidates)
@@ -136,6 +153,8 @@ public sealed class TimetableSolver
             var avoided = availability.Where(x => x.ResourceId == candidate.Entry.Faculty.Id && x.Type == AvailabilityType.Avoid).Select(x => x.TimePeriodId).ToHashSet();
             if (candidate.OccupiedPeriodIds.Any(preferred.Contains)) terms.Add(LinearExpr.Term(candidate.Variable, -settings.PreferredPeriodWeight));
             if (candidate.OccupiedPeriodIds.Any(avoided.Contains)) terms.Add(LinearExpr.Term(candidate.Variable, settings.AvoidPeriodWeight));
+            if (slotRules.Any(x => !x.IsLocked && x.TimePeriodId == candidate.Entry.StartPeriod.Id && x.SubjectId == candidate.Entry.Subject.Id && x.SectionId == candidate.Entry.Section.Id && x.FacultyId == candidate.Entry.Faculty.Id))
+                terms.Add(LinearExpr.Term(candidate.Variable, -settings.PreferredPeriodWeight));
             if (candidate.Entry.SessionType == SessionType.Lecture &&
                 preferredLectureRoomBySection.TryGetValue(candidate.Entry.Section.Id, out var preferredRoomId) &&
                 candidate.Entry.Room.Id == preferredRoomId)

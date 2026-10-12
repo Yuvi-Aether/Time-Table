@@ -69,6 +69,15 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
             MaximumWeeklyHours = 8,
             IsActive = true
         };
+        var ruleFaculty = new FacultyEntity
+        {
+            EmployeeCode = "F-102",
+            Name = "Dr. Grace",
+            MinimumWeeklyHours = 3,
+            TargetWeeklyHours = 5,
+            MaximumWeeklyHours = 8,
+            IsActive = true
+        };
 
         var subject = new SubjectEntity
         {
@@ -84,7 +93,7 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         var room = new RoomEntity { Name = "A-101", Type = RoomType.Classroom, Capacity = 45, IsLab = false, BuildingId = building.Id };
         var timePeriod = new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(9, 0) };
 
-        _context.Faculty.Add(faculty);
+        _context.Faculty.AddRange(faculty, ruleFaculty);
         _context.Subjects.Add(subject);
         _context.Branches.Add(branch);
         _context.Semesters.Add(semester);
@@ -109,6 +118,7 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
 
         // Create domain objects for the solver
         var domainFaculty = new Faculty(faculty.Id, faculty.EmployeeCode, faculty.Name, faculty.MinimumWeeklyHours, faculty.TargetWeeklyHours, faculty.MaximumWeeklyHours);
+        var domainRuleFaculty = new Faculty(ruleFaculty.Id, ruleFaculty.EmployeeCode, ruleFaculty.Name, ruleFaculty.MinimumWeeklyHours, ruleFaculty.TargetWeeklyHours, ruleFaculty.MaximumWeeklyHours);
         var domainSubject = new Subject(subject.Id, subject.Code, subject.Name, subject.DefaultSessionDuration, subject.RequiresConsecutivePeriods);
         var domainSection = new Section(section.Id, section.Name, section.Capacity);
         var domainCourseOffering = new CourseOffering(offering.Id, domainSubject, domainSection, domainFaculty, offering.LectureHours, offering.LabHours, offering.TutorialHours);
@@ -117,7 +127,7 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
 
         var timetableEntry = new TimetableEntry(
             Guid.NewGuid(),
-            domainCourseOffering,
+            domainCourseOffering with { Faculty = domainRuleFaculty },
             domainRoom,
             domainTimePeriod,
             1,  // duration
@@ -130,6 +140,7 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
 
         // Act: Save the entry
         await service.SaveEntriesAsync([timetableEntry]);
+        Assert.Equal(ruleFaculty.Id, (await _context.TimetableEntries.SingleAsync()).FacultyOverrideId);
 
         // Assert: Retrieve and verify all properties
         var retrievedEntries = await service.GetAllEntriesAsync();

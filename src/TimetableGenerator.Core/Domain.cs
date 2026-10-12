@@ -15,6 +15,7 @@ public sealed record TimePeriod(Guid Id, string Day, int PeriodNumber, TimeOnly 
 }
 
 public sealed record Availability(Guid ResourceId, Guid TimePeriodId, AvailabilityType Type);
+public sealed record TimeSlotRule(Guid TimePeriodId, Guid SubjectId, Guid SectionId, Guid FacultyId, bool IsLocked);
 public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room, TimePeriod StartPeriod, int Duration, SessionType SessionType, bool IsLocked = false, string Source = "Generated")
 {
     public Faculty Faculty => Offering.Faculty;
@@ -29,6 +30,7 @@ public sealed class TimetableProblem
     public required IReadOnlyList<TimePeriod> Periods { get; init; }
     public required IReadOnlyList<CourseOffering> Offerings { get; init; }
     public IReadOnlyList<Availability> FacultyAvailability { get; init; } = [];
+    public IReadOnlyList<TimeSlotRule> TimeSlotRules { get; init; } = [];
     public IReadOnlyList<Availability> RoomAvailability { get; init; } = [];
     public IReadOnlyList<Availability> SectionAvailability { get; init; } = [];
     /// <summary>Optional soft lecture-room preference, keyed by class section ID.</summary>
