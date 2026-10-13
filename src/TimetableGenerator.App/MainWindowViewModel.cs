@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Data.Sqlite;
+using TimetableGenerator.Core;
 using TimetableGenerator.Solver;
 using TimetableGenerator.Data;
 using Microsoft.EntityFrameworkCore;
@@ -389,7 +390,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         RefreshFaculty();
     }
 
-    private void Generate()
+    private async void Generate()
     {
         Status = "Generating timetable…";
         Days.Clear();
@@ -405,7 +406,17 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             Summary = exception.Message;
             return;
         }
-        var result = TimetableSolver.Solve(problem);
+        SolverResult result;
+        try
+        {
+            result = await Task.Run(() => TimetableSolver.Solve(problem));
+        }
+        catch (Exception exception)
+        {
+            Status = "GENERATION FAILED";
+            Summary = exception.Message;
+            return;
+        }
         Status = result.Status.ToString().ToUpperInvariant();
         Summary = result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible
             ? $"{result.Entries.Count} sessions • {result.Validation.Issues.Count(x => x.IsError)} errors • score {result.ObjectiveValue:F0}"
@@ -416,8 +427,17 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             {
                 var periodCells = Enumerable.Range(1, 6).Select(period =>
                 {
-                    var entries = result.Entries.Where(x => x.StartPeriod.Day == day && x.StartPeriod.PeriodNumber == period).ToList();
-                    var content = entries.Count == 0 ? "Free" : string.Join(Environment.NewLine, entries.Select(x => $"{x.Section.Name} • {x.Subject.Code}\n{x.Faculty.Name} • {x.Room.Name}"));
+                    var entries = result.Entries.Where(x => x.StartPeriod.Day == day &&
+                        x.StartPeriod.PeriodNumber <= period && x.StartPeriod.PeriodNumber + x.Duration > period).ToList();
+                    var content = entries.Count == 0 ? "Free" : string.Join(Environment.NewLine, entries.Select(x =>
+                    {
+                        var audience = x.AttendingBatches.Count > 0
+                            ? string.Join(" + ", x.AttendingBatches.Select(b => b.Name))
+                            : string.Join(" + ", x.CoveredOfferings.Select(o => o.Section.Name).Distinct());
+                        var sessionType = x.SessionType == SessionType.Lab ? "Lab · 2 periods" : $"{x.SessionType} · 1 period";
+                        var continuation = x.StartPeriod.PeriodNumber == period ? string.Empty : "\nContinued";
+                        return $"{audience} • {x.Subject.Code} ({sessionType}){continuation}\n{x.FacultyNames} • {x.Room.Name}";
+                    }));
                     return new PeriodCell($"Period {period}", content);
                 });
                 Days.Add(new DaySchedule(day, periodCells.ToList()));
@@ -543,7 +563,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
             var service = new TimetableEntryService(db);
             foreach (var entry in service.GetAllEntriesAsync().GetAwaiter().GetResult().OrderBy(x => x.StartPeriod.Day).ThenBy(x => x.StartPeriod.PeriodNumber))
-                TimetableEntries.Add(new TimetableEntryRow(entry.Id, entry.StartPeriod.Day, entry.StartPeriod.PeriodNumber, entry.StartPeriod.StartTime, entry.StartPeriod.EndTime, entry.Subject.Code, entry.Section.Name, entry.Faculty.Name, entry.Room.Name, entry.SessionType.ToString(), entry.IsLocked));
+                TimetableEntries.Add(new TimetableEntryRow(entry.Id, entry.StartPeriod.Day, entry.StartPeriod.PeriodNumber, entry.StartPeriod.StartTime, entry.StartPeriod.EndTime, entry.Subject.Code, entry.Section.Name, entry.FacultyNames, entry.Room.Name, entry.SessionType.ToString(), entry.IsLocked));
         }
         catch { /* Database initialization may still be in progress during construction. */ }
         RefreshSlotContextDisplay();

@@ -72,6 +72,7 @@ public sealed class SubjectEntity
     public bool IsActive { get; set; } = true;
     public Guid? DepartmentId { get; set; }
     public DepartmentEntity? Department { get; set; }
+    public int? OfficialSemesterNumber { get; set; }
     public int LectureHoursPerWeek { get; set; }
     public int LabHoursPerWeek { get; set; }
     public int TutorialHoursPerWeek { get; set; }
@@ -227,6 +228,9 @@ public sealed class CourseOfferingEntity
     public SectionEntity Section { get; set; } = null!;
     public Guid FacultyId { get; set; }
     public FacultyEntity Faculty { get; set; } = null!;
+    /// <summary>Optional alternate instructor who may be assigned to a scheduled session.</summary>
+    public Guid? SecondFacultyId { get; set; }
+    public FacultyEntity? SecondFaculty { get; set; }
     public int LectureHours { get; set; }
     public int LabHours { get; set; }
     public int TutorialHours { get; set; }

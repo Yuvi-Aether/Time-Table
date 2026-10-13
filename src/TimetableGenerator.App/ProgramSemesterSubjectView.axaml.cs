@@ -7,6 +7,8 @@ namespace TimetableGenerator.App;
 
 public partial class ProgramSemesterSubjectView : UserControl
 {
+    private bool _resettingSelections;
+
     public ProgramSemesterSubjectView()
     {
         AvaloniaXamlLoader.Load(this);
@@ -17,19 +19,27 @@ public partial class ProgramSemesterSubjectView : UserControl
 
     private void OnAvailableSubjectsSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is DataGrid grid && DataContext is ProgramSemesterSubjectViewModel viewModel)
+        if (!_resettingSelections && sender is DataGrid grid && DataContext is ProgramSemesterSubjectViewModel viewModel)
             viewModel.SetAvailableSubjectSelection(grid.SelectedItems.OfType<SubjectEntity>());
     }
 
     private void OnAssignedSubjectsSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is DataGrid grid && DataContext is ProgramSemesterSubjectViewModel viewModel)
+        if (!_resettingSelections && sender is DataGrid grid && DataContext is ProgramSemesterSubjectViewModel viewModel)
             viewModel.SetAssignedSubjectSelection(grid.SelectedItems.OfType<ProgramSemesterSubjectEntity>());
     }
 
     private void ClearSubjectSelections()
     {
-        if (this.FindControl<DataGrid>("AvailableSubjectsGrid") is { } available) available.SelectedItems.Clear();
-        if (this.FindControl<DataGrid>("AssignedSubjectsGrid") is { } assigned) assigned.SelectedItems.Clear();
+        _resettingSelections = true;
+        try
+        {
+            if (this.FindControl<DataGrid>("AvailableSubjectsGrid") is { } available) available.SelectedItems.Clear();
+            if (this.FindControl<DataGrid>("AssignedSubjectsGrid") is { } assigned) assigned.SelectedItems.Clear();
+        }
+        finally
+        {
+            _resettingSelections = false;
+        }
     }
 }

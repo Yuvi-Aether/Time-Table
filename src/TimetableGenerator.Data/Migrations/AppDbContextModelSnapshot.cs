@@ -150,6 +150,9 @@ namespace TimetableGenerator.Data.Migrations
                     b.Property<Guid>("FacultyId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SecondFacultyId")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -175,6 +178,8 @@ namespace TimetableGenerator.Data.Migrations
                     b.HasIndex("AcademicYearId");
 
                     b.HasIndex("FacultyId");
+
+                    b.HasIndex("SecondFacultyId");
 
                     b.HasIndex("SectionId");
 
@@ -440,6 +445,9 @@ namespace TimetableGenerator.Data.Migrations
                     b.Property<int>("LectureHoursPerWeek")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("OfficialSemesterNumber")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -558,6 +566,11 @@ namespace TimetableGenerator.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TimetableGenerator.Data.FacultyEntity", "SecondFaculty")
+                        .WithMany()
+                        .HasForeignKey("SecondFacultyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TimetableGenerator.Data.SectionEntity", "Section")
                         .WithMany()
                         .HasForeignKey("SectionId")
@@ -572,6 +585,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.Navigation("AcademicYear");
                     b.Navigation("Faculty");
+                    b.Navigation("SecondFaculty");
                     b.Navigation("Section");
                     b.Navigation("Subject");
                 });

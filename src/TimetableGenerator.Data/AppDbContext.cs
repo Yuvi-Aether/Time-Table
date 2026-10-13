@@ -90,6 +90,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<SectionLectureRoomPreferenceEntity>().HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<DepartmentLabZonePreferenceEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Faculty).WithMany().HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.SecondFaculty).WithMany().HasForeignKey(x => x.SecondFacultyId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.Section).WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<CourseOfferingEntity>().HasOne(x => x.AcademicYear).WithMany().HasForeignKey(x => x.AcademicYearId).OnDelete(DeleteBehavior.Restrict);

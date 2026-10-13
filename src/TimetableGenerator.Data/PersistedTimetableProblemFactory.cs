@@ -12,6 +12,7 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             .Include(x => x.Subject)
             .Include(x => x.Section)
             .Include(x => x.Faculty)
+            .Include(x => x.SecondFaculty)
             .ToList();
         if (offeringEntities.Count == 0)
             throw new InvalidOperationException("Add at least one active course offering before generating a timetable.");
@@ -19,9 +20,11 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         var qualificationKeys = context.FacultySubjects.AsNoTracking()
             .Select(x => new { x.FacultyId, x.SubjectId })
             .ToHashSet();
-        var unqualified = offeringEntities.FirstOrDefault(x => !qualificationKeys.Contains(new { FacultyId = x.FacultyId, SubjectId = x.SubjectId }));
+        var unqualified = offeringEntities.FirstOrDefault(x =>
+            !qualificationKeys.Contains(new { FacultyId = x.FacultyId, SubjectId = x.SubjectId }) ||
+            (x.SecondFacultyId.HasValue && !qualificationKeys.Contains(new { FacultyId = x.SecondFacultyId.Value, SubjectId = x.SubjectId })));
         if (unqualified != null)
-            throw new InvalidOperationException($"{unqualified.Faculty.Name} is not qualified to teach {unqualified.Subject.Code}.");
+            throw new InvalidOperationException($"{(unqualified.SecondFacultyId.HasValue && !qualificationKeys.Contains(new { FacultyId = unqualified.SecondFacultyId.Value, SubjectId = unqualified.SubjectId }) ? unqualified.SecondFaculty?.Name : unqualified.Faculty.Name)} is not qualified to teach {unqualified.Subject.Code}.");
 
         var roomEntities = context.Rooms.AsNoTracking()
             .Where(x => x.IsActive && x.SpaceType != PhysicalSpaceType.Cabin)
@@ -36,9 +39,17 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         var offerings = offeringEntities.Select(x => new CourseOffering(
             x.Id,
             new Subject(x.Subject.Id, x.Subject.Code, x.Subject.Name, x.Subject.DefaultSessionDuration, x.Subject.RequiresConsecutivePeriods, x.Subject.RequiredRoomType),
-            new Section(x.Section.Id, x.Section.Name, x.Section.Capacity, x.Section.IsActive),
+            new Section(x.Section.Id, x.Section.Name, x.Section.Capacity, x.Section.IsActive, x.Section.SemesterId.ToString()),
             new Faculty(x.Faculty.Id, x.Faculty.EmployeeCode, x.Faculty.Name, x.Faculty.MinimumWeeklyHours, x.Faculty.TargetWeeklyHours, x.Faculty.MaximumWeeklyHours, x.Faculty.IsActive),
-            x.LectureHours, x.LabHours, x.TutorialHours)).ToList();
+            x.LectureHours, x.LabHours, x.TutorialHours,
+            x.SecondFaculty is { } second
+                ? new Faculty(second.Id, second.EmployeeCode, second.Name, second.MinimumWeeklyHours, second.TargetWeeklyHours, second.MaximumWeeklyHours, second.IsActive)
+                : null)).ToList();
+        var batchesBySection = context.LabBatches.AsNoTracking().Where(x => x.IsActive)
+            .ToList().Select(x => new LabBatch(x.Id, x.SectionId, x.Name, x.Capacity, x.IsActive))
+            .GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.ToList());
+        var batchLabOfferings = offerings.Where(x => x.LabHours > 0 && batchesBySection.ContainsKey(x.Section.Id))
+            .SelectMany(x => batchesBySection[x.Section.Id].Select(batch => new BatchLabOffering(x.Id, batch, x.LabHours))).ToList();
         var rooms = roomEntities.Select(x => new Room(x.Id, x.Name, x.Type, x.Capacity, x.IsLab, x.IsActive)).ToList();
         var periods = periodEntities.Select(x => new TimePeriod(x.Id, x.Day, x.PeriodNumber, x.StartTime, x.EndTime, x.IsBreak)).ToList();
         var faculty = context.Faculty.AsNoTracking().Where(x => x.IsActive)
@@ -74,6 +85,7 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             Rooms = rooms,
             Periods = periods,
             Offerings = offerings,
+            BatchLabOfferings = batchLabOfferings,
             FacultyAvailability = availability.Where(x => facultyIds.Contains(x.ResourceId)).Select(x => new Availability(x.ResourceId, x.TimePeriodId, x.Type)).ToList(),
             TimeSlotRules = slotRules,
             RoomAvailability = availability.Where(x => roomIds.Contains(x.ResourceId)).Select(x => new Availability(x.ResourceId, x.TimePeriodId, x.Type)).ToList(),

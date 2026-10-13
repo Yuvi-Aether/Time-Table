@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TimetableGenerator.App.CourseAssignmentsView">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <Border Margin="24" Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+      <StackPanel Spacing="14">
+        <TextBlock Text="Course Assignments" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="Assign two eligible instructors for each subject in the selected semester. Lectures and tutorials use either instructor per session; separate lab batches can use both instructors at the same time. Any active faculty member can be selected, including from another department; preferences are ranked suggestions." TextWrapping="Wrap" Opacity="0.8" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+          <StackPanel Spacing="5">
+            <TextBlock Text="Branch" />
+            <ComboBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="5">
+            <TextBlock Text="Semester" />
+            <ComboBox ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}">
+              <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+        <TextBlock Text="{Binding SectionSummary}" FontWeight="SemiBold" />
+        <Border Padding="10" CornerRadius="6" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" IsVisible="{Binding HasNoRooms}">
+          <TextBlock Text="No active classrooms or labs are configured. Add them in Rooms / Labs before generating." TextWrapping="Wrap" />
+        </Border>
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <Border Height="440" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+          <DataGrid ItemsSource="{Binding Assignments}" AutoGenerateColumns="False" IsReadOnly="False" GridLinesVisibility="Horizontal" CanUserSortColumns="True">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Code" Binding="{Binding Code}" IsReadOnly="True" Width="130" />
+              <DataGridTextColumn Header="Subject" Binding="{Binding Name}" IsReadOnly="True" Width="2*" />
+              <DataGridTextColumn Header="Lecture" Binding="{Binding LectureHours}" IsReadOnly="True" Width="75" />
+              <DataGridTextColumn Header="Tutorial" Binding="{Binding TutorialHours}" IsReadOnly="True" Width="75" />
+              <DataGridTextColumn Header="Lab" Binding="{Binding LabHours}" IsReadOnly="True" Width="65" />
+              <DataGridTemplateColumn Header="Faculty 1" Width="2*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <ComboBox ItemsSource="{Binding FacultyChoices}" SelectedItem="{Binding SelectedFaculty, Mode=TwoWay}" PlaceholderText="Select faculty">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Faculty 2 (alternate)" Width="2*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <ComboBox ItemsSource="{Binding CoFacultyChoices}" SelectedItem="{Binding SelectedCoFaculty, Mode=TwoWay}" PlaceholderText="Select alternate instructor">
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="150" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <Button Content="Save assignments for all sections in semester" Command="{Binding SaveCommand}" Padding="16,8" />
+          <TextBlock Text="Subjects with 0 weekly hours are informational and won’t create a timetable offering." TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.8" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

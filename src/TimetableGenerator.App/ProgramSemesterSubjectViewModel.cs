@@ -23,6 +23,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
     public ObservableCollection<SubjectEntity> SelectedAvailableSubjects { get; } = [];
     public ObservableCollection<ProgramSemesterSubjectEntity> SelectedAssignedSubjects { get; } = [];
     public ICommand AddCommand { get; }
+    public ICommand AddAllAvailableCommand { get; }
     public ICommand RemoveCommand { get; }
 
     public DepartmentEntity? SelectedDepartment
@@ -54,6 +55,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
     {
         _databasePath = databasePath ?? ProjectDatabase.DefaultDatabasePath;
         AddCommand = new DelegateCommand(Add);
+        AddAllAvailableCommand = new DelegateCommand(AddAllAvailable);
         RemoveCommand = new DelegateCommand(Remove);
         ProjectDatabase.InitializeAsync(_databasePath).GetAwaiter().GetResult();
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
@@ -62,11 +64,11 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
 
     private void LoadBranches()
     {
+        ResetSubjectSelections();
         Programs.Clear();
         Semesters.Clear();
         AvailableSubjects.Clear();
         AssignedSubjects.Clear();
-        ResetSubjectSelections();
         SelectedProgram = null;
         if (SelectedDepartment == null)
         {
@@ -84,8 +86,8 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
 
     private void LoadSemesters()
     {
-        Semesters.Clear(); AvailableSubjects.Clear(); AssignedSubjects.Clear();
         ResetSubjectSelections();
+        Semesters.Clear(); AvailableSubjects.Clear(); AssignedSubjects.Clear();
         SelectedSemester = null;
         if (SelectedProgram == null) return;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
@@ -95,8 +97,8 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
 
     private void RefreshSubjects()
     {
-        AvailableSubjects.Clear(); AssignedSubjects.Clear();
         ResetSubjectSelections();
+        AvailableSubjects.Clear(); AssignedSubjects.Clear();
         if (SelectedProgram == null || SelectedSemester == null) return;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         if (!db.Semesters.Any(x => x.Id == SelectedSemester.Id && x.BranchId == SelectedProgram.Id))
@@ -109,7 +111,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
         foreach (var mapping in assigned) AssignedSubjects.Add(mapping);
         var assignedIds = assigned.Select(x => x.SubjectId).ToHashSet();
         foreach (var subject in db.Subjects.AsNoTracking().OrderBy(x => x.Code).ToList()
-                     .Where(x => GetOfficialSemesterNumber(x.Code) == SelectedSemester.Number && !assignedIds.Contains(x.Id)))
+                     .Where(x => (x.OfficialSemesterNumber ?? GetOfficialSemesterNumber(x.Code)) == SelectedSemester.Number && !assignedIds.Contains(x.Id)))
             AvailableSubjects.Add(subject);
         Message = "Select an available global subject to map it to this branch and semester.";
     }
@@ -143,6 +145,20 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
 
     private void Add()
     {
+        try
+        {
+            AddSelectedSubjects();
+        }
+        catch (Exception exception)
+        {
+            var rootCause = exception;
+            while (rootCause.InnerException != null) rootCause = rootCause.InnerException;
+            Message = $"Could not add subjects: {rootCause.Message}";
+        }
+    }
+
+    private void AddSelectedSubjects()
+    {
         if (SelectedProgram == null || SelectedSemester == null)
         {
             Message = "Select a branch and semester before adding subjects.";
@@ -162,15 +178,18 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
             Message = "The selected semester does not belong to the selected branch.";
             return;
         }
+        // Load IDs before comparing. SQLite's translation of Contains over a Guid
+        // collection can miss valid rows when the database contains mixed-case Guid
+        // text values (as can happen in projects populated by different importers).
         var existingIds = db.ProgramSemesterSubjects
-            .Where(x => x.BranchId == branchId && x.SemesterId == semesterId && subjectIds.Contains(x.SubjectId))
+            .Where(x => x.BranchId == branchId && x.SemesterId == semesterId)
             .Select(x => x.SubjectId)
             .ToHashSet();
-        var subjectsToAdd = db.Subjects.AsNoTracking()
-            .Where(x => subjectIds.Contains(x.Id))
+        var currentSubjectIds = db.Subjects.AsNoTracking()
             .Select(x => x.Id)
-            .ToList()
-            .Where(x => !existingIds.Contains(x))
+            .ToHashSet();
+        var subjectsToAdd = subjectIds
+            .Where(x => currentSubjectIds.Contains(x) && !existingIds.Contains(x))
             .Distinct()
             .ToList();
         foreach (var subjectId in subjectsToAdd)
@@ -181,10 +200,22 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
                 SubjectId = subjectId
             });
         db.SaveChanges();
-        Message = subjectsToAdd.Count == 0
-            ? "The selected subjects are already assigned or no longer available."
-            : $"Added {subjectsToAdd.Count} subject(s) to the selected branch and semester.";
+        var addedCount = subjectsToAdd.Count;
         RefreshSubjects();
+        Message = addedCount == 0
+            ? "The selected subjects are already assigned or no longer available."
+            : $"Added {addedCount} subject(s) to the selected branch and semester.";
+    }
+
+    private void AddAllAvailable()
+    {
+        if (SelectedProgram == null || SelectedSemester == null)
+        {
+            Message = "Select a branch and semester before adding subjects.";
+            return;
+        }
+        SetAvailableSubjectSelection(AvailableSubjects.ToList());
+        Add();
     }
 
     private void Remove()

@@ -54,6 +54,8 @@ public sealed class TimetableEntryService(AppDbContext context)
                 .ThenInclude(x => x.Section)
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Faculty)
+            .Include(x => x.CourseOffering)
+                .ThenInclude(x => x.SecondFaculty)
             .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
@@ -77,6 +79,8 @@ public sealed class TimetableEntryService(AppDbContext context)
                 .ThenInclude(x => x.Section)
             .Include(x => x.CourseOffering)
                 .ThenInclude(x => x.Faculty)
+            .Include(x => x.CourseOffering)
+                .ThenInclude(x => x.SecondFaculty)
             .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
@@ -123,7 +127,10 @@ public sealed class TimetableEntryService(AppDbContext context)
             ToDomainFaculty(entity.FacultyOverride ?? entity.CourseOffering.Faculty),
             entity.CourseOffering.LectureHours,
             entity.CourseOffering.LabHours,
-            entity.CourseOffering.TutorialHours
+            entity.CourseOffering.TutorialHours,
+            entity.CourseOffering.SecondFaculty is { } coFaculty
+                ? ToDomainFaculty(coFaculty)
+                : null
         );
 
         var room = new Room(

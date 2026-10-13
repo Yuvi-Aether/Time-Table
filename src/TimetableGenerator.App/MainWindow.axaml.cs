@@ -150,6 +150,10 @@ public partial class MainWindow : Window
             && string.Equals(dashboardTab.Header?.ToString(), "Dashboard", StringComparison.Ordinal)
             && _current?.FindControl<DashboardView>("DashboardTabView")?.DataContext is DashboardViewModel dashboard)
             dashboard.Refresh();
+        if (tabs.SelectedItem is TabItem assignmentsTab
+            && string.Equals(assignmentsTab.Header?.ToString(), "Course Assignments", StringComparison.Ordinal)
+            && _current?.FindControl<CourseAssignmentsView>("CourseAssignmentsTabView") is { } assignments)
+            assignments.Refresh();
     }
 
     private void OnFacultyDirectoryWheelChanged(object? sender, PointerWheelEventArgs e)

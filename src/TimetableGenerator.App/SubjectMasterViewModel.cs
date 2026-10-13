@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,10 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
     private readonly string _databasePath;
     private string _code = string.Empty;
     private string _name = string.Empty;
+    private string _officialSemesterNumber = string.Empty;
+    private string _lectureHoursPerWeek = "0";
+    private string _tutorialHoursPerWeek = "0";
+    private string _labHoursPerWeek = "0";
     private string _message = string.Empty;
     private SubjectEntity? _selectedSubject;
 
@@ -22,6 +27,10 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
 
     public string Code { get => _code; set => Set(ref _code, value); }
     public string Name { get => _name; set => Set(ref _name, value); }
+    public string OfficialSemesterNumber { get => _officialSemesterNumber; set => Set(ref _officialSemesterNumber, value); }
+    public string LectureHoursPerWeek { get => _lectureHoursPerWeek; set => Set(ref _lectureHoursPerWeek, value); }
+    public string TutorialHoursPerWeek { get => _tutorialHoursPerWeek; set => Set(ref _tutorialHoursPerWeek, value); }
+    public string LabHoursPerWeek { get => _labHoursPerWeek; set => Set(ref _labHoursPerWeek, value); }
     public string Message { get => _message; set => Set(ref _message, value); }
     public SubjectEntity? SelectedSubject
     {
@@ -29,7 +38,16 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         set
         {
             Set(ref _selectedSubject, value);
-            if (value != null) { Code = value.Code; Name = value.Name; Message = "Editing selected subject."; }
+            if (value != null)
+            {
+                Code = value.Code;
+                Name = value.Name;
+                OfficialSemesterNumber = value.OfficialSemesterNumber?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+                LectureHoursPerWeek = value.LectureHoursPerWeek.ToString(CultureInfo.InvariantCulture);
+                TutorialHoursPerWeek = value.TutorialHoursPerWeek.ToString(CultureInfo.InvariantCulture);
+                LabHoursPerWeek = value.LabHoursPerWeek.ToString(CultureInfo.InvariantCulture);
+                Message = "Editing selected subject.";
+            }
         }
     }
 
@@ -58,13 +76,32 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             return;
         }
 
+        int? semester = null;
+        if ((!string.IsNullOrWhiteSpace(OfficialSemesterNumber)
+                && (!int.TryParse(OfficialSemesterNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSemester) || parsedSemester is < 1 or > 12))
+            || !int.TryParse(LectureHoursPerWeek, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lectureHours) || lectureHours < 0
+            || !int.TryParse(TutorialHoursPerWeek, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tutorialHours) || tutorialHours < 0
+            || !int.TryParse(LabHoursPerWeek, NumberStyles.Integer, CultureInfo.InvariantCulture, out var labHours) || labHours < 0)
+        {
+            Message = "Enter a semester from 1 to 12 and non-negative whole-number weekly L/T/P hours.";
+            return;
+        }
+        if (int.TryParse(OfficialSemesterNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var semesterValue)) semester = semesterValue;
+
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var duplicate = db.Subjects.Any(x => x.Code == Code.Trim() && (SelectedSubject == null || x.Id != SelectedSubject.Id));
         if (duplicate) { Message = $"Subject code '{Code.Trim()}' already exists."; return; }
 
         if (SelectedSubject == null)
         {
-            db.Subjects.Add(new SubjectEntity { Code = Code.Trim(), Name = Name.Trim(), IsActive = true });
+            db.Subjects.Add(new SubjectEntity
+            {
+                Code = Code.Trim(), Name = Name.Trim(), IsActive = true,
+                OfficialSemesterNumber = semester,
+                LectureHoursPerWeek = lectureHours,
+                TutorialHoursPerWeek = tutorialHours,
+                LabHoursPerWeek = labHours
+            });
             Message = $"Added '{Name.Trim()}'.";
         }
         else
@@ -72,10 +109,15 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             var subject = db.Subjects.First(x => x.Id == SelectedSubject.Id);
             subject.Code = Code.Trim();
             subject.Name = Name.Trim();
+            subject.OfficialSemesterNumber = semester;
+            subject.LectureHoursPerWeek = lectureHours;
+            subject.TutorialHoursPerWeek = tutorialHours;
+            subject.LabHoursPerWeek = labHours;
             Message = $"Updated '{Name.Trim()}'.";
         }
         db.SaveChanges();
-        Code = Name = string.Empty;
+        Code = Name = OfficialSemesterNumber = string.Empty;
+        LectureHoursPerWeek = TutorialHoursPerWeek = LabHoursPerWeek = "0";
         SelectedSubject = null;
         Refresh();
     }

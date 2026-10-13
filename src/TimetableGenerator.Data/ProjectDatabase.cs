@@ -169,6 +169,10 @@ public static class ProjectDatabase
             var hasSubjectActiveColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!hasSubjectActiveColumn)
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Subjects\" ADD COLUMN \"IsActive\" INTEGER NOT NULL DEFAULT 1;", cancellationToken);
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Subjects') WHERE name = 'OfficialSemesterNumber';";
+            var hasOfficialSemesterColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasOfficialSemesterColumn)
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Subjects\" ADD COLUMN \"OfficialSemesterNumber\" INTEGER NULL;", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"ProgramSemesterSubjects\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_ProgramSemesterSubjects\" PRIMARY KEY, \"BranchId\" TEXT NOT NULL, \"SemesterId\" TEXT NOT NULL, \"SubjectId\" TEXT NOT NULL, CONSTRAINT \"FK_ProgramSemesterSubjects_Branches_BranchId\" FOREIGN KEY (\"BranchId\") REFERENCES \"Branches\" (\"Id\") ON DELETE RESTRICT, CONSTRAINT \"FK_ProgramSemesterSubjects_Semesters_SemesterId\" FOREIGN KEY (\"SemesterId\") REFERENCES \"Semesters\" (\"Id\") ON DELETE RESTRICT, CONSTRAINT \"FK_ProgramSemesterSubjects_Subjects_SubjectId\" FOREIGN KEY (\"SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_ProgramSemesterSubjects_BranchId_SemesterId_SubjectId\" ON \"ProgramSemesterSubjects\" (\"BranchId\", \"SemesterId\", \"SubjectId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"DepartmentLabZonePreference\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_DepartmentLabZonePreference\" PRIMARY KEY, \"DepartmentId\" TEXT NOT NULL, \"ZonePrefix\" TEXT NOT NULL, CONSTRAINT \"FK_DepartmentLabZonePreference_Departments_DepartmentId\" FOREIGN KEY (\"DepartmentId\") REFERENCES \"Departments\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
@@ -183,6 +187,11 @@ public static class ProjectDatabase
             var hasFacultyOverrideColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!hasFacultyOverrideColumn)
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"TimetableEntries\" ADD COLUMN \"FacultyOverrideId\" TEXT NULL;", cancellationToken);
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('CourseOfferings') WHERE name = 'SecondFacultyId';";
+            var hasSecondFacultyColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasSecondFacultyColumn)
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CourseOfferings\" ADD COLUMN \"SecondFacultyId\" TEXT NULL REFERENCES \"Faculty\" (\"Id\") ON DELETE RESTRICT;", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_CourseOfferings_SecondFacultyId\" ON \"CourseOfferings\" (\"SecondFacultyId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_TimeSlotRules_TimePeriodId_FacultyId\" ON \"TimeSlotRules\" (\"TimePeriodId\", \"FacultyId\");", cancellationToken);
         }
         finally

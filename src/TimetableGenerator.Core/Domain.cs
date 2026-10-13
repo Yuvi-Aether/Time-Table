@@ -5,10 +5,13 @@ public enum SessionType { Lecture, Lab, Tutorial }
 public enum AvailabilityType { Available, Unavailable, Preferred, Avoid }
 
 public sealed record Faculty(Guid Id, string EmployeeCode, string Name, int MinimumWeeklyHours, int TargetWeeklyHours, int MaximumWeeklyHours, bool IsActive = true);
-public sealed record Section(Guid Id, string Name, int Capacity, bool IsActive = true);
+public sealed record Section(Guid Id, string Name, int Capacity, bool IsActive = true, string? CohortKey = null);
+public sealed record LabBatch(Guid Id, Guid SectionId, string Name, int Capacity, bool IsActive = true);
 public sealed record Room(Guid Id, string Name, RoomType Type, int Capacity, bool IsLab, bool IsActive = true);
 public sealed record Subject(Guid Id, string Code, string Name, int DefaultSessionDuration, bool RequiresConsecutivePeriods, RoomType? RequiredRoomType = null);
-public sealed record CourseOffering(Guid Id, Subject Subject, Section Section, Faculty Faculty, int LectureHours, int LabHours, int TutorialHours);
+public sealed record CourseOffering(Guid Id, Subject Subject, Section Section, Faculty Faculty, int LectureHours, int LabHours, int TutorialHours, Faculty? CoFaculty = null);
+/// <summary>Weekly lab hours required for one student batch within a class section.</summary>
+public sealed record BatchLabOffering(Guid CourseOfferingId, LabBatch Batch, int LabHours, Faculty? Faculty = null);
 public sealed record TimePeriod(Guid Id, string Day, int PeriodNumber, TimeOnly StartTime, TimeOnly EndTime, bool IsBreak = false)
 {
     public string Label => $"{Day} P{PeriodNumber} ({StartTime:HH\\:mm}-{EndTime:HH\\:mm})";
@@ -16,9 +19,13 @@ public sealed record TimePeriod(Guid Id, string Day, int PeriodNumber, TimeOnly 
 
 public sealed record Availability(Guid ResourceId, Guid TimePeriodId, AvailabilityType Type);
 public sealed record TimeSlotRule(Guid TimePeriodId, Guid SubjectId, Guid SectionId, Guid FacultyId, bool IsLocked);
-public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room, TimePeriod StartPeriod, int Duration, SessionType SessionType, bool IsLocked = false, string Source = "Generated")
+public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room, TimePeriod StartPeriod, int Duration, SessionType SessionType, bool IsLocked = false, string Source = "Generated", LabBatch? Batch = null, IReadOnlyList<LabBatch>? CombinedBatches = null, IReadOnlyList<CourseOffering>? SharedOfferings = null)
 {
+    public IReadOnlyList<LabBatch> AttendingBatches => CombinedBatches ?? (Batch is null ? [] : [Batch]);
+    public IReadOnlyList<CourseOffering> CoveredOfferings => SharedOfferings ?? [Offering];
     public Faculty Faculty => Offering.Faculty;
+    public IReadOnlyList<Faculty> FacultyMembers => CoveredOfferings.Select(x => x.Faculty).DistinctBy(x => x.Id).ToList();
+    public string FacultyNames => string.Join(" + ", FacultyMembers.Select(x => x.Name));
     public Section Section => Offering.Section;
     public Subject Subject => Offering.Subject;
 }
@@ -29,6 +36,7 @@ public sealed class TimetableProblem
     public required IReadOnlyList<Room> Rooms { get; init; }
     public required IReadOnlyList<TimePeriod> Periods { get; init; }
     public required IReadOnlyList<CourseOffering> Offerings { get; init; }
+    public IReadOnlyList<BatchLabOffering> BatchLabOfferings { get; init; } = [];
     public IReadOnlyList<Availability> FacultyAvailability { get; init; } = [];
     public IReadOnlyList<TimeSlotRule> TimeSlotRules { get; init; } = [];
     public IReadOnlyList<Availability> RoomAvailability { get; init; } = [];
@@ -51,6 +59,6 @@ public sealed class ValidationResult
 
 public sealed class WorkloadCalculator
 {
-    public static int WeeklyHours(Faculty faculty, IEnumerable<TimetableEntry> entries) => entries.Where(x => x.Faculty.Id == faculty.Id).Sum(x => x.Duration);
-    public static IReadOnlyDictionary<string, int> DailyHours(Faculty faculty, IEnumerable<TimetableEntry> entries) => entries.Where(x => x.Faculty.Id == faculty.Id).GroupBy(x => x.StartPeriod.Day).ToDictionary(x => x.Key, x => x.Sum(y => y.Duration));
+    public static int WeeklyHours(Faculty faculty, IEnumerable<TimetableEntry> entries) => entries.Where(x => x.FacultyMembers.Any(member => member.Id == faculty.Id)).Sum(x => x.Duration);
+    public static IReadOnlyDictionary<string, int> DailyHours(Faculty faculty, IEnumerable<TimetableEntry> entries) => entries.Where(x => x.FacultyMembers.Any(member => member.Id == faculty.Id)).GroupBy(x => x.StartPeriod.Day).ToDictionary(x => x.Key, x => x.Sum(y => y.Duration));
 }
