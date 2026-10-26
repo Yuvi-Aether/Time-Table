@@ -187,8 +187,8 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public DepartmentEntity? SelectedStructureDepartment { get => SelectedSectionDepartment; set { SelectedSectionDepartment = value; LoadStructureBranches(); SelectedStructureBranch = null; Notify(nameof(SelectedStructureDepartment)); } }
     public BranchEntity? SelectedStructureBranch { get => SelectedSectionBranch; set { SelectedSectionBranch = value; Notify(nameof(SelectedStructureBranch)); } }
     public SemesterEntity? SelectedStructureSemester { get => SelectedSectionSemester; set { SelectedSectionSemester = value; Notify(nameof(SelectedStructureSemester)); } }
-    public SectionEntity? SelectedStructureDivision { get => _selectedStructureDivision; set { Set(ref _selectedStructureDivision, value); DivisionEditName = value?.Name ?? string.Empty; LoadStructureBatches(); Notify(nameof(SelectedDivisionBatchSummary)); } }
-    public LabBatchEntity? SelectedStructureBatch { get => _selectedStructureBatch; set { Set(ref _selectedStructureBatch, value); BatchEditName = value?.Name ?? string.Empty; } }
+    public SectionEntity? SelectedStructureDivision { get => _selectedStructureDivision; set { Set(ref _selectedStructureDivision, value); DivisionEditName = value?.DisplayName ?? string.Empty; LoadStructureBatches(); Notify(nameof(SelectedDivisionBatchSummary)); } }
+    public LabBatchEntity? SelectedStructureBatch { get => _selectedStructureBatch; set { Set(ref _selectedStructureBatch, value); BatchEditName = value?.DisplayName ?? string.Empty; } }
     public string DivisionCountText { get => _divisionCountText; set => Set(ref _divisionCountText, value); }
     public string BatchesPerDivisionText { get => _batchesPerDivisionText; set => Set(ref _batchesPerDivisionText, value); }
     public string StructureNewDivisionName { get => _structureNewDivisionName; set => Set(ref _structureNewDivisionName, value); }
@@ -196,7 +196,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public string DivisionEditName { get => _divisionEditName; set => Set(ref _divisionEditName, value); }
     public string BatchEditName { get => _batchEditName; set => Set(ref _batchEditName, value); }
     public string AcademicStructureMessage { get => _academicStructureMessage; set => Set(ref _academicStructureMessage, value); }
-    public string SelectedDivisionBatchSummary => SelectedStructureDivision is null ? "Select a division to see its batches." : $"{StructureBatches.Count} batches in {SelectedStructureDivision.Name}.";
+    public string SelectedDivisionBatchSummary => SelectedStructureDivision is null ? "Select a division to see its batches." : $"{StructureBatches.Count} batches in {SelectedStructureDivision.DisplayName}.";
     private void LoadStructureDepartments()
     {
         StructureDepartmentList.Clear();
@@ -397,10 +397,10 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         for (var i = 0; i < divisionCount; i++)
         {
             var suffix = ToLetters(i);
-            var division = new SectionEntity { SemesterId = semester.Id, Name = $"Division {suffix}", Capacity = 30 };
+            var division = new SectionEntity { SemesterId = semester.Id, Name = suffix, Capacity = 30 };
             db.Sections.Add(division);
             for (var j = 1; j <= batchCount; j++)
-                db.LabBatches.Add(new LabBatchEntity { SectionId = division.Id, Name = $"Batch {suffix}{j}", Capacity = 25 });
+                db.LabBatches.Add(new LabBatchEntity { SectionId = division.Id, Name = $"{suffix}{j}", Capacity = 25 });
         }
         db.SaveChanges();
         transaction.Commit();
@@ -448,7 +448,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         db.LabBatches.Add(new LabBatchEntity { SectionId = SelectedStructureDivision.Id, Name = name, Capacity = 25 });
         db.SaveChanges();
         StructureNewBatchName = string.Empty;
-        AcademicStructureMessage = $"Added {name} to {SelectedStructureDivision.Name}.";
+        AcademicStructureMessage = $"Added {name} to {SelectedStructureDivision.DisplayName}.";
         LoadStructureBatches();
         RefreshAllLists();
     }

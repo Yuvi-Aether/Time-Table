@@ -94,13 +94,13 @@
           <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
             <StackPanel Spacing="8">
               <TextBlock Text="Divisions in this semester" FontWeight="SemiBold" />
-              <DataGrid Height="200" ItemsSource="{Binding StructureDivisions}" SelectedItem="{Binding SelectedStructureDivision}" SelectionMode="Extended" SelectionChanged="DivisionsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Division" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
+              <DataGrid Height="200" ItemsSource="{Binding StructureDivisions}" SelectedItem="{Binding SelectedStructureDivision}" SelectionMode="Extended" SelectionChanged="DivisionsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Division" Binding="{Binding DisplayName}" Width="*" /></DataGrid.Columns></DataGrid>
               <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="New division name" Text="{Binding StructureNewDivisionName}" /><Button Content="Add division" Command="{Binding AddAcademicDivisionCommand}" /></StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="Rename selected division" Text="{Binding DivisionEditName}" /><Button Content="Save name" Command="{Binding SaveAcademicDivisionNameCommand}" /><Button Content="Delete" Click="DeleteDivisionClick" /></StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="8">
               <TextBlock Text="{Binding SelectedDivisionBatchSummary}" FontWeight="SemiBold" />
-              <DataGrid Height="200" ItemsSource="{Binding StructureBatches}" SelectedItem="{Binding SelectedStructureBatch}" SelectionMode="Extended" SelectionChanged="BatchesSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Batch" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
+              <DataGrid Height="200" ItemsSource="{Binding StructureBatches}" SelectedItem="{Binding SelectedStructureBatch}" SelectionMode="Extended" SelectionChanged="BatchesSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Batch" Binding="{Binding DisplayName}" Width="*" /></DataGrid.Columns></DataGrid>
               <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="New batch name" Text="{Binding StructureNewBatchName}" /><Button Content="Add batch" Command="{Binding AddAcademicBatchCommand}" /></StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="Rename selected batch" Text="{Binding BatchEditName}" /><Button Content="Save name" Command="{Binding SaveAcademicBatchNameCommand}" /><Button Content="Delete" Click="DeleteBatchClick" /></StackPanel>
             </StackPanel>

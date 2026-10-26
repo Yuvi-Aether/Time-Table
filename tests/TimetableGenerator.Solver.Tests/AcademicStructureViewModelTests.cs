@@ -344,13 +344,13 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
 
         Assert.Contains("Created 3 divisions and 6 batches", _viewModel.AcademicStructureMessage);
         Assert.Collection(_viewModel.StructureDivisions,
-            x => Assert.Equal("Division A", x.Name),
-            x => Assert.Equal("Division B", x.Name),
-            x => Assert.Equal("Division C", x.Name));
+            x => Assert.Equal("A", x.Name),
+            x => Assert.Equal("B", x.Name),
+            x => Assert.Equal("C", x.Name));
         _viewModel.SelectedStructureDivision = _viewModel.StructureDivisions[0];
         Assert.Collection(_viewModel.StructureBatches,
-            x => Assert.Equal("Batch A1", x.Name),
-            x => Assert.Equal("Batch A2", x.Name));
+            x => Assert.Equal("A1", x.Name),
+            x => Assert.Equal("A2", x.Name));
         _viewModel.GenerateAcademicStructureCommand.Execute(null);
         Assert.Contains("already has divisions", _viewModel.AcademicStructureMessage);
         using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={_testDbPath};").Options);

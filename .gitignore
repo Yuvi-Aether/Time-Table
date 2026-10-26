@@ -2,6 +2,20 @@
 **/bin/
 **/obj/
 
-# Repository-local build and verification artifacts
+# Repository-local build, packaging, and verification artifacts
 /artifacts/
 **/artifacts/
+
+# IDE-local state and user-specific settings
+.idea/
+.vs/
+*.suo
+*.user
+*.sln.DotSettings.user
+
+# Logs and temporary files
+*.log
+*.tmp
+/tmp/
+/startup-error.txt
+/save-crash.txt

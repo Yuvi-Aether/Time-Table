@@ -1,4 +1,5 @@
 using TimetableGenerator.Core;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace TimetableGenerator.Data;
 
@@ -131,6 +132,8 @@ public sealed class SectionEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Name { get; set; }
+    [NotMapped]
+    public string DisplayName => AcademicNameDisplay.Division(Name);
     public Guid SemesterId { get; set; }
     public SemesterEntity Semester { get; set; } = null!;
     public int Capacity { get; set; }
@@ -144,8 +147,28 @@ public sealed class LabBatchEntity
     public Guid SectionId { get; set; }
     public SectionEntity Section { get; set; } = null!;
     public required string Name { get; set; }
+    [NotMapped]
+    public string DisplayName => AcademicNameDisplay.Batch(Name);
     public int Capacity { get; set; }
     public bool IsActive { get; set; } = true;
+}
+
+internal static class AcademicNameDisplay
+{
+    public static string Division(string? name) => RemovePrefix(name, "Division");
+
+    public static string Batch(string? name) => RemovePrefix(name, "Batch");
+
+    private static string RemovePrefix(string? name, string prefix)
+    {
+        var value = name?.Trim() ?? string.Empty;
+        if (!value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return value;
+
+        var remainder = value[prefix.Length..];
+        return remainder.Length > 0 && (char.IsWhiteSpace(remainder[0]) || remainder[0] == '-')
+            ? remainder.Trim(' ', '-')
+            : value;
+    }
 }
 
 public sealed class RoomEntity
