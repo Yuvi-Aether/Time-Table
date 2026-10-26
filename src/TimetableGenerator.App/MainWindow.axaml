@@ -33,40 +33,7 @@
                   <ItemsControl.ItemTemplate><DataTemplate><Border Width="145" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="6"><TextBlock Text="{Binding}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" /></Border></DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
               </StackPanel>
-              <ItemsControl ItemsSource="{Binding MasterTimetableRows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <StackPanel Orientation="Horizontal">
-                      <Border Width="100" MinHeight="72" Background="#EAF0F8" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8">
-                        <TextBlock Text="{Binding DayLabel}" Foreground="#1F2937" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
-                      </Border>
-                      <Border Width="145" MinHeight="72" Background="#EAF0F8" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8">
-                        <TextBlock Text="{Binding TimeSlot}" Foreground="#334155" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
-                      </Border>
-                      <ItemsControl ItemsSource="{Binding Cells}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate>
-                            <Border Width="145" MinHeight="72" Background="{Binding Background}" BorderBrush="{Binding BorderBrush}" BorderThickness="1" Padding="4">
-                              <Grid>
-                                <ItemsControl ItemsSource="{Binding Sessions}">
-                                  <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                      <Button Click="OnTimetableSessionClick" HorizontalContentAlignment="Stretch" Padding="5" Margin="1" Background="{Binding SessionBackground}" Foreground="#1F2937" BorderBrush="{Binding SessionBorderBrush}" BorderThickness="1" ToolTip.Tip="{Binding AssignmentContext}">
-                                        <StackPanel Spacing="3"><TextBlock Text="{Binding LabDisplay}" Foreground="#1F2937" FontWeight="SemiBold" IsVisible="{Binding IsLab}" TextWrapping="Wrap" /><TextBlock Text="{Binding SubjectCode}" Foreground="#1F2937" FontWeight="SemiBold" IsVisible="{Binding IsNotLab}" TextWrapping="Wrap" /><TextBlock Text="{Binding SubjectName}" Foreground="#334155" FontSize="11" IsVisible="{Binding IsNotLab}" TextWrapping="Wrap" /><TextBlock Text="{Binding RoomName}" Foreground="#334155" FontSize="12" IsVisible="{Binding IsNotLab}" TextWrapping="Wrap" /><TextBlock Text="{Binding FacultyDisplay}" Foreground="#1D4ED8" FontSize="11" FontWeight="SemiBold" IsVisible="{Binding IsNotLab}" TextWrapping="Wrap" /><TextBlock Text="{Binding CellNote}" Foreground="#475569" FontSize="10" Opacity="0.9" TextWrapping="Wrap" /></StackPanel>
-                                      </Button>
-                                    </DataTemplate>
-                                  </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                              </Grid>
-                            </Border>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <ContentControl x:Name="MasterTimetableGridHost" />
             </StackPanel>
           </ScrollViewer>
         </Grid>

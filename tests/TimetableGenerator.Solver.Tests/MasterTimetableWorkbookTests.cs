@@ -23,7 +23,7 @@ public sealed class MasterTimetableWorkbookTests
 
         using var stream = new MemoryStream(MasterTimetableWorkbook.Generate(["CE1A"], [mondayFirst, mondaySecond]));
         using var workbook = new XLWorkbook(stream);
-        var sheet = workbook.Worksheet("mASTER");
+        var sheet = workbook.Worksheet("Master");
 
         Assert.Equal("DAY", sheet.Cell(4, 1).GetString());
         Assert.Equal("TIME", sheet.Cell(4, 2).GetString());

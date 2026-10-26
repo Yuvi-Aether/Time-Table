@@ -86,7 +86,7 @@ public sealed class MasterTimetableWorkflowTests
             using (var stream = new MemoryStream(viewModel.CreateMasterTimetableWorkbook()))
             using (var workbook = new XLWorkbook(stream))
             {
-                var sheet = workbook.Worksheet("mASTER");
+                var sheet = workbook.Worksheet("Master");
                 Assert.Equal("DAY", sheet.Cell(4, 1).GetString());
                 Assert.Equal("TIME", sheet.Cell(4, 2).GetString());
                 Assert.Equal("CE1A", sheet.Cell(4, 3).GetString());

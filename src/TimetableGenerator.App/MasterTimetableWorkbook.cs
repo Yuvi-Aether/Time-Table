@@ -8,7 +8,7 @@ public static class MasterTimetableWorkbook
     public static byte[] Generate(IReadOnlyList<string> divisions, IReadOnlyList<MasterTimetableLine> rows)
     {
         using var workbook = new XLWorkbook();
-        var sheet = workbook.Worksheets.Add("mASTER");
+        var sheet = workbook.Worksheets.Add("Master");
         var lastColumn = Math.Max(2, divisions.Count + 2);
 
         for (var titleRow = 1; titleRow <= 3; titleRow++)
@@ -42,22 +42,33 @@ public static class MasterTimetableWorkbook
         sheet.Row(4).Height = 32;
 
         var firstDataRow = 5;
+        var rowSpans = MasterTimetableLayout.CreateVerticalRowSpans(rows);
+        var timeRowSpans = MasterTimetableLayout.CreateTimeRowSpans(rows, rowSpans);
         for (var i = 0; i < rows.Count; i++)
         {
             var line = rows[i];
             var rowNumber = firstDataRow + i;
-            sheet.Cell(rowNumber, 2).Value = line.TimeSlot;
+            var timeSpan = timeRowSpans[i];
+            if (timeSpan != 0)
+                sheet.Cell(rowNumber, 2).Value = timeSpan > 1
+                    ? MasterTimetableLayout.CombineTimeSlots(line.TimeSlot, rows[i + timeSpan - 1].TimeSlot)
+                    : line.TimeSlot;
             sheet.Cell(rowNumber, 2).Style.Font.Bold = true;
             sheet.Cell(rowNumber, 2).Style.Fill.BackgroundColor = XLColor.FromHtml("#EAF0F8");
             for (var divisionIndex = 0; divisionIndex < divisions.Count; divisionIndex++)
             {
                 if (divisionIndex >= line.Cells.Count) continue;
+                var span = rowSpans[i, divisionIndex];
+                if (span == 0) continue;
                 var cell = line.Cells[divisionIndex];
+                var column = divisionIndex + 3;
+                var endRow = rowNumber + span - 1;
+                var cellRange = sheet.Range(rowNumber, column, endRow, column);
                 var sessions = cell.Sessions
                     .DistinctBy(x => (x.SessionType, x.SubjectCode, x.SubjectName, x.RoomName, x.FacultyName, x.FacultyShortName, x.IsContinuation, x.BatchLabel))
                     .Select(FormatSession);
-                sheet.Cell(rowNumber, divisionIndex + 3).Value = string.Join("\n\n", sessions);
-                if (cell.HasConflict) sheet.Cell(rowNumber, divisionIndex + 3).Style.Fill.BackgroundColor = XLColor.FromHtml("#FDE2E2");
+                sheet.Cell(rowNumber, column).Value = string.Join("\n\n", sessions);
+                if (cell.HasConflict) cellRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#FDE2E2");
             }
             var dataRow = sheet.Range(rowNumber, 1, rowNumber, lastColumn);
             dataRow.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
@@ -76,6 +87,32 @@ public static class MasterTimetableWorkbook
                     + Math.Max(0, cellSessions.Count - 1);
             }).DefaultIfEmpty(0).Max();
             sheet.Row(rowNumber).Height = Math.Max(39, 16 * Math.Max(2, contentLines) + 8);
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        for (var divisionIndex = 0; divisionIndex < rows[i].Cells.Count; divisionIndex++)
+        {
+            var span = rowSpans[i, divisionIndex];
+            if (span < 2) continue;
+            var startRow = firstDataRow + i;
+            var column = divisionIndex + 3;
+            var mergedRange = sheet.Range(startRow, column, startRow + span - 1, column);
+            mergedRange.Merge();
+            mergedRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            mergedRange.Style.Border.OutsideBorderColor = XLColor.FromHtml("#A6A6A6");
+            mergedRange.Style.Border.InsideBorder = XLBorderStyleValues.None;
+        }
+
+        for (var i = 0; i < timeRowSpans.Length; i++)
+        {
+            var span = timeRowSpans[i];
+            if (span < 2) continue;
+            var startRow = firstDataRow + i;
+            var mergedRange = sheet.Range(startRow, 2, startRow + span - 1, 2);
+            mergedRange.Merge();
+            mergedRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            mergedRange.Style.Border.OutsideBorderColor = XLColor.FromHtml("#A6A6A6");
+            mergedRange.Style.Border.InsideBorder = XLBorderStyleValues.None;
         }
 
         var dayGroups = rows.Select((line, index) => (line.Day, Row: firstDataRow + index))

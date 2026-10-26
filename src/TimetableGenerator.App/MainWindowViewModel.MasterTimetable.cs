@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia.Media;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
@@ -13,6 +14,7 @@ public sealed partial class MainWindowViewModel
 
     public ObservableCollection<string> DivisionHeaders { get; } = [];
     public ObservableCollection<MasterTimetableLine> MasterTimetableRows { get; } = [];
+    public event EventHandler? MasterTimetableChanged;
     public event EventHandler? ExportMasterTimetableRequested;
     private bool _hasScheduledSessions;
     public bool HasScheduledSessions
@@ -50,11 +52,12 @@ public sealed partial class MainWindowViewModel
             var divisionNameById = divisions.ToDictionary(x => x.Id, x => x.DisplayName);
 
             var allPeriods = db.TimePeriods.AsNoTracking().ToList();
-            var teachingPeriods = allPeriods.Where(x => !x.IsBreak)
+            var orderedPeriods = allPeriods
                 .OrderBy(x => MasterDayOrder.Contains(x.Day) ? Array.IndexOf(MasterDayOrder, x.Day) : int.MaxValue)
                 .ThenBy(x => x.Day, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(x => x.PeriodNumber)
                 .ToList();
+            var teachingPeriods = orderedPeriods.Where(x => !x.IsBreak).ToList();
             var displayPeriodNumberById = teachingPeriods.GroupBy(x => x.Day)
                 .SelectMany(day => day.Select((period, index) => (period.Id, Number: index + 1)))
                 .ToDictionary(x => x.Id, x => x.Number);
@@ -108,17 +111,19 @@ public sealed partial class MainWindowViewModel
             }
 
             string? previousDay = null;
-            foreach (var period in teachingPeriods)
+            foreach (var period in orderedPeriods)
             {
                 var cells = divisions.Select(division => new MasterTimetableCell(
                     division.DisplayName,
-                    sessionsByCell.GetValueOrDefault((division.Id, period.Id), [])
+                    period.IsBreak ? [] : sessionsByCell.GetValueOrDefault((division.Id, period.Id), [])
                         .OrderBy(x => x.SubjectCode, StringComparer.CurrentCultureIgnoreCase)
                         .ThenBy(x => x.RoomName, StringComparer.CurrentCultureIgnoreCase)
                         .ToList())).ToList();
                 MasterTimetableRows.Add(new MasterTimetableLine(
                     period.Day,
-                    $"{displayPeriodNumberById[period.Id]} · {period.StartTime:HH:mm}–{period.EndTime:HH:mm}",
+                    period.IsBreak
+                        ? MasterTimetableLayout.FormatTimeRange(period.StartTime, period.EndTime)
+                        : $"{displayPeriodNumberById[period.Id]} · {MasterTimetableLayout.FormatTimeRange(period.StartTime, period.EndTime)}",
                     cells)
                 {
                     DayLabel = string.Equals(previousDay, period.Day, StringComparison.OrdinalIgnoreCase) ? string.Empty : period.Day
@@ -140,6 +145,8 @@ public sealed partial class MainWindowViewModel
             Status = "TIMETABLE COULD NOT LOAD";
             Summary = exception.GetBaseException().Message;
         }
+
+        MasterTimetableChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public IReadOnlyList<FacultyAssignmentOption> GetEligibleFaculty(Guid entryId)
@@ -244,6 +251,139 @@ public sealed class MasterTimetableCell(string division, IReadOnlyList<MasterTim
     public bool HasConflict => Sessions.Any(x => x.IsConflict);
     public IBrush Background => HasConflict ? ConflictBackground : NormalBackground;
     public IBrush BorderBrush => HasConflict ? ConflictBorder : NormalBorder;
+
+}
+
+public static class MasterTimetableLayout
+{
+    public static int[,] CreateVerticalRowSpans(IReadOnlyList<MasterTimetableLine> rows)
+    {
+        var columnCount = rows.Count == 0 ? 0 : rows.Max(x => x.Cells.Count);
+        var spans = new int[rows.Count, columnCount];
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        for (var columnIndex = 0; columnIndex < columnCount; columnIndex++)
+            spans[rowIndex, columnIndex] = 1;
+
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        for (var columnIndex = 0; columnIndex < rows[rowIndex].Cells.Count; columnIndex++)
+        {
+            var span = FindContinuedLabSpan(rows, rowIndex, columnIndex);
+            if (span < 2) continue;
+            spans[rowIndex, columnIndex] = span;
+            for (var offset = 1; offset < span; offset++) spans[rowIndex + offset, columnIndex] = 0;
+        }
+
+        return spans;
+    }
+
+    public static int[] CreateTimeRowSpans(IReadOnlyList<MasterTimetableLine> rows, int[,] cellRowSpans)
+    {
+        var spans = Enumerable.Repeat(1, rows.Count).ToArray();
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            var columnCount = rows[rowIndex].Cells.Count;
+            var mergedSpan = 0;
+            var safeToMerge = true;
+            for (var columnIndex = 0; columnIndex < columnCount; columnIndex++)
+            {
+                var cell = rows[rowIndex].Cells[columnIndex];
+                if (cell.IsEmpty) continue;
+                var cellSpan = cellRowSpans[rowIndex, columnIndex];
+                if (cellSpan < 2 || (mergedSpan > 0 && mergedSpan != cellSpan))
+                {
+                    safeToMerge = false;
+                    break;
+                }
+                mergedSpan = cellSpan;
+            }
+
+            if (!safeToMerge || mergedSpan < 2 || rowIndex + mergedSpan > rows.Count) continue;
+            var startDay = rows[rowIndex].Day;
+            for (var offset = 1; offset < mergedSpan && safeToMerge; offset++)
+            {
+                var continuationRow = rowIndex + offset;
+                if (!string.Equals(rows[continuationRow].Day, startDay, StringComparison.OrdinalIgnoreCase))
+                {
+                    safeToMerge = false;
+                    break;
+                }
+                for (var columnIndex = 0; columnIndex < rows[continuationRow].Cells.Count; columnIndex++)
+                {
+                    var continuationCell = rows[continuationRow].Cells[columnIndex];
+                    if (continuationCell.IsEmpty) continue;
+                    var startEntryIds = rows[rowIndex].Cells[columnIndex].Sessions.Select(x => x.EntryId).ToHashSet();
+                    if (cellRowSpans[continuationRow, columnIndex] != 0 ||
+                        continuationCell.Sessions.Any(x => !startEntryIds.Contains(x.EntryId)))
+                    {
+                        safeToMerge = false;
+                        break;
+                    }
+                }
+            }
+
+            if (!safeToMerge) continue;
+            spans[rowIndex] = mergedSpan;
+            for (var offset = 1; offset < mergedSpan; offset++) spans[rowIndex + offset] = 0;
+            rowIndex += mergedSpan - 1;
+        }
+
+        return spans;
+    }
+
+    public static string CombineTimeSlots(string startSlot, string endSlot)
+    {
+        static string GetRange(string slot)
+        {
+            var separator = slot.IndexOf('·');
+            return separator < 0 ? slot.Trim() : slot[(separator + 1)..].Trim();
+        }
+
+        var startParts = GetRange(startSlot).Split('–', StringSplitOptions.TrimEntries);
+        var endParts = GetRange(endSlot).Split('–', StringSplitOptions.TrimEntries);
+        return startParts.Length > 0 && endParts.Length > 1
+            ? $"{startParts[0]}–{endParts[^1]}"
+            : $"{GetRange(startSlot)} – {GetRange(endSlot)}";
+    }
+
+    public static string FormatTimeRange(TimeOnly start, TimeOnly end) =>
+        $"{start.ToString("h:mm tt", CultureInfo.InvariantCulture)}–{end.ToString("h:mm tt", CultureInfo.InvariantCulture)}";
+
+    private static int FindContinuedLabSpan(IReadOnlyList<MasterTimetableLine> rows, int rowIndex, int columnIndex)
+    {
+        var startRow = rows[rowIndex];
+        var startSessions = startRow.Cells[columnIndex].Sessions;
+        if (startSessions.Count == 0 || startSessions.Any(x => !x.IsLab || x.IsContinuation)) return 1;
+
+        var entryIds = startSessions.Select(x => x.EntryId).ToHashSet();
+        var endRow = rowIndex;
+        foreach (var entryId in entryIds)
+        {
+            var lastContinuation = rowIndex;
+            for (var candidate = rowIndex + 1; candidate < rows.Count &&
+                string.Equals(rows[candidate].Day, startRow.Day, StringComparison.OrdinalIgnoreCase); candidate++)
+            {
+                if (columnIndex >= rows[candidate].Cells.Count) break;
+                var continuation = rows[candidate].Cells[columnIndex].Sessions.FirstOrDefault(x => x.EntryId == entryId);
+                if (continuation is null || !continuation.IsContinuation) break;
+                lastContinuation = candidate;
+            }
+
+            if (lastContinuation == rowIndex) return 1;
+            if (endRow != rowIndex && endRow != lastContinuation) return 1;
+            endRow = lastContinuation;
+        }
+
+        for (var candidate = rowIndex; candidate <= endRow; candidate++)
+        {
+            if (!string.Equals(rows[candidate].Day, startRow.Day, StringComparison.OrdinalIgnoreCase) ||
+                columnIndex >= rows[candidate].Cells.Count) return 1;
+            var candidateSessions = rows[candidate].Cells[columnIndex].Sessions;
+            if (candidateSessions.Count != entryIds.Count || candidateSessions.Any(x => !entryIds.Contains(x.EntryId) ||
+                x.IsContinuation != (candidate != rowIndex))) return 1;
+        }
+
+        return endRow - rowIndex + 1;
+    }
 }
 
 public sealed record MasterTimetableSession(
@@ -276,10 +416,10 @@ public sealed record MasterTimetableSession(
     public bool IsLab => SessionType == TimetableGenerator.Core.SessionType.Lab;
     public bool IsNotLab => !IsLab;
     public bool HasLabBatchNames => SessionType == SessionType.Lab && LabBatchNames.Count > 0;
-    public string BatchLabel => HasLabBatchNames ? $"Batch: {string.Join(", ", LabBatchNames)}" : string.Empty;
+    public string BatchLabel => HasLabBatchNames ? $"Batch: {LabBatchDisplay}" : string.Empty;
     public bool HasFaculty => !string.IsNullOrWhiteSpace(FacultyName);
     public string FacultyDisplay => HasFaculty ? $"Faculty: {FacultyName}" : string.Empty;
-    public string LabBatchDisplay => string.Join(", ", LabBatchNames);
+    public string LabBatchDisplay => string.Join(", ", LabBatchNames.Select(StripBatchPrefix));
     public string LabSubjectDisplay => string.IsNullOrWhiteSpace(SubjectName) ? SubjectCode : $"{SubjectName} ({SubjectCode})";
     public string FacultyInitials => !HasFaculty
         ? "Unassigned"
@@ -287,7 +427,7 @@ public sealed record MasterTimetableSession(
     public string LabFacultyDisplay => FacultyInitials;
     public string LabDisplay => string.Join(" - ", new[] { LabBatchDisplay, LabSubjectDisplay, LabFacultyDisplay, RoomName }
         .Where(value => !string.IsNullOrWhiteSpace(value)));
-    public string AssignmentContext => $"{Division} · {SubjectCode} — {SubjectName} · {Day} {StartTime:HH:mm}–{EndTime:HH:mm} · {RoomName}";
+    public string AssignmentContext => $"{Division} · {SubjectCode} — {SubjectName} · {Day} {MasterTimetableLayout.FormatTimeRange(StartTime, EndTime)} · {RoomName}";
     public string CellNote => IsContinuation ? "Continued" : IsLocked ? "Locked placement" : string.Empty;
     public IBrush SessionBackground => IsConflict ? new SolidColorBrush(Color.Parse("#FDE2E2")) : new SolidColorBrush(Color.Parse("#FFFFFF"));
     public IBrush SessionBorderBrush => IsConflict ? new SolidColorBrush(Color.Parse("#B42318")) : new SolidColorBrush(Color.Parse("#CBD5E1"));
@@ -300,4 +440,7 @@ public sealed record MasterTimetableSession(
             .Select(token => char.ToUpperInvariant(token[0]));
         return string.Concat(initials);
     }
+
+    private static string StripBatchPrefix(string name) =>
+        name.StartsWith("Batch ", StringComparison.OrdinalIgnoreCase) ? name[6..].Trim() : name;
 }
