@@ -6,7 +6,9 @@ An offline cross-platform desktop MVP for building conflict-free college timetab
 
 - A runnable Windows/macOS Avalonia desktop app.
 - Deterministic demo timetable generation.
-- Hard constraints for faculty, section, and room conflicts; room capacity/type; availability; session duration; and maximum faculty workload.
+- Subject, section, day, configured time-slot, and compatible-room allocation with section/room conflict checks, availability, capacity/type, and session-duration rules.
+- Faculty assignments are made after generation using existing subject qualification and preference data; overlapping assignments highlight every affected timetable cell.
+- A division-oriented master timetable with subject-and-room cells and Excel export based on the supplied reference layout.
 - Lab sessions use compatible labs and consecutive periods.
 - Soft preference/avoid period scoring.
 - Independent post-solve validator and xUnit tests.
@@ -22,7 +24,7 @@ dotnet test TimetableGenerator.sln
 dotnet run --project src/TimetableGenerator.App
 ```
 
-Click **Generate demo timetable**. The source is intentionally organized so a SQLite project layer and CRUD screens can be added without coupling the solver to Avalonia.
+Click **Generate master timetable**. Select a scheduled cell to assign, change, or remove its faculty member.
 
 ## Next implementation milestones
 

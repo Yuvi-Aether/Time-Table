@@ -36,7 +36,7 @@ public static class FacultyPreferenceWorkbook
         var subjectSheet = workbook.Worksheets.Add("Subjects");
         subjectSheet.Cell(1, 1).Value = "Subject Code";
         subjectSheet.Cell(1, 2).Value = "Subject Name";
-        var subjects = db.Subjects.AsNoTracking().OrderBy(x => x.Code).ToList();
+        var subjects = db.Subjects.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code).ToList();
         for (var i = 0; i < subjects.Count; i++)
         {
             subjectSheet.Cell(i + 2, 1).Value = subjects[i].Code;
@@ -75,7 +75,7 @@ public static class FacultyPreferenceWorkbook
             var facultyByCode = db.Faculty.AsNoTracking().ToList()
                 .GroupBy(x => x.EmployeeCode.Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(x => x.Count() == 1).ToDictionary(x => x.Key, x => x.Single(), StringComparer.OrdinalIgnoreCase);
-            var subjectByCode = db.Subjects.AsNoTracking().ToList()
+            var subjectByCode = db.Subjects.AsNoTracking().Where(x => x.IsActive).ToList()
                 .GroupBy(x => x.Code.Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(x => x.Count() == 1).ToDictionary(x => x.Key, x => x.Single(), StringComparer.OrdinalIgnoreCase);
             var seenFaculty = new HashSet<Guid>();
@@ -119,7 +119,7 @@ public static class FacultyPreferenceWorkbook
             var facultyIds = db.Faculty.Where(x => codes.Contains(x.EmployeeCode)).ToDictionary(x => x.EmployeeCode, x => x.Id, StringComparer.OrdinalIgnoreCase);
             if (codes.Any(code => !facultyIds.ContainsKey(code)))
                 throw new InvalidOperationException("A faculty member in the workbook no longer exists. Validate the workbook again.");
-            var subjects = db.Subjects.Where(x => subjectCodes.Contains(x.Code)).ToDictionary(x => x.Code, x => x.Id, StringComparer.OrdinalIgnoreCase);
+            var subjects = db.Subjects.Where(x => x.IsActive && subjectCodes.Contains(x.Code)).ToDictionary(x => x.Code, x => x.Id, StringComparer.OrdinalIgnoreCase);
             if (subjectCodes.Any(code => !subjects.ContainsKey(code)))
                 throw new InvalidOperationException("A subject in the workbook no longer exists. Validate the workbook again.");
             var ids = preview.Rows.Select(x => facultyIds[x.FacultyCode]).ToArray();

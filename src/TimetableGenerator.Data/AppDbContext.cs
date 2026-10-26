@@ -73,6 +73,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<CourseOfferingEntity>().ToTable(t => t.HasCheckConstraint("CK_Offering_Hours", "LectureHours >= 0 AND LabHours >= 0 AND TutorialHours >= 0"));
 
         modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Faculty).WithMany(x => x.Subjects).HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<TimeSlotRuleEntity>().HasOne(x => x.Faculty).WithMany().HasForeignKey(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade).IsRequired(false);
         modelBuilder.Entity<FacultySubjectEntity>().HasOne(x => x.Subject).WithMany(x => x.Faculty).HasForeignKey(x => x.SubjectId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Faculty).WithOne().HasForeignKey<FacultyPreferenceEntity>(x => x.FacultyId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference1Subject).WithMany().HasForeignKey(x => x.Preference1SubjectId).OnDelete(DeleteBehavior.SetNull);

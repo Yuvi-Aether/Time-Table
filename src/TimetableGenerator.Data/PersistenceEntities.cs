@@ -251,8 +251,8 @@ public sealed class TimeSlotRuleEntity
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid TimePeriodId { get; set; }
     public TimePeriodEntity TimePeriod { get; set; } = null!;
-    public Guid FacultyId { get; set; }
-    public FacultyEntity Faculty { get; set; } = null!;
+    public Guid? FacultyId { get; set; }
+    public FacultyEntity? Faculty { get; set; }
     public Guid? BranchId { get; set; }
     public BranchEntity? Branch { get; set; }
     public Guid? SemesterId { get; set; }
@@ -271,7 +271,7 @@ public sealed class TimetableEntryEntity
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid CourseOfferingId { get; set; }
     public CourseOfferingEntity CourseOffering { get; set; } = null!;
-    /// <summary>Optional generated faculty assignment override from a time-slot rule.</summary>
+    /// <summary>Optional post-solver faculty assignment for this timetable entry.</summary>
     public Guid? FacultyOverrideId { get; set; }
     public FacultyEntity? FacultyOverride { get; set; }
     public Guid RoomId { get; set; }
@@ -280,6 +280,8 @@ public sealed class TimetableEntryEntity
     public TimePeriodEntity StartTimePeriod { get; set; } = null!;
     public int Duration { get; set; }
     public SessionType SessionType { get; set; }
+    /// <summary>Lab batch names assigned by the solver, scoped to this offering's section.</summary>
+    public string? BatchNamesJson { get; set; }
     public bool IsLocked { get; set; }
     public required string Source { get; set; } = "Generated";
 }

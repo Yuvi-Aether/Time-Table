@@ -107,10 +107,11 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
             return;
         }
         var assigned = db.ProgramSemesterSubjects.AsNoTracking().Include(x => x.Subject)
-            .Where(x => x.BranchId == SelectedProgram.Id && x.SemesterId == SelectedSemester.Id).OrderBy(x => x.Subject.Code).ToList();
+            .Where(x => x.BranchId == SelectedProgram.Id && x.SemesterId == SelectedSemester.Id && x.Subject.IsActive)
+            .OrderBy(x => x.Subject.Code).ToList();
         foreach (var mapping in assigned) AssignedSubjects.Add(mapping);
         var assignedIds = assigned.Select(x => x.SubjectId).ToHashSet();
-        foreach (var subject in db.Subjects.AsNoTracking().OrderBy(x => x.Code).ToList()
+        foreach (var subject in db.Subjects.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Code).ToList()
                      .Where(x => (x.OfficialSemesterNumber ?? GetOfficialSemesterNumber(x.Code)) == SelectedSemester.Number && !assignedIds.Contains(x.Id)))
             AvailableSubjects.Add(subject);
         Message = "Select an available global subject to map it to this branch and semester.";
@@ -185,7 +186,7 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
             .Where(x => x.BranchId == branchId && x.SemesterId == semesterId)
             .Select(x => x.SubjectId)
             .ToHashSet();
-        var currentSubjectIds = db.Subjects.AsNoTracking()
+        var currentSubjectIds = db.Subjects.AsNoTracking().Where(x => x.IsActive)
             .Select(x => x.Id)
             .ToHashSet();
         var subjectsToAdd = subjectIds

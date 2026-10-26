@@ -1,4 +1,0 @@
-C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Core\artifacts\verify-obj\Debug\net10.0\TimetableGenerator.Core.GeneratedMSBuildEditorConfig.editorconfig
-C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Core\artifacts\verify-obj\Debug\net10.0\TimetableGenerator.Core.AssemblyInfoInputs.cache
-C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Core\artifacts\verify-obj\Debug\net10.0\TimetableGenerator.Core.AssemblyInfo.cs
-C:\Users\shiya\Documents\Time-Table - Copy\src\TimetableGenerator.Core\artifacts\verify-obj\Debug\net10.0\TimetableGenerator.Core.csproj.CoreCompileInputs.cache

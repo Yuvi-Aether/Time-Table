@@ -182,11 +182,15 @@ public static class ProjectDatabase
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_SectionLectureRoomPreference_RoomId\" ON \"SectionLectureRoomPreference\" (\"RoomId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_SectionLectureRoomPreference_SectionId\" ON \"SectionLectureRoomPreference\" (\"SectionId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_SectionLectureRoomPreference_SemesterId\" ON \"SectionLectureRoomPreference\" (\"SemesterId\");", cancellationToken);
-            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"TimeSlotRules\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_TimeSlotRules\" PRIMARY KEY, \"TimePeriodId\" TEXT NOT NULL, \"FacultyId\" TEXT NOT NULL, \"BranchId\" TEXT NULL, \"SemesterId\" TEXT NULL, \"SectionId\" TEXT NULL, \"SubjectId\" TEXT NULL, \"IsNoTeaching\" INTEGER NOT NULL, \"IsLocked\" INTEGER NOT NULL, \"PreviousAvailabilityType\" INTEGER NULL, CONSTRAINT \"FK_TimeSlotRules_TimePeriods_TimePeriodId\" FOREIGN KEY (\"TimePeriodId\") REFERENCES \"TimePeriods\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_TimeSlotRules_Faculty_FacultyId\" FOREIGN KEY (\"FacultyId\") REFERENCES \"Faculty\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_TimeSlotRules_Branches_BranchId\" FOREIGN KEY (\"BranchId\") REFERENCES \"Branches\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Semesters_SemesterId\" FOREIGN KEY (\"SemesterId\") REFERENCES \"Semesters\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Sections_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Sections\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Subjects_SubjectId\" FOREIGN KEY (\"SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"TimeSlotRules\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_TimeSlotRules\" PRIMARY KEY, \"TimePeriodId\" TEXT NOT NULL, \"FacultyId\" TEXT NULL, \"BranchId\" TEXT NULL, \"SemesterId\" TEXT NULL, \"SectionId\" TEXT NULL, \"SubjectId\" TEXT NULL, \"IsNoTeaching\" INTEGER NOT NULL, \"IsLocked\" INTEGER NOT NULL, \"PreviousAvailabilityType\" INTEGER NULL, CONSTRAINT \"FK_TimeSlotRules_TimePeriods_TimePeriodId\" FOREIGN KEY (\"TimePeriodId\") REFERENCES \"TimePeriods\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_TimeSlotRules_Faculty_FacultyId\" FOREIGN KEY (\"FacultyId\") REFERENCES \"Faculty\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_TimeSlotRules_Branches_BranchId\" FOREIGN KEY (\"BranchId\") REFERENCES \"Branches\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Semesters_SemesterId\" FOREIGN KEY (\"SemesterId\") REFERENCES \"Semesters\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Sections_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Sections\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_TimeSlotRules_Subjects_SubjectId\" FOREIGN KEY (\"SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
             command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('TimetableEntries') WHERE name = 'FacultyOverrideId';";
             var hasFacultyOverrideColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!hasFacultyOverrideColumn)
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"TimetableEntries\" ADD COLUMN \"FacultyOverrideId\" TEXT NULL;", cancellationToken);
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('TimetableEntries') WHERE name = 'BatchNamesJson';";
+            var hasBatchNamesColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+            if (!hasBatchNamesColumn)
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"TimetableEntries\" ADD COLUMN \"BatchNamesJson\" TEXT NULL;", cancellationToken);
             command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('CourseOfferings') WHERE name = 'SecondFacultyId';";
             var hasSecondFacultyColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!hasSecondFacultyColumn)
@@ -229,7 +233,7 @@ public static class ProjectDatabase
             new("SemesterId", "Semesters", "SET NULL"),
             new("SectionId", "Sections", "SET NULL"),
             new("SubjectId", "Subjects", "SET NULL")
-        ], null, cancellationToken);
+        ], "FacultyId", cancellationToken);
     }
 
     private sealed record ExpectedForeignKey(string Column, string PrincipalTable, string OnDelete);

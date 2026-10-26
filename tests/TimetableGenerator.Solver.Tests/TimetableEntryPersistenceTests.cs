@@ -124,16 +124,19 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         var domainCourseOffering = new CourseOffering(offering.Id, domainSubject, domainSection, domainFaculty, offering.LectureHours, offering.LabHours, offering.TutorialHours);
         var domainRoom = new Room(room.Id, room.Name, room.Type, room.Capacity, room.IsLab);
         var domainTimePeriod = new TimePeriod(timePeriod.Id, timePeriod.Day, timePeriod.PeriodNumber, timePeriod.StartTime, timePeriod.EndTime, timePeriod.IsBreak);
+        var domainBatch = new LabBatch(Guid.NewGuid(), section.Id, "A1", 15);
 
         var timetableEntry = new TimetableEntry(
             Guid.NewGuid(),
-            domainCourseOffering with { Faculty = domainRuleFaculty },
+            domainCourseOffering,
             domainRoom,
             domainTimePeriod,
             1,  // duration
-            SessionType.Lecture,
+            SessionType.Lab,
             false,  // isLocked
-            "Generated"  // source
+            "Generated",  // source
+            Batch: domainBatch,
+            AssignedFaculty: domainRuleFaculty
         );
 
         var service = new TimetableEntryService(_context);
@@ -141,6 +144,7 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         // Act: Save the entry
         await service.SaveEntriesAsync([timetableEntry]);
         Assert.Equal(ruleFaculty.Id, (await _context.TimetableEntries.SingleAsync()).FacultyOverrideId);
+        Assert.Equal("[\"A1\"]", (await _context.TimetableEntries.SingleAsync()).BatchNamesJson);
 
         // Assert: Retrieve and verify all properties
         var retrievedEntries = await service.GetAllEntriesAsync();
@@ -158,7 +162,7 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         Assert.Equal(timetableEntry.Source, retrieved.Source);
 
         // Verify nested properties
-        Assert.Equal(timetableEntry.Faculty.Id, retrieved.Faculty.Id);
+        Assert.Equal(timetableEntry.Faculty!.Id, retrieved.Faculty!.Id);
         Assert.Equal(timetableEntry.Faculty.EmployeeCode, retrieved.Faculty.EmployeeCode);
         Assert.Equal(timetableEntry.Faculty.Name, retrieved.Faculty.Name);
 

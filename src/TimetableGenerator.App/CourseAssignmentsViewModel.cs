@@ -223,6 +223,13 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
             var toSave = Assignments.Where(x => x.TotalHours > 0).ToList();
             if (toSave.Count == 0) { Message = "There are no subjects with scheduled weekly hours in this semester."; return; }
             var subjectIds = toSave.Select(x => x.SubjectId).ToHashSet();
+            var activeSubjectIds = db.Subjects.AsNoTracking().Where(x => x.IsActive).Select(x => x.Id).ToHashSet();
+            if (subjectIds.Any(id => !activeSubjectIds.Contains(id)))
+            {
+                Message = "One or more selected subjects have been deactivated. Reload the assignments before saving.";
+                LoadAssignments();
+                return;
+            }
             var sectionIds = Sections.Select(x => x.Id).ToHashSet();
             var existing = db.CourseOfferings
                 .Where(x => sectionIds.Contains(x.SectionId) && subjectIds.Contains(x.SubjectId))

@@ -14,10 +14,14 @@ public sealed partial class MainWindowViewModel
     private FacultyEntity? _selectedRuleFaculty;
     private SlotRuleSubjectOption? _selectedRuleSubject;
     private FacultyEntity? _selectedRuleTeacher;
+    private bool _updatingRuleFaculty;
     private SectionEntity? _selectedRuleSection;
     private SlotRuleDisplay? _selectedSavedSlotRule;
+    private SlotTimetableEntryOption? _selectedSlotAssignmentEntry;
+    private FacultyAssignmentOption? _selectedSlotAssignmentFaculty;
     private string _selectedRuleKind = "Soft";
     private string _selectedRuleDay = "Monday";
+    private string _slotAssignmentMessage = "Choose a scheduled cell to assign faculty here.";
 
     public ObservableCollection<RuleAudienceOption> RuleAudiences { get; } = [];
     public ObservableCollection<SemesterEntity> RuleSemesters { get; } = [];
@@ -25,10 +29,14 @@ public sealed partial class MainWindowViewModel
     public ObservableCollection<SectionEntity> RuleSections { get; } = [];
     public ObservableCollection<SlotRuleSubjectOption> RuleSubjects { get; } = [];
     public ObservableCollection<SlotRuleDisplay> SavedSlotRules { get; } = [];
+    public ObservableCollection<SlotTimetableEntryOption> SlotAssignmentEntries { get; } = [];
+    public ObservableCollection<FacultyAssignmentOption> SlotAssignmentFacultyOptions { get; } = [];
     public IReadOnlyList<string> RuleKinds { get; } = ["Soft", "Lock"];
     public IReadOnlyList<string> RuleDays { get; } = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     public ICommand SaveSlotRuleCommand { get; private set; } = null!;
     public ICommand DeleteSlotRuleCommand { get; private set; } = null!;
+    public ICommand SaveSlotFacultyAssignmentCommand { get; private set; } = null!;
+    public ICommand RemoveSlotFacultyAssignmentCommand { get; private set; } = null!;
 
     public RuleAudienceOption? SelectedRuleAudience
     {
@@ -47,12 +55,12 @@ public sealed partial class MainWindowViewModel
             if (value?.Kind == "Branch")
             {
                 LoadSemesters(value.BranchId);
-                foreach (var faculty in LoadActiveFaculty()) RuleFacultyMembers.Add(faculty);
             }
             else if (value?.Kind == "Faculty")
                 foreach (var faculty in LoadActiveFaculty()) RuleFacultyMembers.Add(faculty);
             LoadSavedSlotRules();
             RefreshSlotContextDisplay();
+            RefreshSlotFacultyAssignmentOptions();
         }
     }
 
@@ -66,11 +74,13 @@ public sealed partial class MainWindowViewModel
             PropertyChanged?.Invoke(this, new(nameof(SelectedRuleSemester)));
             PropertyChanged?.Invoke(this, new(nameof(ShowRuleSubject)));
             PropertyChanged?.Invoke(this, new(nameof(ShowRuleTeacher)));
+            PropertyChanged?.Invoke(this, new(nameof(RuleTeacherLabel)));
             LoadBranchRuleSubjects();
             LoadSectionsForRule();
             SelectedRuleTeacher = null;
             SelectedRuleSection = RuleSections.Count == 1 ? RuleSections[0] : null;
             RefreshSlotContextDisplay();
+            RefreshSlotFacultyAssignmentOptions();
         }
     }
 
@@ -88,7 +98,36 @@ public sealed partial class MainWindowViewModel
             SelectedRuleSection = null;
             SelectedRuleTeacher = null;
             RefreshSlotContextDisplay();
+            RefreshSlotFacultyAssignmentOptions();
         }
+    }
+
+    private void RefreshBranchRuleFaculty()
+    {
+        if (!IsBranchRuleScope) return;
+        if (SelectedRuleSemester == null || SelectedRuleSection == null || SelectedRuleSubject?.SubjectId is not Guid subjectId)
+        {
+            _updatingRuleFaculty = true;
+            try { RuleFacultyMembers.Clear(); SelectedRuleTeacher = null; }
+            finally { _updatingRuleFaculty = false; }
+            return;
+        }
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var assignments = db.CourseOfferings.AsNoTracking()
+            .Where(x => x.IsActive && x.Subject.IsActive && x.SectionId == SelectedRuleSection.Id && x.SubjectId == subjectId)
+            .Select(x => new { x.FacultyId, x.SecondFacultyId }).ToList();
+        var facultyIds = assignments.SelectMany(x => x.SecondFacultyId is Guid second
+                ? new[] { x.FacultyId, second }
+                : new[] { x.FacultyId }).ToHashSet();
+        var eligible = db.Faculty.AsNoTracking().Where(x => x.IsActive && facultyIds.Contains(x.Id)).OrderBy(x => x.Name).ToList();
+        _updatingRuleFaculty = true;
+        try
+        {
+            RuleFacultyMembers.Clear();
+            foreach (var faculty in eligible) RuleFacultyMembers.Add(faculty);
+            if (SelectedRuleTeacher == null || !facultyIds.Contains(SelectedRuleTeacher.Id)) SelectedRuleTeacher = eligible.FirstOrDefault();
+        }
+        finally { _updatingRuleFaculty = false; }
     }
 
     public SlotRuleSubjectOption? SelectedRuleSubject
@@ -101,16 +140,54 @@ public sealed partial class MainWindowViewModel
             PropertyChanged?.Invoke(this, new(nameof(SelectedRuleSubject)));
             PropertyChanged?.Invoke(this, new(nameof(IsNoTeachingRule)));
             PropertyChanged?.Invoke(this, new(nameof(ShowRuleTeacher)));
+            PropertyChanged?.Invoke(this, new(nameof(RuleTeacherLabel)));
             PropertyChanged?.Invoke(this, new(nameof(ShowRuleSection)));
-            if (value?.IsNoTeaching == true) SelectedRuleSection = null;
+            PropertyChanged?.Invoke(this, new(nameof(HighlightedRuleSubjectId)));
+            if (value?.IsNoTeaching == true)
+            {
+                SelectedRuleSection = null;
+                if (IsBranchRuleScope)
+                {
+                    RuleFacultyMembers.Clear();
+                    foreach (var faculty in LoadActiveFaculty()) RuleFacultyMembers.Add(faculty);
+                }
+            }
+            else if (IsBranchRuleScope) RefreshBranchRuleFaculty();
+            RefreshSlotContextDisplay();
+            RefreshSlotFacultyAssignmentOptions();
         }
     }
 
-    public FacultyEntity? SelectedRuleTeacher { get => _selectedRuleTeacher; set { _selectedRuleTeacher = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleTeacher))); RefreshSlotContextDisplay(); } }
-    public SectionEntity? SelectedRuleSection { get => _selectedRuleSection; set { _selectedRuleSection = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleSection))); RefreshSlotContextDisplay(); } }
+    public FacultyEntity? SelectedRuleTeacher { get => _selectedRuleTeacher; set { _selectedRuleTeacher = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleTeacher))); if (!_updatingRuleFaculty) { RefreshSlotContextDisplay(); RefreshSlotFacultyAssignmentOptions(); } } }
+    public SectionEntity? SelectedRuleSection { get => _selectedRuleSection; set { _selectedRuleSection = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleSection))); if (IsBranchRuleScope) RefreshBranchRuleFaculty(); RefreshSlotContextDisplay(); RefreshSlotFacultyAssignmentOptions(); } }
     public SlotRuleDisplay? SelectedSavedSlotRule { get => _selectedSavedSlotRule; set { _selectedSavedSlotRule = value; PropertyChanged?.Invoke(this, new(nameof(SelectedSavedSlotRule))); } }
     public string SelectedRuleKind { get => _selectedRuleKind; set { _selectedRuleKind = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleKind))); } }
-    public string SelectedRuleDay { get => _selectedRuleDay; set { _selectedRuleDay = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleDay))); } }
+    public string SelectedRuleDay { get => _selectedRuleDay; set { _selectedRuleDay = value; PropertyChanged?.Invoke(this, new(nameof(SelectedRuleDay))); PropertyChanged?.Invoke(this, new(nameof(SelectedSlotDescription))); RefreshSlotFacultyAssignmentOptions(); } }
+    public SlotTimetableEntryOption? SelectedSlotAssignmentEntry
+    {
+        get => _selectedSlotAssignmentEntry;
+        set
+        {
+            if (_selectedSlotAssignmentEntry?.EntryId == value?.EntryId) return;
+            _selectedSlotAssignmentEntry = value;
+            PropertyChanged?.Invoke(this, new(nameof(SelectedSlotAssignmentEntry)));
+            LoadSlotAssignmentFacultyOptions();
+        }
+    }
+    public FacultyAssignmentOption? SelectedSlotAssignmentFaculty
+    {
+        get => _selectedSlotAssignmentFaculty;
+        set
+        {
+            if (_selectedSlotAssignmentFaculty?.FacultyId == value?.FacultyId) return;
+            _selectedSlotAssignmentFaculty = value;
+            PropertyChanged?.Invoke(this, new(nameof(SelectedSlotAssignmentFaculty)));
+            PropertyChanged?.Invoke(this, new(nameof(CanSaveSlotFacultyAssignment)));
+        }
+    }
+    public string SlotAssignmentMessage { get => _slotAssignmentMessage; private set { _slotAssignmentMessage = value; PropertyChanged?.Invoke(this, new(nameof(SlotAssignmentMessage))); } }
+    public bool CanSaveSlotFacultyAssignment => CanEditTimeSlots && SelectedSlotAssignmentEntry is not null && SelectedSlotAssignmentFaculty is not null;
+    public bool CanRemoveSlotFacultyAssignment => CanEditTimeSlots && SelectedSlotAssignmentEntry?.FacultyId is not null;
     public bool IsMainRuleScope => _selectedRuleAudience?.Kind == "Main";
     public bool IsBranchRuleScope => _selectedRuleAudience?.Kind == "Branch";
     public bool IsFacultyRuleScope => _selectedRuleAudience?.Kind == "Faculty";
@@ -118,8 +195,10 @@ public sealed partial class MainWindowViewModel
     public bool ShowRuleFaculty => IsFacultyRuleScope;
     public bool IsNoTeachingRule => _selectedRuleSubject?.IsNoTeaching == true;
     public bool ShowRuleSubject => (IsBranchRuleScope && _selectedRuleSemester != null) || (IsFacultyRuleScope && _selectedRuleFaculty != null);
-    public bool ShowRuleTeacher => IsBranchRuleScope && _selectedRuleSemester != null && _selectedRuleSubject != null;
+    public bool ShowRuleTeacher => IsBranchRuleScope && _selectedRuleSemester != null && IsNoTeachingRule;
+    public string RuleTeacherLabel => IsNoTeachingRule ? "Faculty member" : "";
     public bool ShowRuleSection => !IsNoTeachingRule && _selectedRuleSubject != null && ((IsBranchRuleScope && _selectedRuleSemester != null) || (IsFacultyRuleScope && _selectedRuleFaculty != null));
+    public Guid? HighlightedRuleSubjectId => IsNoTeachingRule ? null : SelectedRuleSubject?.SubjectId;
     public bool CanEditTimeSlots => !IsMainRuleScope;
     public string RuleContextLabel => IsBranchRuleScope ? "Branch / semester" : IsFacultyRuleScope ? "Faculty" : "Main schedule";
     public string SelectedSlotDescription => SelectedTimeSlot == null
@@ -131,12 +210,15 @@ public sealed partial class MainWindowViewModel
         SelectedTimeSlot = row;
         SelectedRuleDay = day;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedSlotDescription)));
+        RefreshSlotFacultyAssignmentOptions();
     }
 
     private void InitializeTimeSlotRules()
     {
         SaveSlotRuleCommand = new DelegateCommand(SaveSlotRule);
         DeleteSlotRuleCommand = new DelegateCommand(DeleteSelectedSlotRule);
+        SaveSlotFacultyAssignmentCommand = new DelegateCommand(SaveSlotFacultyAssignment);
+        RemoveSlotFacultyAssignmentCommand = new DelegateCommand(RemoveSlotFacultyAssignment);
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         RuleAudiences.Add(new RuleAudienceOption("Main", "Main", null));
         foreach (var branch in db.Branches.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.Name))
@@ -144,6 +226,136 @@ public sealed partial class MainWindowViewModel
         RuleAudiences.Add(new RuleAudienceOption("Faculty", "Faculty", null));
         SelectedRuleAudience = RuleAudiences.FirstOrDefault();
         LoadSavedSlotRules();
+    }
+
+    private void RefreshSlotFacultyAssignmentOptions()
+    {
+        var previousEntryId = _selectedSlotAssignmentEntry?.EntryId;
+        SlotAssignmentEntries.Clear();
+        SlotAssignmentFacultyOptions.Clear();
+        _selectedSlotAssignmentEntry = null;
+        _selectedSlotAssignmentFaculty = null;
+        PropertyChanged?.Invoke(this, new(nameof(SelectedSlotAssignmentEntry)));
+        PropertyChanged?.Invoke(this, new(nameof(SelectedSlotAssignmentFaculty)));
+        PropertyChanged?.Invoke(this, new(nameof(CanSaveSlotFacultyAssignment)));
+        PropertyChanged?.Invoke(this, new(nameof(CanRemoveSlotFacultyAssignment)));
+
+        if (!CanEditTimeSlots)
+        {
+            SlotAssignmentMessage = "Select a branch or faculty context to assign faculty to a timetable cell.";
+            return;
+        }
+        if (SelectedTimeSlot is null)
+        {
+            SlotAssignmentMessage = "Select a day and time cell in the grid first.";
+            return;
+        }
+        if (IsNoTeachingRule)
+        {
+            SlotAssignmentMessage = "Choose a subject, not No teaching, to assign faculty.";
+            return;
+        }
+
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var period = db.TimePeriods.AsNoTracking().FirstOrDefault(x => x.Day == SelectedRuleDay && x.PeriodNumber == SelectedTimeSlot.Number && !x.IsBreak);
+        if (period is null)
+        {
+            SlotAssignmentMessage = "The selected time cell is not a teaching period.";
+            return;
+        }
+
+        var query = db.TimetableEntries.AsNoTracking()
+            .Where(x => x.StartTimePeriodId == period.Id && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive);
+        if (IsBranchRuleScope && SelectedRuleAudience?.BranchId is Guid branchId)
+            query = query.Where(x => x.CourseOffering.Section.Semester.BranchId == branchId);
+        if (SelectedRuleSemester is not null)
+            query = query.Where(x => x.CourseOffering.Section.SemesterId == SelectedRuleSemester.Id);
+        if (SelectedRuleSection is not null)
+            query = query.Where(x => x.CourseOffering.SectionId == SelectedRuleSection.Id);
+        if (SelectedRuleSubject?.SubjectId is Guid subjectId)
+            query = query.Where(x => x.CourseOffering.SubjectId == subjectId);
+
+        var entries = query
+            .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
+            .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch)
+            .Include(x => x.CourseOffering).ThenInclude(x => x.Faculty)
+            .Include(x => x.FacultyOverride)
+            .Include(x => x.Room)
+            .ToList();
+        foreach (var entry in entries)
+        {
+            var section = entry.CourseOffering.Section;
+            var facultyName = entry.FacultyOverride?.Name ?? "Unassigned";
+            var branch = section.Semester.Branch.Code;
+            var label = $"{branch} S{section.Semester.Number} {section.Name} · {entry.CourseOffering.Subject.Code} — {entry.CourseOffering.Subject.Name} · {entry.Room.Name} · {facultyName}";
+            SlotAssignmentEntries.Add(new SlotTimetableEntryOption(entry.Id, entry.FacultyOverrideId, label));
+        }
+
+        var preferredEntry = SlotAssignmentEntries.FirstOrDefault(x => x.EntryId == previousEntryId)
+            ?? (SlotAssignmentEntries.Count == 1 ? SlotAssignmentEntries[0] : null);
+        if (preferredEntry is not null) SelectedSlotAssignmentEntry = preferredEntry;
+        else SlotAssignmentMessage = SlotAssignmentEntries.Count == 0
+            ? "No scheduled class matches this day, time, branch, class, and subject. Generate a timetable first or adjust the filters."
+            : "Choose the scheduled class to assign faculty.";
+    }
+
+    private void LoadSlotAssignmentFacultyOptions()
+    {
+        SlotAssignmentFacultyOptions.Clear();
+        var entry = _selectedSlotAssignmentEntry;
+        if (entry is null)
+        {
+            SlotAssignmentMessage = "Choose a scheduled class to assign faculty here.";
+            PropertyChanged?.Invoke(this, new(nameof(CanSaveSlotFacultyAssignment)));
+            PropertyChanged?.Invoke(this, new(nameof(CanRemoveSlotFacultyAssignment)));
+            return;
+        }
+
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        foreach (var option in new FacultyAssignmentService(db).GetEligibleFaculty(entry.EntryId))
+            SlotAssignmentFacultyOptions.Add(option);
+        var preferredId = entry.FacultyId ?? SelectedRuleFaculty?.Id ?? SelectedRuleTeacher?.Id;
+        SelectedSlotAssignmentFaculty = SlotAssignmentFacultyOptions.FirstOrDefault(x => x.FacultyId == preferredId);
+        PropertyChanged?.Invoke(this, new(nameof(CanRemoveSlotFacultyAssignment)));
+        SlotAssignmentMessage = SlotAssignmentFacultyOptions.Count == 0
+            ? "No eligible faculty are mapped to this subject. Add a subject qualification before assigning faculty."
+            : entry.FacultyId is null ? "Choose an eligible faculty member, then save the assignment." : "Choose a faculty member to change the assignment, or remove it.";
+    }
+
+    private void SaveSlotFacultyAssignment()
+    {
+        if (SelectedSlotAssignmentEntry is null || SelectedSlotAssignmentFaculty is null)
+        {
+            SlotAssignmentMessage = "Select a scheduled class and an eligible faculty member first.";
+            return;
+        }
+        if (!SaveFacultyAssignment(SelectedSlotAssignmentEntry.EntryId, SelectedSlotAssignmentFaculty.FacultyId, out var message))
+        {
+            SlotAssignmentMessage = message;
+            return;
+        }
+        TimeSlotMessage = message;
+        LoadTimetableEntries();
+        RefreshSlotContextDisplay();
+        RefreshSlotFacultyAssignmentOptions();
+    }
+
+    private void RemoveSlotFacultyAssignment()
+    {
+        if (SelectedSlotAssignmentEntry is not { FacultyId: not null } entry)
+        {
+            SlotAssignmentMessage = "The selected timetable cell has no faculty assignment to remove.";
+            return;
+        }
+        if (!SaveFacultyAssignment(entry.EntryId, null, out var message))
+        {
+            SlotAssignmentMessage = message;
+            return;
+        }
+        TimeSlotMessage = message;
+        LoadTimetableEntries();
+        RefreshSlotContextDisplay();
+        RefreshSlotFacultyAssignmentOptions();
     }
 
     private void NotifyRuleSelectionChanged()
@@ -205,6 +417,7 @@ public sealed partial class MainWindowViewModel
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
             foreach (var section in db.Sections.AsNoTracking().Where(x => x.SemesterId == SelectedRuleSemester.Id && x.IsActive).OrderBy(x => x.Name)) RuleSections.Add(section);
+            if (RuleSections.Count == 1) SelectedRuleSection = RuleSections[0];
         }
         else if (IsFacultyRuleScope && SelectedRuleFaculty != null)
         {
@@ -226,9 +439,9 @@ public sealed partial class MainWindowViewModel
         if (IsBranchRuleScope)
         {
             if (SelectedRuleSemester == null) { TimeSlotMessage = "Select an active semester first."; return; }
-            faculty = SelectedRuleTeacher;
+            faculty = isNoTeaching ? SelectedRuleTeacher : null;
             section = isNoTeaching ? null : SelectedRuleSection;
-            if (faculty == null) { TimeSlotMessage = "Select the faculty member for this rule."; return; }
+            if (isNoTeaching && faculty == null) { TimeSlotMessage = "Select the faculty member for this no-teaching rule."; return; }
             if (!isNoTeaching && section == null) { TimeSlotMessage = "Select the section this subject rule applies to."; return; }
         }
         else
@@ -245,35 +458,39 @@ public sealed partial class MainWindowViewModel
         var period = db.TimePeriods.FirstOrDefault(x => x.Day == SelectedRuleDay && x.PeriodNumber == SelectedTimeSlot.Number);
         if (period == null) { TimeSlotMessage = "This day does not have the selected period configured."; return; }
         var isLocked = SelectedRuleKind == "Lock";
+        if (period.IsBreak) { TimeSlotMessage = "A lock or subject rule cannot be saved to a break period."; return; }
         if (isNoTeaching)
         {
-            var rule = db.TimeSlotRules.FirstOrDefault(x => x.TimePeriodId == period.Id && x.FacultyId == faculty.Id && x.IsNoTeaching);
-            var availability = db.Availability.FirstOrDefault(x => x.ResourceId == faculty.Id && x.TimePeriodId == period.Id);
+            var rule = db.TimeSlotRules.FirstOrDefault(x => x.TimePeriodId == period.Id && x.FacultyId == faculty!.Id && x.IsNoTeaching);
+            var availability = db.Availability.FirstOrDefault(x => x.ResourceId == faculty!.Id && x.TimePeriodId == period.Id);
             var previousType = availability == null ? null : (int?)availability.Type;
             var type = isLocked ? TimetableGenerator.Core.AvailabilityType.Unavailable : TimetableGenerator.Core.AvailabilityType.Avoid;
-            if (availability == null) db.Availability.Add(new AvailabilityEntity { ResourceId = faculty.Id, TimePeriodId = period.Id, Type = type });
+            if (availability == null) db.Availability.Add(new AvailabilityEntity { ResourceId = faculty!.Id, TimePeriodId = period.Id, Type = type });
             else availability.Type = type;
             if (rule == null)
-                db.TimeSlotRules.Add(new TimeSlotRuleEntity { TimePeriodId = period.Id, FacultyId = faculty.Id, BranchId = branchId, SemesterId = semesterId, IsNoTeaching = true, IsLocked = isLocked, PreviousAvailabilityType = previousType });
+                db.TimeSlotRules.Add(new TimeSlotRuleEntity { TimePeriodId = period.Id, FacultyId = faculty!.Id, BranchId = branchId, SemesterId = semesterId, IsNoTeaching = true, IsLocked = isLocked, PreviousAvailabilityType = previousType });
             else { rule.BranchId = branchId; rule.SemesterId = semesterId; rule.IsLocked = isLocked; }
         }
         else
         {
-            var hasOffering = db.CourseOfferings.Any(x => x.IsActive && x.SectionId == section!.Id && x.SubjectId == SelectedRuleSubject.SubjectId);
+            var hasOffering = db.CourseOfferings.Any(x => x.IsActive && x.SectionId == section!.Id && x.SubjectId == SelectedRuleSubject!.SubjectId);
+            hasOffering = hasOffering && db.Subjects.Any(x => x.Id == SelectedRuleSubject!.SubjectId && x.IsActive);
             if (!hasOffering) { TimeSlotMessage = "No active course offering exists for this subject and section."; return; }
-            if (!db.FacultySubjects.Any(x => x.FacultyId == faculty.Id && x.SubjectId == SelectedRuleSubject.SubjectId))
-            { TimeSlotMessage = $"{faculty.Name} is not qualified for {SelectedRuleSubject.Code}."; return; }
-            var rule = db.TimeSlotRules.FirstOrDefault(x => x.TimePeriodId == period.Id && x.SectionId == section!.Id && x.SubjectId == SelectedRuleSubject.SubjectId && !x.IsNoTeaching);
+            if (faculty is not null && !db.FacultySubjects.Any(x => x.FacultyId == faculty.Id && x.SubjectId == SelectedRuleSubject!.SubjectId))
+            { TimeSlotMessage = $"{faculty.Name} is not qualified for {SelectedRuleSubject!.Code}."; return; }
+            var rule = db.TimeSlotRules.FirstOrDefault(x => x.TimePeriodId == period.Id && x.SectionId == section!.Id && x.SubjectId == SelectedRuleSubject!.SubjectId && !x.IsNoTeaching);
             if (rule == null)
-                db.TimeSlotRules.Add(new TimeSlotRuleEntity { TimePeriodId = period.Id, FacultyId = faculty.Id, BranchId = branchId, SemesterId = semesterId, SectionId = section!.Id, SubjectId = SelectedRuleSubject.SubjectId, IsNoTeaching = false, IsLocked = isLocked });
-            else { rule.FacultyId = faculty.Id; rule.BranchId = branchId; rule.SemesterId = semesterId; rule.IsNoTeaching = false; rule.IsLocked = isLocked; }
+                db.TimeSlotRules.Add(new TimeSlotRuleEntity { TimePeriodId = period.Id, FacultyId = faculty?.Id, BranchId = branchId, SemesterId = semesterId, SectionId = section!.Id, SubjectId = SelectedRuleSubject!.SubjectId, IsNoTeaching = false, IsLocked = isLocked });
+            else { rule.FacultyId = faculty?.Id; rule.BranchId = branchId; rule.SemesterId = semesterId; rule.IsNoTeaching = false; rule.IsLocked = isLocked; }
         }
         try
         {
             db.SaveChanges();
             TimeSlotMessage = isNoTeaching
-                ? $"{SelectedRuleKind} no-teaching rule saved for {faculty.Name} on {SelectedRuleDay}."
-                : $"{SelectedRuleKind} rule saved for {SelectedRuleSubject.Label} / {section!.Name} / {faculty.Name} on {SelectedRuleDay}.";
+                ? $"{SelectedRuleKind} no-teaching rule saved for {faculty!.Name} on {SelectedRuleDay}."
+                : faculty is null
+                    ? $"{SelectedRuleKind} location rule saved for {SelectedRuleSubject!.Label} / {section!.Name} on {SelectedRuleDay}."
+                    : $"{SelectedRuleKind} rule saved for {SelectedRuleSubject!.Label} / {section!.Name} / {faculty.Name} on {SelectedRuleDay}.";
             LoadSavedSlotRules();
             RefreshSlotContextDisplay();
         }
@@ -289,7 +506,7 @@ public sealed partial class MainWindowViewModel
             var periodId = SelectedSavedSlotRule.TimePeriodId;
             var facultyId = SelectedSavedSlotRule.FacultyId;
             var rule = db.TimeSlotRules.FirstOrDefault(x => x.Id == SelectedSavedSlotRule.Id);
-            var availability = db.Availability.FirstOrDefault(x => x.ResourceId == facultyId && x.TimePeriodId == periodId);
+            var availability = facultyId is Guid id ? db.Availability.FirstOrDefault(x => x.ResourceId == id && x.TimePeriodId == periodId) : null;
             if (availability != null)
             {
                 if (rule?.PreviousAvailabilityType is int priorType) availability.Type = (TimetableGenerator.Core.AvailabilityType)priorType;
@@ -315,8 +532,9 @@ public sealed partial class MainWindowViewModel
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var rows = db.TimeSlotRules.AsNoTracking().Include(x => x.TimePeriod).Include(x => x.Faculty).Include(x => x.Branch).Include(x => x.Semester)
             .Include(x => x.Section).ThenInclude(x => x!.Semester).ThenInclude(x => x.Branch).Include(x => x.Subject).ToList()
+            .Where(x => x.IsNoTeaching || x.Subject?.IsActive == true)
             .Select(x => new SlotRuleDisplay(x.Id, x.TimePeriodId, x.FacultyId, x.BranchId, x.SemesterId, x.TimePeriod.Day, x.TimePeriod.StartTime, x.TimePeriod.EndTime,
-                x.IsNoTeaching ? "No teaching" : x.Subject?.Code ?? "", x.Section?.Name ?? "All classes", x.Faculty.Name, x.IsLocked, x.IsNoTeaching))
+                x.IsNoTeaching ? "No teaching" : x.Subject?.Code ?? "", x.Section?.Name ?? "All classes", x.Faculty?.Name ?? "No faculty constraint", x.IsLocked, x.IsNoTeaching))
             .ToList();
         if (IsBranchRuleScope && SelectedRuleAudience?.BranchId is Guid branchId)
             rows = rows.Where(x => x.BranchId == branchId && (SelectedRuleSemester == null || x.SemesterId == SelectedRuleSemester.Id)).ToList();
@@ -333,20 +551,25 @@ public sealed partial class MainWindowViewModel
         var periods = db.TimePeriods.AsNoTracking().ToList();
         var entries = db.TimetableEntries.AsNoTracking().Include(x => x.StartTimePeriod).Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Faculty).Include(x => x.FacultyOverride)
-            .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch).ToList();
+            .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch)
+            .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive).ToList();
         foreach (var row in TimeSlots)
         foreach (var day in RuleDays)
         {
             var period = periods.FirstOrDefault(x => x.Day == day && x.PeriodNumber == row.Number);
             if (period == null) { row.SetScheduleText(day, "—", CanEditTimeSlots); continue; }
             if (period.IsBreak) { row.SetScheduleText(day, "BREAK", CanEditTimeSlots); continue; }
-            var scheduled = entries.Where(x => x.StartTimePeriodId == period.Id && MatchesRuleContext(x)).Select(x => IsFacultyRuleScope
-                ? $"{x.CourseOffering.Subject.Code} · {x.CourseOffering.Section.Name}"
-                : $"{x.CourseOffering.Subject.Code} · {(x.FacultyOverride ?? x.CourseOffering.Faculty).Name}").Distinct().ToList();
-            var rules = db.TimeSlotRules.AsNoTracking().Include(x => x.Subject).Include(x => x.Faculty).Where(x => x.TimePeriodId == period.Id).ToList()
+            var scheduled = entries.Where(x => x.StartTimePeriodId == period.Id && MatchesRuleContext(x) &&
+                    (SelectedRuleSubject?.SubjectId == null || x.CourseOffering.SubjectId == SelectedRuleSubject.SubjectId))
+                .Select(x => IsFacultyRuleScope
+                    ? $"{x.CourseOffering.Subject.Code} · {x.CourseOffering.Section.Name}\n{x.FacultyOverride?.Name ?? "Unassigned"}"
+                    : $"{x.CourseOffering.Subject.Code} · {x.FacultyOverride?.Name ?? "Unassigned"}")
+                .Distinct().Select(text => SelectedRuleSubject?.SubjectId != null ? $"▶ {text}" : text).ToList();
+            var rules = db.TimeSlotRules.AsNoTracking().Include(x => x.Subject).Include(x => x.Faculty)
+                .Where(x => x.TimePeriodId == period.Id && (x.IsNoTeaching || (x.Subject != null && x.Subject.IsActive))).ToList()
                 .Where(MatchesRuleContext).Select(x => x.IsNoTeaching
-                    ? $"{(x.IsLocked ? "LOCK" : "SOFT")} NO TEACHING · {x.Faculty.Name}"
-                    : $"{(x.IsLocked ? "LOCK" : "SOFT")} {x.Subject?.Code} · {x.Faculty.Name}").ToList();
+                    ? x.IsLocked ? $"🔒 LOCKED\nNO TEACHING · {x.Faculty?.Name ?? "Faculty"}" : $"SOFT NO TEACHING · {x.Faculty?.Name ?? "Faculty"}"
+                    : x.IsLocked ? $"🔒 LOCKED · {x.Subject?.Code}" : $"SOFT {x.Subject?.Code}").ToList();
             scheduled.AddRange(rules);
             row.SetScheduleText(day, scheduled.Count > 0 ? string.Join(Environment.NewLine, scheduled) : "—", CanEditTimeSlots);
         }
@@ -359,7 +582,7 @@ public sealed partial class MainWindowViewModel
         if (IsBranchRuleScope)
             return SelectedRuleAudience?.BranchId == entry.CourseOffering.Section.Semester.BranchId &&
                    SelectedRuleSemester?.Id == entry.CourseOffering.Section.SemesterId;
-        return IsFacultyRuleScope && SelectedRuleFaculty?.Id == (entry.FacultyOverrideId ?? entry.CourseOffering.FacultyId) &&
+        return IsFacultyRuleScope && SelectedRuleFaculty?.Id == entry.FacultyOverrideId &&
                (SelectedRuleSection == null || SelectedRuleSection.Id == entry.CourseOffering.SectionId);
     }
 
@@ -379,8 +602,9 @@ public sealed record SlotRuleSubjectOption(Guid? SubjectId, string Code, string 
     public string Label => IsNoTeaching ? "No teaching" : $"{Code} — {Name}";
     public static SlotRuleSubjectOption NoTeaching { get; } = new(null, "", "No teaching", true);
 }
-public sealed record SlotRuleDisplay(Guid Id, Guid TimePeriodId, Guid FacultyId, Guid? BranchId, Guid? SemesterId, string Day, TimeOnly StartTime, TimeOnly EndTime, string Subject, string Section, string Faculty, bool IsLocked, bool IsNoTeaching)
+public sealed record SlotRuleDisplay(Guid Id, Guid TimePeriodId, Guid? FacultyId, Guid? BranchId, Guid? SemesterId, string Day, TimeOnly StartTime, TimeOnly EndTime, string Subject, string Section, string Faculty, bool IsLocked, bool IsNoTeaching)
 {
     public string RuleType => IsLocked ? "Lock" : "Soft";
     public string Time => $"{StartTime:h:mm}–{EndTime:h:mm}";
 }
+public sealed record SlotTimetableEntryOption(Guid EntryId, Guid? FacultyId, string Label);

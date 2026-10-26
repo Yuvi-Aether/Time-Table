@@ -21,8 +21,10 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
     private SubjectEntity? _selectedSubject;
 
     public ObservableCollection<SubjectEntity> Subjects { get; } = [];
+    public ObservableCollection<SubjectEntity> SelectedSubjects { get; } = [];
     public ICommand SaveCommand { get; }
-    public ICommand ToggleActiveCommand { get; }
+    public ICommand DeactivateSelectedCommand { get; }
+    public ICommand ActivateSelectedCommand { get; }
     public ICommand DeleteCommand { get; }
 
     public string Code { get => _code; set => Set(ref _code, value); }
@@ -55,7 +57,8 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
     {
         _databasePath = databasePath ?? ProjectDatabase.DefaultDatabasePath;
         SaveCommand = new DelegateCommand(Save);
-        ToggleActiveCommand = new DelegateCommand(ToggleActive);
+        DeactivateSelectedCommand = new DelegateCommand(() => SetSelectedSubjectsActive(false));
+        ActivateSelectedCommand = new DelegateCommand(() => SetSelectedSubjectsActive(true));
         DeleteCommand = new DelegateCommand(Delete);
         ProjectDatabase.InitializeAsync(_databasePath).GetAwaiter().GetResult();
         Refresh();
@@ -119,24 +122,35 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         Code = Name = OfficialSemesterNumber = string.Empty;
         LectureHoursPerWeek = TutorialHoursPerWeek = LabHoursPerWeek = "0";
         SelectedSubject = null;
+        SelectedSubjects.Clear();
         Refresh();
     }
 
-    private void ToggleActive()
+    public void SetSelectedSubjects(IEnumerable<SubjectEntity> subjects)
     {
-        if (SelectedSubject == null) { Message = "Select a subject to toggle."; return; }
+        SelectedSubjects.Clear();
+        foreach (var subject in subjects.DistinctBy(x => x.Id)) SelectedSubjects.Add(subject);
+    }
+
+    private void SetSelectedSubjectsActive(bool isActive)
+    {
+        var ids = SelectedSubjects.Select(x => x.Id).Distinct().ToArray();
+        if (ids.Length == 0) { Message = "Select one or more subjects first."; return; }
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var subject = db.Subjects.FirstOrDefault(x => x.Id == SelectedSubject.Id);
-        if (subject == null) return;
-        subject.IsActive = !subject.IsActive;
+        var subjects = db.Subjects.Where(x => ids.Contains(x.Id)).ToList();
+        foreach (var subject in subjects) subject.IsActive = isActive;
         db.SaveChanges();
-        Message = subject.IsActive ? "Activated." : "Deactivated.";
+        Message = subjects.Count == 1
+            ? $"{(isActive ? "Activated" : "Deactivated")} {subjects[0].Code}."
+            : $"{(isActive ? "Activated" : "Deactivated")} {subjects.Count} subject(s).";
         SelectedSubject = null;
+        SelectedSubjects.Clear();
         Refresh();
     }
 
     private void Delete()
     {
+        if (SelectedSubjects.Count > 1) { Message = "Select exactly one subject to delete."; return; }
         if (SelectedSubject == null) { Message = "Select a subject to delete."; return; }
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var subject = db.Subjects.FirstOrDefault(x => x.Id == SelectedSubject.Id);
@@ -150,6 +164,7 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         db.SaveChanges();
         Message = "Deleted.";
         SelectedSubject = null;
+        SelectedSubjects.Clear();
         Refresh();
     }
 

@@ -24,10 +24,10 @@
         <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" MinWidth="500" MinHeight="260">
           <StackPanel>
             <TextBlock Text="Subjects" FontSize="22" FontWeight="SemiBold" />
-            <TextBlock Text="Select a subject to edit, deactivate, reactivate, or delete." Opacity="0.75" />
+            <TextBlock Text="Select one subject to edit or delete. Use Ctrl or Shift to select several subjects for activation changes." Opacity="0.75" TextWrapping="Wrap" />
           </StackPanel>
           <Border Grid.Row="1" Height="360" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
-            <DataGrid ItemsSource="{Binding Subjects}" SelectedItem="{Binding SelectedSubject}" SelectionMode="Single" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="All">
+            <DataGrid x:Name="SubjectsGrid" ItemsSource="{Binding Subjects}" SelectedItem="{Binding SelectedSubject}" SelectionMode="Extended" SelectionChanged="OnSubjectsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="All">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="160" />
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
@@ -40,7 +40,8 @@
             </DataGrid>
           </Border>
           <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-            <Button Content="Toggle Active" Command="{Binding ToggleActiveCommand}" Padding="12,6" />
+            <Button Content="Deactivate selected" Command="{Binding DeactivateSelectedCommand}" Padding="12,6" />
+            <Button Content="Activate selected" Command="{Binding ActivateSelectedCommand}" Padding="12,6" />
             <Button Content="Delete" Command="{Binding DeleteCommand}" Padding="12,6" />
           </StackPanel>
         </Grid>

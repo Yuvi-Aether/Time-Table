@@ -1,5 +1,0 @@
-C:\Users\shiya\Documents\Time-Table - Copy\src\.codex\visualizations\2026\10\09\01a120c1-1622-7d12-b60e-7c661b765c57\obj\Debug\net10.0\TimetableGenerator.Core.csproj.AssemblyReference.cache
-C:\Users\shiya\Documents\Time-Table - Copy\src\.codex\visualizations\2026\10\09\01a120c1-1622-7d12-b60e-7c661b765c57\obj\Debug\net10.0\TimetableGenerator.Core.GeneratedMSBuildEditorConfig.editorconfig
-C:\Users\shiya\Documents\Time-Table - Copy\src\.codex\visualizations\2026\10\09\01a120c1-1622-7d12-b60e-7c661b765c57\obj\Debug\net10.0\TimetableGenerator.Core.AssemblyInfoInputs.cache
-C:\Users\shiya\Documents\Time-Table - Copy\src\.codex\visualizations\2026\10\09\01a120c1-1622-7d12-b60e-7c661b765c57\obj\Debug\net10.0\TimetableGenerator.Core.AssemblyInfo.cs
-C:\Users\shiya\Documents\Time-Table - Copy\src\.codex\visualizations\2026\10\09\01a120c1-1622-7d12-b60e-7c661b765c57\obj\Debug\net10.0\TimetableGenerator.Core.csproj.CoreCompileInputs.cache

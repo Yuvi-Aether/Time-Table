@@ -41,7 +41,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
     {
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var departments = db.Departments.AsNoTracking().OrderBy(x => x.Name).ToList();
-        var subjects = db.Subjects.AsNoTracking().Include(x => x.Department).Include(x => x.Faculty).ThenInclude(x => x.Faculty).OrderBy(x => x.Code).ToList();
+        var subjects = db.Subjects.AsNoTracking().Where(x => x.IsActive).Include(x => x.Department).Include(x => x.Faculty).ThenInclude(x => x.Faculty).OrderBy(x => x.Code).ToList();
         var mappings = db.ProgramSemesterSubjects.AsNoTracking().Include(x => x.Branch).ThenInclude(x => x.Department).Include(x => x.Semester).ToList();
         var faculty = db.Faculty.AsNoTracking().Include(x => x.Department).Include(x => x.Subjects).ThenInclude(x => x.Subject).ToList();
         var sections = db.Sections.AsNoTracking().Include(x => x.Semester).ThenInclude(x => x.Branch).ThenInclude(x => x.Department).OrderBy(x => x.Name).ToList();
@@ -75,7 +75,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
         Faculty.Clear();
         foreach (var f in faculty) Faculty.Add(new FacultyDashboardRow(f, f.CabinRoomId is Guid id ? rooms.FirstOrDefault(r => r.Id == id)?.Name ?? "—" : "—"));
         TeachingAssignments.Clear();
-        var taught = db.CourseOfferings.AsNoTracking().Where(x => x.IsActive).Select(x => new { x.FacultyId, x.SubjectId }).ToList();
+        var taught = db.CourseOfferings.AsNoTracking().Where(x => x.IsActive && x.Subject.IsActive).Select(x => new { x.FacultyId, x.SubjectId }).ToList();
         var subjectLinks = faculty.SelectMany(f => f.Subjects.Select(link => new { FacultyId = f.Id, link.SubjectId }));
         var taughtPairs = taught.Select(x => (x.FacultyId, x.SubjectId))
             .Concat(subjectLinks.Select(x => (x.FacultyId, x.SubjectId))).ToHashSet();

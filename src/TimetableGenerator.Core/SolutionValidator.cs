@@ -3,6 +3,8 @@ namespace TimetableGenerator.Core;
 /// <summary>Checks a timetable independently of the scheduling engine.</summary>
 public sealed class SolutionValidator
 {
+    public const int MaximumBatchesPerLabSession = 2;
+
     public static ValidationResult Validate(TimetableProblem problem, IReadOnlyList<TimetableEntry> entries)
     {
         var result = new ValidationResult();
@@ -11,6 +13,8 @@ public sealed class SolutionValidator
         {
             if (entry.Duration < 1)
                 result.Error("duration", $"{entry.Subject.Code} must occupy at least one period.");
+            if (entry.SessionType == SessionType.Lab && entry.AttendingBatches.Count > MaximumBatchesPerLabSession)
+                result.Error("lab-batch-limit", $"{entry.Subject.Code} lab sessions can combine at most {MaximumBatchesPerLabSession} batches.");
             var occupied = OccupiedPeriodIds(entry, problem.Periods).ToList();
             if (occupied.Count != entry.Duration)
                 result.Error("duration", $"{entry.Subject.Code} does not occupy {entry.Duration} consecutive usable periods.");
@@ -23,8 +27,6 @@ public sealed class SolutionValidator
                 result.Error("batch-section", $"Batch {batch.Name} does not belong to the scheduled section.");
             if (!IsCompatible(entry))
                 result.Error("room-type", $"{entry.Room.Name} is incompatible with {entry.Subject.Code}.");
-            foreach (var faculty in entry.FacultyMembers)
-                CheckAvailability(result, problem.FacultyAvailability, faculty.Id, occupied, "faculty", entry.Subject.Code);
             CheckAvailability(result, problem.RoomAvailability, entry.Room.Id, occupied, "room", entry.Subject.Code);
             foreach (var section in entry.CoveredOfferings.Select(x => x.Section).DistinctBy(x => x.Id))
                 CheckAvailability(result, problem.SectionAvailability, section.Id, occupied, "section", entry.Subject.Code);
@@ -34,12 +36,6 @@ public sealed class SolutionValidator
         CheckConflicts(result, entries, problem.Periods, x => x.Room.Id, "room");
         CheckRequiredHours(result, problem, entries);
         CheckLocks(result, problem.LockedEntries, entries);
-        foreach (var faculty in problem.Faculty.Where(x => x.IsActive))
-        {
-            var hours = WorkloadCalculator.WeeklyHours(faculty, entries);
-            if (hours > faculty.MaximumWeeklyHours) result.Error("maximum-load", $"{faculty.Name} has {hours} hours, over their maximum of {faculty.MaximumWeeklyHours}.");
-            if (hours < faculty.MinimumWeeklyHours) result.Warning("minimum-load", $"{faculty.Name} has {hours} hours, below their minimum of {faculty.MinimumWeeklyHours}.");
-        }
         return result;
     }
 
@@ -118,8 +114,8 @@ public sealed class SolutionValidator
     {
         foreach (var locked in locks.Where(x => x.IsLocked))
         {
-            var lockedFacultyIds = locked.FacultyMembers.Select(x => x.Id).ToHashSet();
-            var retained = entries.Any(x => x.CoveredOfferings.Any(o => o.Id == locked.Offering.Id) && x.SessionType == locked.SessionType && x.Room.Id == locked.Room.Id && x.StartPeriod.Id == locked.StartPeriod.Id && x.Duration == locked.Duration && x.FacultyMembers.Select(f => f.Id).ToHashSet().SetEquals(lockedFacultyIds) && x.AttendingBatches.Select(b => b.Id).ToHashSet().SetEquals(locked.AttendingBatches.Select(b => b.Id)));
+            var retained = entries.Any(x => x.CoveredOfferings.Any(o => o.Id == locked.Offering.Id) && x.SessionType == locked.SessionType && x.Room.Id == locked.Room.Id && x.StartPeriod.Id == locked.StartPeriod.Id && x.Duration == locked.Duration &&
+                (locked.AttendingBatches.Count == 0 && locked.SessionType == SessionType.Lab || x.AttendingBatches.Select(b => b.Id).ToHashSet().SetEquals(locked.AttendingBatches.Select(b => b.Id))));
             if (!retained) result.Error("locked-entry", $"Locked {locked.Subject.Code} entry was not preserved.");
         }
     }

@@ -5,11 +5,14 @@ public enum SessionType { Lecture, Lab, Tutorial }
 public enum AvailabilityType { Available, Unavailable, Preferred, Avoid }
 
 public sealed record Faculty(Guid Id, string EmployeeCode, string Name, int MinimumWeeklyHours, int TargetWeeklyHours, int MaximumWeeklyHours, bool IsActive = true);
-public sealed record Section(Guid Id, string Name, int Capacity, bool IsActive = true, string? CohortKey = null);
+public sealed record Section(Guid Id, string Name, int Capacity, bool IsActive = true, string? CohortKey = null, string? BranchCode = null, int? SemesterNumber = null)
+{
+    public string DisplayName => BranchCode is null || SemesterNumber is null ? Name : $"{BranchCode} S{SemesterNumber} {Name}";
+}
 public sealed record LabBatch(Guid Id, Guid SectionId, string Name, int Capacity, bool IsActive = true);
 public sealed record Room(Guid Id, string Name, RoomType Type, int Capacity, bool IsLab, bool IsActive = true);
 public sealed record Subject(Guid Id, string Code, string Name, int DefaultSessionDuration, bool RequiresConsecutivePeriods, RoomType? RequiredRoomType = null);
-public sealed record CourseOffering(Guid Id, Subject Subject, Section Section, Faculty Faculty, int LectureHours, int LabHours, int TutorialHours, Faculty? CoFaculty = null);
+public sealed record CourseOffering(Guid Id, Subject Subject, Section Section, Faculty? Faculty, int LectureHours, int LabHours, int TutorialHours, Faculty? CoFaculty = null);
 /// <summary>Weekly lab hours required for one student batch within a class section.</summary>
 public sealed record BatchLabOffering(Guid CourseOfferingId, LabBatch Batch, int LabHours, Faculty? Faculty = null);
 public sealed record TimePeriod(Guid Id, string Day, int PeriodNumber, TimeOnly StartTime, TimeOnly EndTime, bool IsBreak = false)
@@ -18,13 +21,14 @@ public sealed record TimePeriod(Guid Id, string Day, int PeriodNumber, TimeOnly 
 }
 
 public sealed record Availability(Guid ResourceId, Guid TimePeriodId, AvailabilityType Type);
-public sealed record TimeSlotRule(Guid TimePeriodId, Guid SubjectId, Guid SectionId, Guid FacultyId, bool IsLocked);
-public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room, TimePeriod StartPeriod, int Duration, SessionType SessionType, bool IsLocked = false, string Source = "Generated", LabBatch? Batch = null, IReadOnlyList<LabBatch>? CombinedBatches = null, IReadOnlyList<CourseOffering>? SharedOfferings = null)
+public sealed record TimeSlotRule(Guid TimePeriodId, Guid SubjectId, Guid SectionId, Guid? FacultyId, bool IsLocked);
+public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room, TimePeriod StartPeriod, int Duration, SessionType SessionType, bool IsLocked = false, string Source = "Generated", LabBatch? Batch = null, IReadOnlyList<LabBatch>? CombinedBatches = null, IReadOnlyList<CourseOffering>? SharedOfferings = null, Faculty? AssignedFaculty = null)
 {
     public IReadOnlyList<LabBatch> AttendingBatches => CombinedBatches ?? (Batch is null ? [] : [Batch]);
     public IReadOnlyList<CourseOffering> CoveredOfferings => SharedOfferings ?? [Offering];
-    public Faculty Faculty => Offering.Faculty;
-    public IReadOnlyList<Faculty> FacultyMembers => CoveredOfferings.Select(x => x.Faculty).DistinctBy(x => x.Id).ToList();
+    /// <summary>Post-solver faculty assignment. Null while the master timetable is unassigned.</summary>
+    public Faculty? Faculty => AssignedFaculty;
+    public IReadOnlyList<Faculty> FacultyMembers => AssignedFaculty is null ? [] : [AssignedFaculty];
     public string FacultyNames => string.Join(" + ", FacultyMembers.Select(x => x.Name));
     public Section Section => Offering.Section;
     public Subject Subject => Offering.Subject;
@@ -41,10 +45,12 @@ public sealed class TimetableProblem
     public IReadOnlyList<TimeSlotRule> TimeSlotRules { get; init; } = [];
     public IReadOnlyList<Availability> RoomAvailability { get; init; } = [];
     public IReadOnlyList<Availability> SectionAvailability { get; init; } = [];
-    /// <summary>Optional soft lecture-room preference, keyed by class section ID.</summary>
+    /// <summary>Preferred lecture room, keyed by class section ID; other capacity-compatible rooms remain eligible.</summary>
     public IReadOnlyDictionary<Guid, Guid> PreferredLectureRoomBySection { get; init; } = new Dictionary<Guid, Guid>();
-    /// <summary>Optional soft lab room-number prefix preference, keyed by class section ID.</summary>
+    /// <summary>Preferred lab room-number prefix, keyed by class section ID; other compatible labs remain eligible.</summary>
     public IReadOnlyDictionary<Guid, string> PreferredLabRoomPrefixBySection { get; init; } = new Dictionary<Guid, string>();
+    /// <summary>Room number from each faculty member's designated cabin, used as a soft lab-room preference.</summary>
+    public IReadOnlyDictionary<Guid, string> FacultyCabinNumberById { get; init; } = new Dictionary<Guid, string>();
     public IReadOnlyList<TimetableEntry> LockedEntries { get; init; } = [];
 }
 

@@ -1,5 +1,6 @@
 using TimetableGenerator.Core;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace TimetableGenerator.Data;
 
@@ -15,29 +16,19 @@ public sealed class TimetableEntryService(AppDbContext context)
     /// </summary>
     public async Task SaveEntriesAsync(IReadOnlyList<TimetableEntry> entries, CancellationToken cancellationToken = default)
     {
-        var offeringIds = entries.Select(x => x.Offering.Id).Distinct().ToArray();
-        var originalFacultyByOffering = await context.CourseOfferings.AsNoTracking()
-            .Where(x => offeringIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, x => x.FacultyId, cancellationToken);
-        foreach (var entry in entries)
-        {
-            var entity = new TimetableEntryEntity
-            {
-                Id = entry.Id,
-                CourseOfferingId = entry.Offering.Id,
-                FacultyOverrideId = originalFacultyByOffering.TryGetValue(entry.Offering.Id, out var originalFacultyId) && originalFacultyId != entry.Faculty.Id
-                    ? entry.Faculty.Id
-                    : null,
-                RoomId = entry.Room.Id,
-                StartTimePeriodId = entry.StartPeriod.Id,
-                Duration = entry.Duration,
-                SessionType = entry.SessionType,
-                IsLocked = entry.IsLocked,
-                Source = entry.Source
-            };
-            context.TimetableEntries.Add(entity);
-        }
+        context.TimetableEntries.AddRange(entries.SelectMany(ToEntities));
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Replaces the displayed master timetable and clears old faculty assignments.</summary>
+    public async Task ReplaceAllEntriesAsync(IReadOnlyList<TimetableEntry> entries, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.TimetableEntries.ExecuteDeleteAsync(cancellationToken);
+        context.ChangeTracker.Clear();
+        context.TimetableEntries.AddRange(entries.SelectMany(ToEntities));
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>
@@ -59,7 +50,7 @@ public sealed class TimetableEntryService(AppDbContext context)
             .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
-            .Where(x => x.CourseOffering.AcademicYearId == academicYearId)
+            .Where(x => x.CourseOffering.AcademicYearId == academicYearId && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive)
             .ToListAsync(cancellationToken);
 
         return entities.Select(e => ToDomain(e)).ToList();
@@ -84,6 +75,7 @@ public sealed class TimetableEntryService(AppDbContext context)
             .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
+            .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive)
             .ToListAsync(cancellationToken);
 
         return entities.Select(e => ToDomain(e)).ToList();
@@ -124,7 +116,7 @@ public sealed class TimetableEntryService(AppDbContext context)
                 entity.CourseOffering.Section.Capacity,
                 entity.CourseOffering.Section.IsActive
             ),
-            ToDomainFaculty(entity.FacultyOverride ?? entity.CourseOffering.Faculty),
+            ToDomainFaculty(entity.CourseOffering.Faculty),
             entity.CourseOffering.LectureHours,
             entity.CourseOffering.LabHours,
             entity.CourseOffering.TutorialHours,
@@ -159,7 +151,8 @@ public sealed class TimetableEntryService(AppDbContext context)
             entity.Duration,
             entity.SessionType,
             entity.IsLocked,
-            entity.Source
+            entity.Source,
+            AssignedFaculty: entity.FacultyOverride == null ? null : ToDomainFaculty(entity.FacultyOverride)
         );
     }
 
@@ -167,4 +160,33 @@ public sealed class TimetableEntryService(AppDbContext context)
         faculty.Id, faculty.EmployeeCode, faculty.Name,
         faculty.MinimumWeeklyHours, faculty.TargetWeeklyHours,
         faculty.MaximumWeeklyHours, faculty.IsActive);
+
+    private static IEnumerable<TimetableEntryEntity> ToEntities(TimetableEntry entry) =>
+        entry.CoveredOfferings.Select((offering, index) =>
+        {
+            // Combined lab sessions can cover offerings from more than one section.
+            // Persist only the batches belonging to the row that will represent this section.
+            var batchNames = entry.CoveredOfferings.Count == 1
+                ? entry.AttendingBatches.Select(x => x.Name)
+                : entry.AttendingBatches.Where(x => x.SectionId == offering.Section.Id).Select(x => x.Name);
+            var distinctBatchNames = batchNames
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray();
+
+            return new TimetableEntryEntity
+            {
+                Id = index == 0 ? entry.Id : Guid.NewGuid(),
+                CourseOfferingId = offering.Id,
+                FacultyOverrideId = entry.Faculty?.Id,
+                RoomId = entry.Room.Id,
+                StartTimePeriodId = entry.StartPeriod.Id,
+                Duration = entry.Duration,
+                SessionType = entry.SessionType,
+                BatchNamesJson = distinctBatchNames.Length == 0 ? null : JsonSerializer.Serialize(distinctBatchNames),
+                IsLocked = entry.IsLocked,
+                Source = entry.Source
+            };
+        });
 }
