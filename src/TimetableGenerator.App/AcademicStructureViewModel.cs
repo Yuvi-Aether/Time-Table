@@ -619,6 +619,29 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         }
     }
 
+    public void SetAcademicYearActive(AcademicYearEntity yearRow, bool isActive)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var year = db.AcademicYears.FirstOrDefault(x => x.Id == yearRow.Id);
+            if (year == null)
+            {
+                AcademicYearMessage = "This academic year is no longer available.";
+                return;
+            }
+            year.IsActive = isActive;
+            db.SaveChanges();
+            yearRow.IsActive = isActive;
+            if (SelectedAcademicYear?.Id == year.Id) SelectedAcademicYear.IsActive = isActive;
+            AcademicYearMessage = isActive ? "Activated." : "Deactivated.";
+        }
+        catch (Exception exception)
+        {
+            AcademicYearMessage = $"Could not update academic year status: {exception.GetBaseException().Message}";
+        }
+    }
+
     private void DeleteAcademicYear()
     {
         if (SelectedAcademicYear == null)
@@ -853,6 +876,30 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         db.SaveChanges();
         RefreshAllLists();
         SemesterMessage = $"{(isActive ? "Activated" : "Deactivated")} {semesters.Count} semester(s).";
+    }
+
+    public void SetSemesterActive(SemesterEntity semesterRow, bool isActive)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var semester = db.Semesters.FirstOrDefault(x => x.Id == semesterRow.Id);
+            if (semester == null)
+            {
+                SemesterMessage = "This semester is no longer available.";
+                return;
+            }
+            semester.IsActive = isActive;
+            db.SaveChanges();
+            semesterRow.IsActive = isActive;
+            if (SelectedSemester?.Id == semester.Id) SelectedSemester.IsActive = isActive;
+            foreach (var selected in SelectedSemesters.Where(x => x.Id == semester.Id)) selected.IsActive = isActive;
+            SemesterMessage = isActive ? $"Activated {semester.Name}." : $"Deactivated {semester.Name}.";
+        }
+        catch (Exception exception)
+        {
+            SemesterMessage = $"Could not update semester status: {exception.GetBaseException().Message}";
+        }
     }
 
     private void DeleteSelectedSemesters()

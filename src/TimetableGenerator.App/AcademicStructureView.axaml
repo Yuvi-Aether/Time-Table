@@ -16,7 +16,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Saved academic years" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="150" ItemsSource="{Binding AcademicYears}" SelectedItem="{Binding SelectedAcademicYear}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Academic Year" Binding="{Binding Name}" Width="*" /><DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="90" /></DataGrid.Columns></DataGrid>
+            <DataGrid Height="150" ItemsSource="{Binding AcademicYears}" SelectedItem="{Binding SelectedAcademicYear}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Academic Year" Binding="{Binding Name}" Width="*" /><DataGridTemplateColumn Header="Active" Width="90"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnAcademicYearActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Toggle Active" Command="{Binding ToggleAcademicYearActiveCommand}" /><Button Content="Delete" Command="{Binding DeleteAcademicYearCommand}" /></StackPanel>
           </StackPanel>
         </Grid>
@@ -67,7 +67,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Saved semesters" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="190" ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}" SelectionMode="Extended" SelectionChanged="SemestersSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Branch.Department.Name}" Width="*" /><DataGridTextColumn Header="Branch" Binding="{Binding Branch.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Academic Year" Binding="{Binding AcademicYear.Name}" Width="*" /><DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="80" /></DataGrid.Columns></DataGrid>
+            <DataGrid Height="190" ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}" SelectionMode="Extended" SelectionChanged="SemestersSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Branch.Department.Name}" Width="*" /><DataGridTextColumn Header="Branch" Binding="{Binding Branch.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Academic Year" Binding="{Binding AcademicYear.Name}" Width="*" /><DataGridTemplateColumn Header="Active" Width="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnSemesterActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Activate selected" Command="{Binding ActivateSemesterCommand}" /><Button Content="Deactivate selected" Command="{Binding DeactivateSemesterCommand}" /><Button Content="Delete selected" Click="DeleteSemestersClick" /></StackPanel>
           </StackPanel>
         </Grid>

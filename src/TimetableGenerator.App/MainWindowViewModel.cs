@@ -251,7 +251,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             else if (SelectedFaculty?.CabinRoomId != null && SelectedCabin == null)
                 FacultyMessage = "The assigned cabin is no longer active or no longer a cabin. Select an available cabin before saving.";
         }
-        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
+        catch (Exception exception)
         {
             FacultyMessage = $"Could not load cabins: {exception.GetBaseException().Message}";
         }
@@ -377,6 +377,34 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         FacultyMessage = faculty.IsActive ? "Activated." : "Deactivated.";
         SelectedFaculty = null;
         RefreshFaculty();
+    }
+
+    public void SetFacultyActive(FacultyDirectoryRow row, bool isActive)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var faculty = db.Faculty.FirstOrDefault(x => x.Id == row.Id);
+            if (faculty == null)
+            {
+                FacultyMessage = "This faculty member is no longer available.";
+                return;
+            }
+            faculty.IsActive = isActive;
+            db.SaveChanges();
+
+            row.UpdateIsActive(isActive);
+            var facultyInList = Faculty.FirstOrDefault(x => x.Id == row.Id);
+            if (facultyInList != null) facultyInList.IsActive = isActive;
+            FacultyMessage = isActive
+                ? $"Activated {row.Name}."
+                : $"Deactivated {row.Name}.";
+            RefreshMasterTimetable();
+        }
+        catch (Exception exception)
+        {
+            FacultyMessage = $"Could not update faculty status: {exception.GetBaseException().Message}";
+        }
     }
 
     private void DeleteFaculty()
@@ -746,6 +774,13 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
         if (_designatedCabin == value) return;
         _designatedCabin = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DesignatedCabin)));
+    }
+
+    public void UpdateIsActive(bool value)
+    {
+        if (Faculty.IsActive == value) return;
+        Faculty.IsActive = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsActive)));
     }
 
     public void UpdatePreferences(string? first, string? second, string? third)

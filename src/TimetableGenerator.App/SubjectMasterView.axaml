@@ -35,7 +35,11 @@
                 <DataGridTextColumn Header="L" Binding="{Binding LectureHoursPerWeek}" Width="45" />
                 <DataGridTextColumn Header="T" Binding="{Binding TutorialHoursPerWeek}" Width="45" />
                 <DataGridTextColumn Header="P" Binding="{Binding LabHoursPerWeek}" Width="45" />
-                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="80" />
+                <DataGridTemplateColumn Header="Active" Width="80">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnSubjectActiveClick" /></DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
           </Border>

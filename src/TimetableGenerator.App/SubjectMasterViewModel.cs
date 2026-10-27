@@ -132,6 +132,29 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         foreach (var subject in subjects.DistinctBy(x => x.Id)) SelectedSubjects.Add(subject);
     }
 
+    public void SetSubjectActive(SubjectEntity subjectRow, bool isActive)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var subject = db.Subjects.FirstOrDefault(x => x.Id == subjectRow.Id);
+            if (subject == null)
+            {
+                Message = "This subject is no longer available.";
+                return;
+            }
+            subject.IsActive = isActive;
+            db.SaveChanges();
+
+            subjectRow.IsActive = isActive;
+            Message = $"{(isActive ? "Activated" : "Deactivated")} {subject.Code}.";
+        }
+        catch (Exception exception)
+        {
+            Message = $"Could not update subject status: {exception.GetBaseException().Message}";
+        }
+    }
+
     private void SetSelectedSubjectsActive(bool isActive)
     {
         var ids = SelectedSubjects.Select(x => x.Id).Distinct().ToArray();

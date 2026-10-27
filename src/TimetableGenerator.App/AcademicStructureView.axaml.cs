@@ -53,6 +53,22 @@ public partial class AcademicStructureView : UserControl
             vm.SetSelectedSemesters(grid.SelectedItems.OfType<TimetableGenerator.Data.SemesterEntity>());
     }
 
+    private void OnAcademicYearActiveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: TimetableGenerator.Data.AcademicYearEntity year } check
+            || DataContext is not AcademicStructureViewModel vm) return;
+        vm.SetAcademicYearActive(year, check.IsChecked == true);
+        check.IsChecked = year.IsActive;
+    }
+
+    private void OnSemesterActiveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: TimetableGenerator.Data.SemesterEntity semester } check
+            || DataContext is not AcademicStructureViewModel vm) return;
+        vm.SetSemesterActive(semester, check.IsChecked == true);
+        check.IsChecked = semester.IsActive;
+    }
+
     private void DivisionsSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is DataGrid grid && DataContext is AcademicStructureViewModel vm)

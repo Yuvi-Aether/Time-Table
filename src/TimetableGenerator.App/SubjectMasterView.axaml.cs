@@ -20,4 +20,11 @@ public partial class SubjectMasterView : UserControl
         if (sender is DataGrid grid)
             _viewModel.SetSelectedSubjects(grid.SelectedItems.OfType<SubjectEntity>());
     }
+
+    private void OnSubjectActiveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: SubjectEntity subject } check) return;
+        _viewModel.SetSubjectActive(subject, check.IsChecked == true);
+        check.IsChecked = subject.IsActive;
+    }
 }

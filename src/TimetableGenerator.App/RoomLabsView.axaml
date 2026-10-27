@@ -12,6 +12,8 @@
         <ComboBox ItemsSource="{Binding SpaceTypes}" SelectedItem="{Binding SelectedType}" />
         <TextBlock Text="Capacity" />
         <TextBox Text="{Binding Capacity}" Watermark="e.g. 60" />
+        <CheckBox Content="Allow combined lab" IsChecked="{Binding AllowCombinedLab}" IsVisible="{Binding CanAllowCombinedLab}" />
+        <TextBlock Text="For an existing lab, changes save immediately. Matching batches may share it in the same time slot." IsVisible="{Binding CanAllowCombinedLab}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         <TextBlock Text="Preferred Department (optional)" />
         <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedPreferredDepartment}" DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding CanSelectPreferredDepartment}" />
         <TextBlock Text="Cabins do not use a preferred department for teaching allocation." TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" FontSize="12" />
@@ -29,8 +31,9 @@
               <DataGridTextColumn Header="Room/Space No." Binding="{Binding Name}" Width="*" />
               <DataGridTextColumn Header="Type" Binding="{Binding SpaceType}" Width="100" />
               <DataGridTextColumn Header="Capacity" Binding="{Binding Capacity}" Width="80" />
+              <DataGridTemplateColumn Header="Allow combined lab" Width="130"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding AllowCombinedLab, Mode=OneWay}" IsEnabled="{Binding CanAllowCombinedLab}" HorizontalAlignment="Center" Click="OnCombinedLabClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
               <DataGridTextColumn Header="Preferred Department" Binding="{Binding PreferredDepartment.Name}" Width="170" />
-              <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="70" />
+              <DataGridTemplateColumn Header="Active" Width="70"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnRoomActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
         </Border>

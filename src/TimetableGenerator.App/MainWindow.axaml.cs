@@ -16,13 +16,18 @@ public partial class MainWindow : Window
         _current = this;
         var viewModel = new MainWindowViewModel();
         DataContext = viewModel;
+        KeyDown += OnMainWindowKeyDown;
         viewModel.DownloadFacultyPreferenceTemplateRequested += async (_, _) => await DownloadFacultyPreferenceTemplateAsync(viewModel);
         viewModel.ImportFacultyPreferencesRequested += async (_, _) => await ImportFacultyPreferencesAsync(viewModel);
         viewModel.ExportMasterTimetableRequested += async (_, _) => await ExportMasterTimetableAsync(viewModel);
         viewModel.MasterTimetableChanged += (_, _) => Dispatcher.UIThread.Post(() => PopulateMasterTimetableGrid(viewModel));
         PopulateMasterTimetableGrid(viewModel);
         if (this.FindControl<RoomLabsView>("RoomsLabsTabView")?.DataContext is RoomLabsViewModel roomLabsViewModel)
-            roomLabsViewModel.RoomCatalogChanged += (_, _) => viewModel.RefreshFacultyCabinData();
+            roomLabsViewModel.RoomCatalogChanged += (_, _) =>
+            {
+                viewModel.RefreshFacultyCabinData();
+                viewModel.RefreshMasterTimetable();
+            };
     }
 
     private void OnTimeSlotCellPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -34,7 +39,25 @@ public partial class MainWindow : Window
     private void OnTimetableSessionClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is Button { DataContext: MasterTimetableSession session } && DataContext is MainWindowViewModel viewModel)
-            _ = ShowFacultyAssignmentDialogAsync(viewModel, session);
+        {
+            if (viewModel.IsTimetableEditMode)
+                _ = ShowScheduleEditDialogAsync(viewModel, session);
+            else
+                _ = ShowFacultyAssignmentDialogAsync(viewModel, session);
+        }
+    }
+
+    private void OnMainWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Y || !e.KeyModifiers.HasFlag(KeyModifiers.Control) || MainTabs.SelectedIndex != 1 ||
+            DataContext is not MainWindowViewModel viewModel) return;
+        viewModel.ToggleTimetableEditMode();
+        e.Handled = true;
+    }
+
+    private void OnToggleTimetableEditMode(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel) viewModel.ToggleTimetableEditMode();
     }
 
     private async Task ShowFacultyAssignmentDialogAsync(MainWindowViewModel viewModel, MasterTimetableSession session)
@@ -133,6 +156,129 @@ public partial class MainWindow : Window
         await dialog.ShowDialog(this);
     }
 
+    private async Task ShowScheduleEditDialogAsync(MainWindowViewModel viewModel, MasterTimetableSession session)
+    {
+        ScheduleEditOptions options;
+        try
+        {
+            options = viewModel.GetScheduleEditOptions(session.EntryId);
+        }
+        catch (Exception exception)
+        {
+            viewModel.ReportScheduleEditError(exception.GetBaseException().Message);
+            return;
+        }
+
+        var dialog = new Window
+        {
+            Title = "Edit subject schedule",
+            Width = 620,
+            Height = 450,
+            MinWidth = 480,
+            MinHeight = 360,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        var layout = new Grid
+        {
+            Margin = new Avalonia.Thickness(20),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto")
+        };
+        layout.Children.Add(new TextBlock
+        {
+            Text = "Edit subject schedule",
+            FontSize = 22,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            Margin = new Avalonia.Thickness(0, 0, 0, 10)
+        });
+        var context = new TextBlock
+        {
+            Text = $"Division: {session.Division}\nSubject: {session.SubjectCode} — {session.SubjectName}\nCurrent time: {MasterTimetableLayout.FormatTimeRange(session.StartTime, session.EndTime)}\nCurrent room: {session.RoomName}",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Margin = new Avalonia.Thickness(0, 0, 0, 12)
+        };
+        Grid.SetRow(context, 1);
+        layout.Children.Add(context);
+
+        var timeLabel = new TextBlock { Text = "Day and time", FontWeight = Avalonia.Media.FontWeight.SemiBold };
+        Grid.SetRow(timeLabel, 2);
+        layout.Children.Add(timeLabel);
+        var timeOptions = new ComboBox
+        {
+            ItemsSource = options.TimeOptions,
+            SelectedItem = options.TimeOptions.FirstOrDefault(x => x.PeriodId == options.CurrentPeriodId),
+            DisplayMemberBinding = new Avalonia.Data.Binding(nameof(ScheduleTimeOption.Label)),
+            MinHeight = 38
+        };
+        Grid.SetRow(timeOptions, 3);
+        layout.Children.Add(timeOptions);
+
+        var roomAndFooter = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(0, 12, 0, 0) };
+        roomAndFooter.Children.Add(new TextBlock { Text = "Room", FontWeight = Avalonia.Media.FontWeight.SemiBold });
+        var roomOptions = new ComboBox
+        {
+            ItemsSource = options.RoomOptions,
+            SelectedItem = options.RoomOptions.FirstOrDefault(x => x.RoomId == options.CurrentRoomId),
+            DisplayMemberBinding = new Avalonia.Data.Binding(nameof(ScheduleRoomOption.Label)),
+            MinHeight = 38
+        };
+        roomAndFooter.Children.Add(roomOptions);
+        roomAndFooter.Children.Add(new TextBlock
+        {
+            Text = "Room and faculty conflicts will be highlighted red after saving.",
+            Opacity = 0.8,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+        });
+        var initialMessage = options.TimeOptions.Count == 0
+            ? "No consecutive teaching periods are available for this session."
+            : options.RoomOptions.Count == 0
+                ? "No active room matches this session’s type and capacity."
+                : string.Empty;
+        var message = new TextBlock
+        {
+            Text = initialMessage,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Foreground = Avalonia.Media.Brushes.Firebrick
+        };
+        roomAndFooter.Children.Add(message);
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 10,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right
+        };
+        var save = new Button
+        {
+            Content = "Save schedule",
+            Padding = new Avalonia.Thickness(14, 8),
+            IsEnabled = options.TimeOptions.Count > 0 && options.RoomOptions.Count > 0
+        };
+        save.Click += (_, _) =>
+        {
+            if (timeOptions.SelectedItem is not ScheduleTimeOption selectedTime ||
+                roomOptions.SelectedItem is not ScheduleRoomOption selectedRoom)
+            {
+                message.Text = "Choose a day, time, and room.";
+                return;
+            }
+            if (!viewModel.SaveTimetableSchedule(session.EntryId, selectedTime.PeriodId, selectedRoom.RoomId, out var error))
+            {
+                message.Text = error;
+                return;
+            }
+            dialog.Close();
+        };
+        var cancel = new Button { Content = "Cancel", Padding = new Avalonia.Thickness(14, 8) };
+        cancel.Click += (_, _) => dialog.Close();
+        buttons.Children.Add(save);
+        buttons.Children.Add(cancel);
+        roomAndFooter.Children.Add(buttons);
+        Grid.SetRow(roomAndFooter, 4);
+        Grid.SetRowSpan(roomAndFooter, 2);
+        layout.Children.Add(roomAndFooter);
+        dialog.Content = layout;
+        await dialog.ShowDialog(this);
+    }
+
     private void PopulateMasterTimetableGrid(MainWindowViewModel viewModel)
     {
         var rows = viewModel.MasterTimetableRows.ToList();
@@ -210,7 +356,7 @@ public partial class MainWindow : Window
                 var cell = rows[row].Cells[divisionIndex];
                 var sessionsPanel = new StackPanel { Spacing = 0 };
                 foreach (var session in cell.Sessions)
-                    sessionsPanel.Children.Add(CreateMasterSessionButton(session));
+                    sessionsPanel.Children.Add(CreateMasterSessionButton(session, viewModel.IsTimetableEditMode));
 
                 var cellBorder = new Border
                 {
@@ -231,7 +377,7 @@ public partial class MainWindow : Window
         MasterTimetableGridHost.Content = grid;
     }
 
-    private Button CreateMasterSessionButton(MasterTimetableSession session)
+    private Button CreateMasterSessionButton(MasterTimetableSession session, bool isEditMode)
     {
         var content = new StackPanel { Spacing = 3 };
         if (session.IsLab)
@@ -292,10 +438,14 @@ public partial class MainWindow : Window
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             Padding = new Avalonia.Thickness(5),
             Margin = new Avalonia.Thickness(1),
-            Background = session.SessionBackground,
+            Background = session.HasConflict
+                ? session.SessionBackground
+                : isEditMode ? ParseBrush("#F3E8FF") : session.SessionBackground,
             Foreground = ParseBrush("#1F2937"),
-            BorderBrush = session.SessionBorderBrush,
-            BorderThickness = new Avalonia.Thickness(1),
+            BorderBrush = session.HasConflict
+                ? session.SessionBorderBrush
+                : isEditMode ? ParseBrush("#7C3AED") : session.SessionBorderBrush,
+            BorderThickness = new Avalonia.Thickness(isEditMode ? 2 : 1),
             Content = content
         };
         ToolTip.SetTip(button, session.AssignmentContext);
@@ -476,6 +626,14 @@ public partial class MainWindow : Window
             Math.Clamp(horizontalViewer.Offset.X - e.Delta.Y * 48, 0, horizontalViewer.ScrollBarMaximum.X),
             horizontalViewer.Offset.Y);
         e.Handled = true;
+    }
+
+    private void OnFacultyActiveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: FacultyDirectoryRow row } check
+            || DataContext is not MainWindowViewModel viewModel) return;
+        viewModel.SetFacultyActive(row, check.IsChecked == true);
+        check.IsChecked = row.IsActive;
     }
 
 }

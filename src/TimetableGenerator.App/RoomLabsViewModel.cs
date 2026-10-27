@@ -17,6 +17,8 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     private string _capacity = string.Empty;
     private string _message = "Enter a room, lab, or cabin to add it to the master.";
     private PhysicalSpaceType _selectedType = PhysicalSpaceType.Classroom;
+    private bool _allowCombinedLab;
+    private bool _isLoadingSelectedRoom;
     private DepartmentEntity? _selectedPreferredDepartment;
     private RoomEntity? _selectedRoom;
 
@@ -35,6 +37,19 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
 
     public string RoomSpaceNumber { get => _roomSpaceNumber; set => Set(ref _roomSpaceNumber, value); }
     public string Capacity { get => _capacity; set => Set(ref _capacity, value); }
+    public bool AllowCombinedLab
+    {
+        get => _allowCombinedLab;
+        set
+        {
+            if (_allowCombinedLab == value) return;
+            var previousValue = _allowCombinedLab;
+            _allowCombinedLab = value;
+            OnPropertyChanged();
+            if (!_isLoadingSelectedRoom && SelectedRoom != null)
+                SaveCombinedLabSetting(previousValue, value);
+        }
+    }
     public string Message { get => _message; private set => Set(ref _message, value); }
     public PhysicalSpaceType SelectedType
     {
@@ -44,9 +59,11 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
             Set(ref _selectedType, value);
             if (value == PhysicalSpaceType.Cabin) SelectedPreferredDepartment = null;
             OnPropertyChanged(nameof(CanSelectPreferredDepartment));
+            OnPropertyChanged(nameof(CanAllowCombinedLab));
         }
     }
     public bool CanSelectPreferredDepartment => SelectedType != PhysicalSpaceType.Cabin;
+    public bool CanAllowCombinedLab => SelectedType == PhysicalSpaceType.Lab;
     public DepartmentEntity? SelectedPreferredDepartment { get => _selectedPreferredDepartment; set => Set(ref _selectedPreferredDepartment, value); }
     public RoomEntity? SelectedRoom
     {
@@ -55,13 +72,22 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         {
             Set(ref _selectedRoom, value);
             if (value == null) return;
-            RoomSpaceNumber = value.Name;
-            Capacity = value.Capacity.ToString(CultureInfo.InvariantCulture);
-            SelectedType = value.SpaceType;
-            SelectedPreferredDepartment = value.PreferredDepartmentId is Guid departmentId
-                ? Departments.FirstOrDefault(x => x.Id == departmentId)
-                : null;
-            Message = "Editing selected space.";
+            _isLoadingSelectedRoom = true;
+            try
+            {
+                RoomSpaceNumber = value.Name;
+                Capacity = value.Capacity.ToString(CultureInfo.InvariantCulture);
+                SelectedType = value.SpaceType;
+                AllowCombinedLab = value.AllowCombinedLab;
+                SelectedPreferredDepartment = value.PreferredDepartmentId is Guid departmentId
+                    ? Departments.FirstOrDefault(x => x.Id == departmentId)
+                    : null;
+                Message = "Editing selected space.";
+            }
+            finally
+            {
+                _isLoadingSelectedRoom = false;
+            }
         }
     }
 
@@ -132,7 +158,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         }
         if (SelectedRoom == null)
         {
-            db.Rooms.Add(new RoomEntity { Name = number, Building = building, Capacity = capacity, SpaceType = SelectedType, PreferredDepartmentId = preferredDepartmentId, Type = LegacyRoomType(SelectedType), IsLab = SelectedType == PhysicalSpaceType.Lab, IsActive = true });
+            db.Rooms.Add(new RoomEntity { Name = number, Building = building, Capacity = capacity, SpaceType = SelectedType, PreferredDepartmentId = preferredDepartmentId, Type = LegacyRoomType(SelectedType), IsLab = SelectedType == PhysicalSpaceType.Lab, AllowCombinedLab = SelectedType == PhysicalSpaceType.Lab && AllowCombinedLab, IsActive = true });
             Message = $"Added '{number}'.";
         }
         else
@@ -144,12 +170,104 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
             room.PreferredDepartmentId = preferredDepartmentId;
             room.Type = LegacyRoomType(SelectedType);
             room.IsLab = SelectedType == PhysicalSpaceType.Lab;
+            room.AllowCombinedLab = SelectedType == PhysicalSpaceType.Lab && AllowCombinedLab;
             Message = $"Updated '{number}'.";
         }
         db.SaveChanges();
         RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
         ClearForm();
         Refresh();
+    }
+
+    private void SaveCombinedLabSetting(bool previousValue, bool newValue)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var room = db.Rooms.FirstOrDefault(x => x.Id == SelectedRoom!.Id);
+            if (room == null) throw new InvalidOperationException("This lab is no longer available.");
+            if (room.SpaceType != PhysicalSpaceType.Lab)
+                throw new InvalidOperationException("Combined lab is only available for lab rooms.");
+
+            room.AllowCombinedLab = newValue;
+            db.SaveChanges();
+            SelectedRoom!.AllowCombinedLab = newValue;
+            Message = newValue
+                ? $"Combined lab enabled for '{room.Name}'."
+                : $"Combined lab disabled for '{room.Name}'.";
+            RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
+        {
+            _allowCombinedLab = previousValue;
+            if (SelectedRoom != null) SelectedRoom.AllowCombinedLab = previousValue;
+            OnPropertyChanged(nameof(AllowCombinedLab));
+            Message = $"Could not update combined lab setting: {exception.GetBaseException().Message}";
+        }
+    }
+
+    public void SetCombinedLabAllowed(RoomEntity roomRow, bool isAllowed)
+    {
+        if (roomRow.SpaceType != PhysicalSpaceType.Lab)
+        {
+            Message = "Combined lab is only available for lab rooms.";
+            return;
+        }
+
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var room = db.Rooms.FirstOrDefault(x => x.Id == roomRow.Id);
+            if (room == null)
+            {
+                Message = "This lab is no longer available.";
+                return;
+            }
+            room.AllowCombinedLab = isAllowed;
+            db.SaveChanges();
+
+            roomRow.AllowCombinedLab = isAllowed;
+            if (SelectedRoom?.Id == room.Id)
+            {
+                SelectedRoom.AllowCombinedLab = isAllowed;
+                _isLoadingSelectedRoom = true;
+                try { AllowCombinedLab = isAllowed; }
+                finally { _isLoadingSelectedRoom = false; }
+            }
+            Message = isAllowed
+                ? $"Combined lab enabled for '{room.Name}'."
+                : $"Combined lab disabled for '{room.Name}'.";
+            RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception exception)
+        {
+            Message = $"Could not update combined lab setting: {exception.GetBaseException().Message}";
+        }
+    }
+
+    public void SetRoomActive(RoomEntity roomRow, bool isActive)
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var room = db.Rooms.FirstOrDefault(x => x.Id == roomRow.Id);
+            if (room == null)
+            {
+                Message = "This space is no longer available.";
+                return;
+            }
+            room.IsActive = isActive;
+            db.SaveChanges();
+
+            roomRow.IsActive = isActive;
+            if (SelectedRoom?.Id == room.Id) SelectedRoom.IsActive = isActive;
+            Message = isActive ? $"Activated '{room.Name}'." : $"Deactivated '{room.Name}'.";
+            RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception exception)
+        {
+            Message = $"Could not update space status: {exception.GetBaseException().Message}";
+        }
     }
 
     private void ToggleActive()
@@ -187,6 +305,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         _selectedRoom = null;
         OnPropertyChanged(nameof(SelectedRoom));
         RoomSpaceNumber = Capacity = string.Empty;
+        AllowCombinedLab = false;
         SelectedType = PhysicalSpaceType.Classroom;
         SelectedPreferredDepartment = null;
     }

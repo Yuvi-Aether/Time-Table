@@ -185,6 +185,8 @@ public sealed class RoomEntity
     /// remain for compatibility with the existing timetable model.
     /// </summary>
     public PhysicalSpaceType SpaceType { get; set; } = PhysicalSpaceType.Classroom;
+    [NotMapped]
+    public bool CanAllowCombinedLab => SpaceType == PhysicalSpaceType.Lab;
     /// <summary>Optional soft preference only; it is not a teaching-allocation restriction.</summary>
     public Guid? PreferredDepartmentId { get; set; }
     public DepartmentEntity? PreferredDepartment { get; set; }

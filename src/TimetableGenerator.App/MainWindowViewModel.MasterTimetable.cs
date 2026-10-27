@@ -69,7 +69,8 @@ public sealed partial class MainWindowViewModel
                 .Include(x => x.StartTimePeriod)
                 .Include(x => x.FacultyOverride)
                 .ToList();
-            var conflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
+            var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
+            var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
             var sessionsByCell = new Dictionary<(Guid SectionId, Guid PeriodId), List<MasterTimetableSession>>();
             var periodsByDay = allPeriods.Where(x => !x.IsBreak).GroupBy(x => x.Day).ToDictionary(x => x.Key, x => x.OrderBy(p => p.PeriodNumber).ToList());
 
@@ -79,7 +80,7 @@ public sealed partial class MainWindowViewModel
                 var startIndex = dayPeriods.FindIndex(x => x.Id == entry.StartTimePeriodId);
                 if (startIndex < 0 || startIndex + entry.Duration > dayPeriods.Count) continue;
                 var endPeriod = dayPeriods[startIndex + entry.Duration - 1];
-                var isConflict = conflicts.Contains(entry.Id);
+                var isConflict = facultyConflicts.Contains(entry.Id);
                 var session = new MasterTimetableSession(
                     entry.Id,
                     entry.CourseOffering.SectionId,
@@ -98,7 +99,10 @@ public sealed partial class MainWindowViewModel
                     SubjectName: entry.CourseOffering.Subject.Name,
                     SessionType: entry.SessionType,
                     BatchNames: ReadBatchNames(entry.BatchNamesJson),
-                    FacultyShortName: entry.FacultyOverride?.ShortName);
+                    FacultyShortName: entry.FacultyOverride?.ShortName)
+                {
+                    IsRoomConflict = roomConflicts.Contains(entry.Id)
+                };
 
                 for (var offset = 0; offset < entry.Duration; offset++)
                 {
@@ -188,6 +192,12 @@ public sealed partial class MainWindowViewModel
         Summary = message;
     }
 
+    public void ReportScheduleEditError(string message)
+    {
+        Status = "SCHEDULE EDIT FAILED";
+        Summary = message;
+    }
+
     private static string[] ReadBatchNames(string? batchNamesJson)
     {
         if (string.IsNullOrWhiteSpace(batchNamesJson)) return [];
@@ -248,7 +258,7 @@ public sealed class MasterTimetableCell(string division, IReadOnlyList<MasterTim
     public string Division { get; } = division;
     public IReadOnlyList<MasterTimetableSession> Sessions { get; } = sessions;
     public bool IsEmpty => Sessions.Count == 0;
-    public bool HasConflict => Sessions.Any(x => x.IsConflict);
+    public bool HasConflict => Sessions.Any(x => x.HasConflict);
     public IBrush Background => HasConflict ? ConflictBackground : NormalBackground;
     public IBrush BorderBrush => HasConflict ? ConflictBorder : NormalBorder;
 
@@ -415,6 +425,8 @@ public sealed record MasterTimetableSession(
     public IReadOnlyList<string> LabBatchNames => BatchNames ?? [];
     public bool IsLab => SessionType == TimetableGenerator.Core.SessionType.Lab;
     public bool IsNotLab => !IsLab;
+    public bool IsRoomConflict { get; init; }
+    public bool HasConflict => IsConflict || IsRoomConflict;
     public bool HasLabBatchNames => SessionType == SessionType.Lab && LabBatchNames.Count > 0;
     public string BatchLabel => HasLabBatchNames ? $"Batch: {LabBatchDisplay}" : string.Empty;
     public bool HasFaculty => !string.IsNullOrWhiteSpace(FacultyName);
@@ -427,10 +439,11 @@ public sealed record MasterTimetableSession(
     public string LabFacultyDisplay => FacultyInitials;
     public string LabDisplay => string.Join(" - ", new[] { LabBatchDisplay, LabSubjectDisplay, LabFacultyDisplay, RoomName }
         .Where(value => !string.IsNullOrWhiteSpace(value)));
-    public string AssignmentContext => $"{Division} · {SubjectCode} — {SubjectName} · {Day} {MasterTimetableLayout.FormatTimeRange(StartTime, EndTime)} · {RoomName}";
+    public string AssignmentContext => $"{Division} · {SubjectCode} — {SubjectName} · {Day} {MasterTimetableLayout.FormatTimeRange(StartTime, EndTime)} · {RoomName}" +
+        (IsConflict ? " · Faculty conflict" : string.Empty) + (IsRoomConflict ? " · Room conflict" : string.Empty);
     public string CellNote => IsContinuation ? "Continued" : IsLocked ? "Locked placement" : string.Empty;
-    public IBrush SessionBackground => IsConflict ? new SolidColorBrush(Color.Parse("#FDE2E2")) : new SolidColorBrush(Color.Parse("#FFFFFF"));
-    public IBrush SessionBorderBrush => IsConflict ? new SolidColorBrush(Color.Parse("#B42318")) : new SolidColorBrush(Color.Parse("#CBD5E1"));
+    public IBrush SessionBackground => HasConflict ? new SolidColorBrush(Color.Parse("#FDE2E2")) : new SolidColorBrush(Color.Parse("#FFFFFF"));
+    public IBrush SessionBorderBrush => HasConflict ? new SolidColorBrush(Color.Parse("#B42318")) : new SolidColorBrush(Color.Parse("#CBD5E1"));
 
     private static string CreateFacultyInitials(string name)
     {

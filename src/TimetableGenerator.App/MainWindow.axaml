@@ -5,17 +5,19 @@
       <TabItem Header="Dashboard"><local:DashboardView x:Name="DashboardTabView" /></TabItem>
       <TabItem Header="Master timetable">
         <Grid RowDefinitions="Auto,*" Margin="12">
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">
               <TextBlock Text="{Binding Status}" FontSize="18" FontWeight="SemiBold" />
               <TextBlock Text="{Binding Summary}" Opacity="0.8" TextWrapping="Wrap" />
-              <TextBlock Text="Click a scheduled cell to assign faculty. Red cells mark time conflicts. Scroll sideways to see more divisions." Opacity="0.8" TextWrapping="Wrap" />
+              <TextBlock Text="Click a scheduled cell to assign faculty. Red cells mark faculty or room conflicts. Press Ctrl+Y to edit a session’s time and room." Opacity="0.8" TextWrapping="Wrap" />
+              <TextBlock Text="EDIT MODE: click a session to change its day, time, and room." Foreground="#7C3AED" FontWeight="SemiBold" IsVisible="{Binding IsTimetableEditMode}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
               <TextBlock Text="Solve limit (minutes)" FontSize="12" Opacity="0.8" />
               <ComboBox Width="150" ItemsSource="{Binding SolveLimitOptions}" SelectedItem="{Binding SelectedSolveLimitMinutes}" />
             </StackPanel>
-            <Button Grid.Column="2" Content="Export Excel" Click="OnExportMasterTimetableClick" Padding="14,8" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="{Binding TimetableEditModeButtonText}" Click="OnToggleTimetableEditMode" Padding="14,8" VerticalAlignment="Center" />
+            <Button Grid.Column="3" Content="Export Excel" Click="OnExportMasterTimetableClick" Padding="14,8" VerticalAlignment="Center" />
           </Grid>
           <Border Grid.Row="1" Margin="0,14,0,0" Padding="20" IsVisible="{Binding IsTimetableEmpty}" Background="#EEF3F8" BorderBrush="#C7D2E0" BorderThickness="1" CornerRadius="6">
             <StackPanel Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -175,7 +177,7 @@
                 <DataGridTextColumn Header="Min hours" Binding="{Binding MinimumWeeklyHours}" Width="90" />
                 <DataGridTextColumn Header="Target hours" Binding="{Binding TargetWeeklyHours}" Width="95" />
                 <DataGridTextColumn Header="Max hours" Binding="{Binding MaximumWeeklyHours}" Width="90" />
-                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="75" />
+                <DataGridTemplateColumn Header="Active" Width="75"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnFacultyActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8"><Button Content="Toggle active" Command="{Binding ToggleFacultyActiveCommand}" Padding="12,6" /><Button Content="Delete faculty" Command="{Binding DeleteFacultyCommand}" Padding="12,6" /></StackPanel>
