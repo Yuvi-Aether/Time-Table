@@ -12,6 +12,7 @@
 *.suo
 *.user
 *.sln.DotSettings.user
+.vscode/
 
 # Logs and temporary files
 *.log
