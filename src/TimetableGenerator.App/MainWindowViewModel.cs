@@ -473,7 +473,8 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             LoadTimetableEntries();
             RefreshMasterTimetable();
             Status = "MASTER TIMETABLE GENERATED";
-            Summary = $"{savedCount} division placements across {DivisionHeaders.Count} divisions. Faculty assignments start unassigned; previous assignments were cleared. Select a subject and room cell to assign faculty.";
+            var facultyAssigned = result.Entries.Count(x => x.Faculty is not null);
+            Summary = $"{facultyAssigned} of {result.Entries.Count} scheduled sessions assigned faculty where possible; {savedCount} division placements across {DivisionHeaders.Count} divisions. Select a subject and room cell to change or clear an assignment.";
         }
         catch (Exception exception)
         {

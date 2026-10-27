@@ -2,7 +2,7 @@ namespace TimetableGenerator.Core;
 
 public sealed record FacultyScheduleInterval(Guid EntryId, Guid FacultyId, string Day, TimeOnly Start, TimeOnly End);
 
-/// <summary>Finds all post-solver timetable entries whose assigned faculty overlaps in time.</summary>
+/// <summary>Finds all timetable entries whose assigned faculty overlaps in time.</summary>
 public static class FacultyConflictDetector
 {
     public static IReadOnlySet<Guid> FindConflictingEntryIds(IEnumerable<FacultyScheduleInterval> assignments)

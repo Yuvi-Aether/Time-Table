@@ -5,6 +5,8 @@ public enum SessionType { Lecture, Lab, Tutorial }
 public enum AvailabilityType { Available, Unavailable, Preferred, Avoid }
 
 public sealed record Faculty(Guid Id, string EmployeeCode, string Name, int MinimumWeeklyHours, int TargetWeeklyHours, int MaximumWeeklyHours, bool IsActive = true);
+/// <summary>Faculty qualified for one offering, with an optional subject preference rank from 1 to 3.</summary>
+public sealed record FacultyOfferingEligibility(Guid FacultyId, Guid CourseOfferingId, int? PreferenceRank = null);
 public sealed record Section(Guid Id, string Name, int Capacity, bool IsActive = true, string? CohortKey = null, string? BranchCode = null, int? SemesterNumber = null)
 {
     public string DisplayName => BranchCode is null || SemesterNumber is null ? Name : $"{BranchCode} S{SemesterNumber} {Name}";
@@ -26,7 +28,7 @@ public sealed record TimetableEntry(Guid Id, CourseOffering Offering, Room Room,
 {
     public IReadOnlyList<LabBatch> AttendingBatches => CombinedBatches ?? (Batch is null ? [] : [Batch]);
     public IReadOnlyList<CourseOffering> CoveredOfferings => SharedOfferings ?? [Offering];
-    /// <summary>Post-solver faculty assignment. Null while the master timetable is unassigned.</summary>
+    /// <summary>Faculty selected with the schedule or changed afterward; null when no assignment fits.</summary>
     public Faculty? Faculty => AssignedFaculty;
     public IReadOnlyList<Faculty> FacultyMembers => AssignedFaculty is null ? [] : [AssignedFaculty];
     public string FacultyNames => string.Join(" + ", FacultyMembers.Select(x => x.Name));
@@ -40,6 +42,9 @@ public sealed class TimetableProblem
     public required IReadOnlyList<Room> Rooms { get; init; }
     public required IReadOnlyList<TimePeriod> Periods { get; init; }
     public required IReadOnlyList<CourseOffering> Offerings { get; init; }
+    /// <summary>When true, faculty choices must be mapped to each course offering through its subject qualifications.</summary>
+    public bool EnforceFacultyQualifications { get; init; }
+    public IReadOnlyList<FacultyOfferingEligibility> FacultyOfferingEligibilities { get; init; } = [];
     public IReadOnlyList<BatchLabOffering> BatchLabOfferings { get; init; } = [];
     public IReadOnlyList<Availability> FacultyAvailability { get; init; } = [];
     public IReadOnlyList<TimeSlotRule> TimeSlotRules { get; init; } = [];

@@ -8,7 +8,7 @@ public sealed record FacultyAssignmentOption(Guid FacultyId, string Name, int? S
     public string Label => $"{(SubjectPreferenceRank == 1 ? "★ " : string.Empty)}{Name} — {(SubjectPreferenceRank is int rank ? $"Preference {rank}" : "No preference set")}";
 }
 
-/// <summary>Post-solver faculty eligibility, preference ordering, assignment and conflict operations.</summary>
+/// <summary>Faculty eligibility, manual assignment and conflict operations for scheduled entries.</summary>
 public sealed class FacultyAssignmentService(AppDbContext context)
 {
     public IReadOnlyList<FacultyAssignmentOption> GetEligibleFaculty(Guid timetableEntryId)
@@ -55,17 +55,33 @@ public sealed class FacultyAssignmentService(AppDbContext context)
     public IReadOnlySet<Guid> GetConflictingEntryIds()
     {
         var periods = context.TimePeriods.AsNoTracking().ToList();
+        var domainPeriods = periods.Select(ToDomainPeriod).ToList();
         var periodById = periods.ToDictionary(x => x.Id);
+        var combinedLabRoomIds = context.Rooms.AsNoTracking().Where(x => x.AllowCombinedLab).Select(x => x.Id).ToHashSet();
         var intervals = new List<FacultyScheduleInterval>();
-        foreach (var entry in new TimetableEntryService(context).GetAllEntriesAsync().GetAwaiter().GetResult().Where(x => x.Faculty != null))
+        var entries = new TimetableEntryService(context).GetAllEntriesAsync().GetAwaiter().GetResult()
+            .Where(x => x.Faculty != null)
+            .ToList();
+        var groupedEntries = entries.GroupBy(x => x.SessionType == SessionType.Lab && combinedLabRoomIds.Contains(x.Room.Id)
+                ? new FacultyIntervalKey(x.Faculty!.Id, x.Subject.Id, x.Room.Id, x.StartPeriod.Id, x.Duration, Guid.Empty)
+                : new FacultyIntervalKey(x.Faculty!.Id, x.Subject.Id, x.Room.Id, x.StartPeriod.Id, x.Duration, x.Id))
+            .ToList();
+        var entryIdsByRepresentative = new Dictionary<Guid, Guid[]>();
+        foreach (var group in groupedEntries)
         {
-            var occupiedIds = SolutionValidator.OccupiedPeriodIds(entry, periods.Select(ToDomainPeriod).ToList()).ToList();
+            var entry = group.First();
+            var occupiedIds = SolutionValidator.OccupiedPeriodIds(entry, domainPeriods).ToList();
             if (occupiedIds.Count != entry.Duration || occupiedIds.Count == 0 || occupiedIds.Any(x => !periodById.ContainsKey(x))) continue;
             var start = periodById[occupiedIds[0]];
             var end = periodById[occupiedIds[^1]];
             intervals.Add(new FacultyScheduleInterval(entry.Id, entry.Faculty!.Id, start.Day, start.StartTime, end.EndTime));
+            entryIdsByRepresentative.Add(entry.Id, group.Select(x => x.Id).ToArray());
         }
-        return FacultyConflictDetector.FindConflictingEntryIds(intervals);
+        var conflictingRepresentatives = FacultyConflictDetector.FindConflictingEntryIds(intervals);
+        return conflictingRepresentatives
+            .Where(entryIdsByRepresentative.ContainsKey)
+            .SelectMany(entryId => entryIdsByRepresentative[entryId])
+            .ToHashSet();
     }
 
     private static int? PreferenceRank(FacultyPreferenceEntity preference, Guid subjectId)
@@ -78,4 +94,6 @@ public sealed class FacultyAssignmentService(AppDbContext context)
 
     private static TimePeriod ToDomainPeriod(TimePeriodEntity period) => new(
         period.Id, period.Day, period.PeriodNumber, period.StartTime, period.EndTime, period.IsBreak);
+
+    private readonly record struct FacultyIntervalKey(Guid FacultyId, Guid SubjectId, Guid RoomId, Guid StartPeriodId, int Duration, Guid UniqueEntryId);
 }

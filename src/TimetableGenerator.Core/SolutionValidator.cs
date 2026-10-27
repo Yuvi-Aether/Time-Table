@@ -32,6 +32,9 @@ public sealed class SolutionValidator
                 CheckAvailability(result, problem.SectionAvailability, section.Id, occupied, "section", entry.Subject.Code);
         }
         CheckFacultyConflicts(result, entries, problem.Periods);
+        CheckFacultyAvailability(result, problem, entries);
+        CheckFacultyQualifications(result, problem, entries);
+        CheckFacultyMaximumHours(result, problem, entries);
         CheckSectionConflicts(result, entries, problem.Periods);
         CheckConflicts(result, entries, problem.Periods, x => x.Room.Id, "room");
         CheckRequiredHours(result, problem, entries);
@@ -73,6 +76,52 @@ public sealed class SolutionValidator
             .GroupBy(x => (x.Faculty, x.Period)).Where(x => x.Count() > 1);
         foreach (var clash in clashes)
             result.Error("faculty-conflict", $"Faculty conflict at period {clash.Key.Period} involving {string.Join(", ", clash.Select(x => x.Entry.Subject.Code))}.");
+    }
+
+    private static void CheckFacultyAvailability(ValidationResult result, TimetableProblem problem, IEnumerable<TimetableEntry> entries)
+    {
+        foreach (var entry in entries.Where(x => x.Faculty is not null))
+        {
+            var occupied = OccupiedPeriodIds(entry, problem.Periods).ToHashSet();
+            var unavailable = problem.FacultyAvailability.Where(x => x.ResourceId == entry.Faculty!.Id && x.Type == AvailabilityType.Unavailable)
+                .Select(x => x.TimePeriodId).ToHashSet();
+            if (occupied.Overlaps(unavailable))
+                result.Error("faculty-availability", $"{entry.Subject.Code} is scheduled during an unavailable faculty period for {entry.Faculty!.Name}.");
+        }
+    }
+
+    private static void CheckFacultyQualifications(ValidationResult result, TimetableProblem problem, IEnumerable<TimetableEntry> entries)
+    {
+        var facultyById = problem.Faculty.ToDictionary(x => x.Id);
+        foreach (var entry in entries.Where(x => x.Faculty is not null))
+        {
+            var faculty = entry.Faculty!;
+            if (!facultyById.TryGetValue(faculty.Id, out var configuredFaculty) || !configuredFaculty.IsActive)
+            {
+                result.Error("faculty-inactive", $"{entry.Subject.Code} is assigned to inactive or unconfigured faculty {faculty.Name}.");
+                continue;
+            }
+
+            var eligibleForAllOfferings = entry.CoveredOfferings.All(offering =>
+                problem.FacultyOfferingEligibilities.Any(x => x.FacultyId == faculty.Id && x.CourseOfferingId == offering.Id) ||
+                (!problem.EnforceFacultyQualifications &&
+                    (offering.Faculty?.Id == faculty.Id || offering.CoFaculty?.Id == faculty.Id)));
+            var explicitlyAssigned = problem.TimeSlotRules.Any(rule => rule.IsLocked && rule.FacultyId == faculty.Id &&
+                rule.TimePeriodId == entry.StartPeriod.Id && rule.SubjectId == entry.Subject.Id &&
+                entry.CoveredOfferings.Any(offering => offering.Section.Id == rule.SectionId));
+            if (!eligibleForAllOfferings && !explicitlyAssigned)
+                result.Error("faculty-qualification", $"{faculty.Name} is not qualified for {entry.Subject.Code}.");
+        }
+    }
+
+    private static void CheckFacultyMaximumHours(ValidationResult result, TimetableProblem problem, IEnumerable<TimetableEntry> entries)
+    {
+        var assignedHours = entries.Where(x => x.Faculty is not null)
+            .GroupBy(x => x.Faculty!.Id)
+            .ToDictionary(x => x.Key, x => x.Sum(entry => entry.Duration));
+        foreach (var faculty in problem.Faculty.Where(x => assignedHours.ContainsKey(x.Id)))
+            if (assignedHours[faculty.Id] > faculty.MaximumWeeklyHours)
+                result.Error("faculty-maximum-hours", $"{faculty.Name} is assigned {assignedHours[faculty.Id]} weekly hours, above the maximum of {faculty.MaximumWeeklyHours}.");
     }
 
     private static void CheckSectionConflicts(ValidationResult result, IEnumerable<TimetableEntry> entries, IReadOnlyList<TimePeriod> periods)

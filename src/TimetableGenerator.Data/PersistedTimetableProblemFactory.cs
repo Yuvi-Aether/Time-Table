@@ -57,6 +57,25 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         var sectionIds = offerings.Select(x => x.Section.Id).ToHashSet();
         var roomIds = rooms.Select(x => x.Id).ToHashSet();
         var facultyIds = faculty.Select(x => x.Id).ToHashSet();
+        var facultyPreferences = context.FacultyPreferences.AsNoTracking().ToList();
+        var facultyPreferenceById = facultyPreferences.ToDictionary(x => x.FacultyId);
+        var facultySubjects = context.FacultySubjects.AsNoTracking()
+            .Where(x => facultyIds.Contains(x.FacultyId))
+            .ToList();
+        var programSemesterMappings = context.ProgramSemesterSubjects.AsNoTracking()
+            .Select(x => new { x.BranchId, x.SemesterId, x.SubjectId })
+            .ToList();
+        var facultyOfferingEligibilities = offeringEntities
+            .Where(offering => programSemesterMappings.Any(mapping => mapping.BranchId == offering.Section.Semester.BranchId &&
+                mapping.SemesterId == offering.Section.SemesterId && mapping.SubjectId == offering.SubjectId))
+            .SelectMany(offering => facultySubjects.Where(x => x.SubjectId == offering.SubjectId)
+                .Select(qualification => new FacultyOfferingEligibility(
+                    qualification.FacultyId,
+                    offering.Id,
+                    facultyPreferenceById.TryGetValue(qualification.FacultyId, out var preference)
+                        ? PreferenceRank(preference, offering.SubjectId)
+                        : null)))
+            .ToList();
 
         var availability = context.Availability.AsNoTracking().ToList();
         var activeOfferingSubjectIds = offeringEntities.Select(x => x.SubjectId).ToHashSet();
@@ -107,6 +126,8 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         return new TimetableProblem
         {
             Faculty = faculty,
+            EnforceFacultyQualifications = true,
+            FacultyOfferingEligibilities = facultyOfferingEligibilities,
             Rooms = rooms,
             Periods = periods,
             Offerings = offerings,
@@ -120,6 +141,14 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             PreferredLabRoomPrefixBySection = preferredLabRoomPrefixes,
             FacultyCabinNumberById = facultyCabinNumbers
         };
+    }
+
+    private static int? PreferenceRank(FacultyPreferenceEntity preference, Guid subjectId)
+    {
+        if (preference.Preference1SubjectId == subjectId) return 1;
+        if (preference.Preference2SubjectId == subjectId) return 2;
+        if (preference.Preference3SubjectId == subjectId) return 3;
+        return null;
     }
 
     private static List<LabBatch> ResolveLockedBatches(TimetableEntryEntity entry, Dictionary<Guid, List<LabBatch>> batchesBySection)

@@ -111,7 +111,7 @@ public sealed class TimetableSolverTests
     }
 
     [Fact]
-    public void SolverIgnoresFacultyAvailabilityAndDoesNotAssignFaculty()
+    public void SolverLeavesSessionsUnassignedWhenFacultyIsUnavailable()
     {
         var faculty = new Faculty(Guid.NewGuid(), "F-1", "Prof. One", 0, 8, 16);
         var period = new TimePeriod(Guid.NewGuid(), "Monday", 1, new TimeOnly(9, 0), new TimeOnly(10, 0));
@@ -126,7 +126,7 @@ public sealed class TimetableSolverTests
         var secondOffering = new CourseOffering(Guid.NewGuid(), subjectTwo, new Section(Guid.NewGuid(), "CE1B", 30), faculty, 1, 0, 0);
         var problem = new TimetableProblem
         {
-            Faculty = [],
+            Faculty = [faculty],
             Rooms = rooms,
             Periods = [period],
             Offerings = [firstOffering, secondOffering],
@@ -140,7 +140,7 @@ public sealed class TimetableSolverTests
         Assert.All(result.Entries, entry =>
         {
             Assert.Null(entry.Faculty);
-            Assert.Null(entry.Offering.Faculty);
+            Assert.Equal(faculty.Id, entry.Offering.Faculty?.Id);
             Assert.Equal(period.Id, entry.StartPeriod.Id);
         });
         Assert.Equal(2, result.Entries.Select(x => x.Room.Id).Distinct().Count());
@@ -561,7 +561,7 @@ public sealed class TimetableSolverTests
     }
 
     [Fact]
-    public void LockedSlotRuleConstrainsSubjectAndSectionButLeavesFacultyUnassigned()
+    public void LockedSlotRuleAssignsItsSpecifiedFaculty()
     {
         var source = DemoProblemFactory.Create();
         var offering = source.Offerings[0] with { LectureHours = 1, LabHours = 0, TutorialHours = 0 };
@@ -581,7 +581,7 @@ public sealed class TimetableSolverTests
         Assert.True(result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible, string.Join(Environment.NewLine, result.Diagnostics));
         var scheduled = Assert.Single(result.Entries);
         Assert.Equal(period.Id, scheduled.StartPeriod.Id);
-        Assert.Null(scheduled.Faculty);
-        Assert.Null(scheduled.Offering.Faculty);
+        Assert.Equal(faculty.Id, scheduled.Faculty?.Id);
+        Assert.Equal(offering.Faculty?.Id, scheduled.Offering.Faculty?.Id);
     }
 }

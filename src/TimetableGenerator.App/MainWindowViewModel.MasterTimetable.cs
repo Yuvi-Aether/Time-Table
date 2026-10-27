@@ -141,7 +141,7 @@ public sealed partial class MainWindowViewModel
             {
                 Status = "MASTER TIMETABLE READY";
                 var semesters = string.Join(", ", divisions.Select(x => x.Semester).Distinct().Order());
-                Summary = $"{sessionCount} scheduled sessions across {divisions.Count} active divisions (semesters {semesters}). Faculty assignments are optional; select any subject and room cell to assign or change faculty.";
+                Summary = $"{sessionCount} scheduled sessions across {divisions.Count} active divisions (semesters {semesters}). Faculty is assigned automatically where possible; select any subject and room cell to change or clear an assignment.";
             }
         }
         catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)

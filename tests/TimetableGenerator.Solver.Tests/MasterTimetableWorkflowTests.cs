@@ -62,8 +62,8 @@ public sealed class MasterTimetableWorkflowTests
             Assert.Equal("Database Systems", dbms.SubjectName);
             Assert.Equal("OS", os.SubjectCode);
             Assert.Equal("Operating Systems", os.SubjectName);
-            Assert.Null(dbms.FacultyId);
-            Assert.Null(os.FacultyId);
+            Assert.NotNull(dbms.FacultyId);
+            Assert.NotNull(os.FacultyId);
 
             var eligible = viewModel.GetEligibleFaculty(dbms.EntryId);
             Assert.Equal("Prof. Patel", eligible[0].Name);
@@ -113,8 +113,8 @@ public sealed class MasterTimetableWorkflowTests
 
             viewModel.GenerateCommand.Execute(null);
             await WaitForGeneration(viewModel);
-            Assert.All(viewModel.MasterTimetableRows.SelectMany(x => x.Cells).SelectMany(x => x.Sessions), session => Assert.Null(session.FacultyId));
-            Assert.Contains("previous assignments were cleared", viewModel.Summary, StringComparison.OrdinalIgnoreCase);
+            Assert.All(viewModel.MasterTimetableRows.SelectMany(x => x.Cells).SelectMany(x => x.Sessions), session => Assert.NotNull(session.FacultyId));
+            Assert.Contains("assigned faculty where possible", viewModel.Summary, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
