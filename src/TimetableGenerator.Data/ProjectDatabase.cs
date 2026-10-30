@@ -118,14 +118,21 @@ public static class ProjectDatabase
             if (branchesTableExists)
                 await RepairTableForeignKeysAsync(connection, "Branches", [new("DepartmentId", "Departments", "SET NULL")], departmentIsRequired ? "DepartmentId" : null, cancellationToken);
 
-            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"LabBatch\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_LabBatch\" PRIMARY KEY, \"SectionId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, \"Capacity\" INTEGER NOT NULL, \"IsActive\" INTEGER NOT NULL, CONSTRAINT \"CK_LabBatch_Capacity\" CHECK (Capacity > 0), CONSTRAINT \"FK_LabBatch_Sections_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Sections\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"LabBatch\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_LabBatch\" PRIMARY KEY, \"SectionId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, \"IsActive\" INTEGER NOT NULL, CONSTRAINT \"FK_LabBatch_Sections_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Sections\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_LabBatch_SectionId_Name\" ON \"LabBatch\" (\"SectionId\", \"Name\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"AcademicDivisions\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_AcademicDivisions\" PRIMARY KEY, \"DepartmentId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, CONSTRAINT \"FK_AcademicDivisions_Departments_DepartmentId\" FOREIGN KEY (\"DepartmentId\") REFERENCES \"Departments\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_AcademicDivisions_DepartmentId_Name\" ON \"AcademicDivisions\" (\"DepartmentId\", \"Name\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"AcademicBatches\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_AcademicBatches\" PRIMARY KEY, \"DivisionId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, CONSTRAINT \"FK_AcademicBatches_AcademicDivisions_DivisionId\" FOREIGN KEY (\"DivisionId\") REFERENCES \"AcademicDivisions\" (\"Id\") ON DELETE RESTRICT);", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_AcademicBatches_DivisionId_Name\" ON \"AcademicBatches\" (\"DivisionId\", \"Name\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"FacultySubjects\" (\"FacultyId\" TEXT NOT NULL, \"SubjectId\" TEXT NOT NULL, CONSTRAINT \"PK_FacultySubjects\" PRIMARY KEY (\"FacultyId\", \"SubjectId\"), CONSTRAINT \"FK_FacultySubjects_Faculty_FacultyId\" FOREIGN KEY (\"FacultyId\") REFERENCES \"Faculty\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_FacultySubjects_Subjects_SubjectId\" FOREIGN KEY (\"SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE CASCADE);", cancellationToken);
-            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"FacultyPreferences\" (\"FacultyId\" TEXT NOT NULL CONSTRAINT \"PK_FacultyPreferences\" PRIMARY KEY, \"Preference1SubjectId\" TEXT NULL, \"Preference2SubjectId\" TEXT NULL, \"Preference3SubjectId\" TEXT NULL, CONSTRAINT \"FK_FacultyPreferences_Faculty_FacultyId\" FOREIGN KEY (\"FacultyId\") REFERENCES \"Faculty\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference1SubjectId\" FOREIGN KEY (\"Preference1SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference2SubjectId\" FOREIGN KEY (\"Preference2SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference3SubjectId\" FOREIGN KEY (\"Preference3SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+            await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS \"FacultyPreferences\" (\"FacultyId\" TEXT NOT NULL CONSTRAINT \"PK_FacultyPreferences\" PRIMARY KEY, \"Preference1SubjectId\" TEXT NULL, \"Preference2SubjectId\" TEXT NULL, \"Preference3SubjectId\" TEXT NULL, \"Preference4SubjectId\" TEXT NULL, \"Preference5SubjectId\" TEXT NULL, CONSTRAINT \"FK_FacultyPreferences_Faculty_FacultyId\" FOREIGN KEY (\"FacultyId\") REFERENCES \"Faculty\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference1SubjectId\" FOREIGN KEY (\"Preference1SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference2SubjectId\" FOREIGN KEY (\"Preference2SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference3SubjectId\" FOREIGN KEY (\"Preference3SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference4SubjectId\" FOREIGN KEY (\"Preference4SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL, CONSTRAINT \"FK_FacultyPreferences_Subjects_Preference5SubjectId\" FOREIGN KEY (\"Preference5SubjectId\") REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+            foreach (var column in new[] { "Preference4SubjectId", "Preference5SubjectId" })
+            {
+                command.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('FacultyPreferences') WHERE name = '{column}';";
+                var hasPreferenceColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
+                if (!hasPreferenceColumn)
+                    await ExecuteCommandAsync(connection, $"ALTER TABLE \"FacultyPreferences\" ADD COLUMN \"{column}\" TEXT NULL REFERENCES \"Subjects\" (\"Id\") ON DELETE SET NULL;", cancellationToken);
+            }
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_FacultySubjects_SubjectId\" ON \"FacultySubjects\" (\"SubjectId\");", cancellationToken);
             command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Faculty') WHERE name = 'ShortName';";
             var hasFacultyShortNameColumn = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
@@ -139,7 +146,7 @@ public static class ProjectDatabase
             var roomTableExists = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture) > 0;
             if (!roomTableExists)
             {
-                await db.Database.ExecuteSqlRawAsync("CREATE TABLE \"Room\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_Room\" PRIMARY KEY, \"Name\" TEXT NOT NULL, \"BuildingId\" TEXT NOT NULL, \"Type\" INTEGER NOT NULL, \"Capacity\" INTEGER NOT NULL, \"IsLab\" INTEGER NOT NULL, \"SpaceType\" INTEGER NOT NULL, \"PreferredDepartmentId\" TEXT NULL, \"IsActive\" INTEGER NOT NULL DEFAULT 1, \"AllowCombinedLab\" INTEGER NOT NULL, \"MaximumCombinedStudents\" INTEGER NULL, CONSTRAINT \"CK_Room_Capacity\" CHECK (Capacity > 0), CONSTRAINT \"FK_Room_Buildings_BuildingId\" FOREIGN KEY (\"BuildingId\") REFERENCES \"Buildings\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_Room_Departments_PreferredDepartmentId\" FOREIGN KEY (\"PreferredDepartmentId\") REFERENCES \"Departments\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
+                await db.Database.ExecuteSqlRawAsync("CREATE TABLE \"Room\" (\"Id\" TEXT NOT NULL CONSTRAINT \"PK_Room\" PRIMARY KEY, \"Name\" TEXT NOT NULL, \"BuildingId\" TEXT NOT NULL, \"Type\" INTEGER NOT NULL, \"CabinCapacity\" INTEGER NOT NULL, \"IsLab\" INTEGER NOT NULL, \"SpaceType\" INTEGER NOT NULL, \"PreferredDepartmentId\" TEXT NULL, \"IsActive\" INTEGER NOT NULL DEFAULT 1, \"AllowCombinedLab\" INTEGER NOT NULL, CONSTRAINT \"CK_Room_CabinCapacity\" CHECK (CabinCapacity > 0), CONSTRAINT \"FK_Room_Buildings_BuildingId\" FOREIGN KEY (\"BuildingId\") REFERENCES \"Buildings\" (\"Id\") ON DELETE CASCADE, CONSTRAINT \"FK_Room_Departments_PreferredDepartmentId\" FOREIGN KEY (\"PreferredDepartmentId\") REFERENCES \"Departments\" (\"Id\") ON DELETE SET NULL);", cancellationToken);
                 await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX \"IX_Room_Name\" ON \"Room\" (\"Name\");", cancellationToken);
                 await db.Database.ExecuteSqlRawAsync("CREATE INDEX \"IX_Room_BuildingId\" ON \"Room\" (\"BuildingId\");", cancellationToken);
                 await db.Database.ExecuteSqlRawAsync("CREATE INDEX \"IX_Room_PreferredDepartmentId\" ON \"Room\" (\"PreferredDepartmentId\");", cancellationToken);
@@ -197,6 +204,7 @@ public static class ProjectDatabase
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"CourseOfferings\" ADD COLUMN \"SecondFacultyId\" TEXT NULL REFERENCES \"Faculty\" (\"Id\") ON DELETE RESTRICT;", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_CourseOfferings_SecondFacultyId\" ON \"CourseOfferings\" (\"SecondFacultyId\");", cancellationToken);
             await db.Database.ExecuteSqlRawAsync("CREATE INDEX IF NOT EXISTS \"IX_TimeSlotRules_TimePeriodId_FacultyId\" ON \"TimeSlotRules\" (\"TimePeriodId\", \"FacultyId\");", cancellationToken);
+            await RemoveRetiredCapacityColumnsAsync(connection, cancellationToken);
         }
         finally
         {
@@ -213,6 +221,14 @@ public static class ProjectDatabase
     private static async Task EnsureEstablishedForeignKeysAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         var connection = db.Database.GetDbConnection();
+        await RepairTableForeignKeysAsync(connection, "FacultyPreferences", [
+            new("FacultyId", "Faculty", "CASCADE"),
+            new("Preference1SubjectId", "Subjects", "SET NULL"),
+            new("Preference2SubjectId", "Subjects", "SET NULL"),
+            new("Preference3SubjectId", "Subjects", "SET NULL"),
+            new("Preference4SubjectId", "Subjects", "SET NULL"),
+            new("Preference5SubjectId", "Subjects", "SET NULL")
+        ], null, cancellationToken);
         await RepairTableForeignKeysAsync(connection, "Room", [
             new("BuildingId", "Buildings", "CASCADE"),
             new("PreferredDepartmentId", "Departments", "SET NULL")
@@ -237,6 +253,107 @@ public static class ProjectDatabase
     }
 
     private sealed record ExpectedForeignKey(string Column, string PrincipalTable, string OnDelete);
+
+    private static async Task RemoveRetiredCapacityColumnsAsync(System.Data.Common.DbConnection connection, CancellationToken cancellationToken)
+    {
+        await RebuildTableAsync(connection, "Sections", ["Capacity"],
+            ["Id", "Name", "SemesterId", "IsActive"],
+            temporaryTable => $"CREATE TABLE {QuoteIdentifier(temporaryTable)} (" +
+                "\"Id\" TEXT NOT NULL CONSTRAINT \"PK_Sections\" PRIMARY KEY, " +
+                "\"Name\" TEXT NOT NULL, \"SemesterId\" TEXT NOT NULL, " +
+                "\"IsActive\" INTEGER NOT NULL DEFAULT 1, " +
+                "CONSTRAINT \"FK_Sections_Semesters_SemesterId\" FOREIGN KEY (\"SemesterId\") REFERENCES \"Semesters\" (\"Id\") ON DELETE RESTRICT);",
+            new Dictionary<string, string> { ["IsActive"] = "1" }, cancellationToken);
+
+        await RebuildTableAsync(connection, "LabBatch", ["Capacity"],
+            ["Id", "SectionId", "Name", "IsActive"],
+            temporaryTable => $"CREATE TABLE {QuoteIdentifier(temporaryTable)} (" +
+                "\"Id\" TEXT NOT NULL CONSTRAINT \"PK_LabBatch\" PRIMARY KEY, " +
+                "\"SectionId\" TEXT NOT NULL, \"Name\" TEXT NOT NULL, \"IsActive\" INTEGER NOT NULL, " +
+                "CONSTRAINT \"FK_LabBatch_Sections_SectionId\" FOREIGN KEY (\"SectionId\") REFERENCES \"Sections\" (\"Id\") ON DELETE RESTRICT);",
+            new Dictionary<string, string> { ["IsActive"] = "1" }, cancellationToken);
+
+        await RebuildTableAsync(connection, "Room", ["Capacity", "MaximumCombinedStudents"],
+            ["Id", "Name", "BuildingId", "Type", "CabinCapacity", "IsLab", "SpaceType", "PreferredDepartmentId", "IsActive", "AllowCombinedLab"],
+            temporaryTable => $"CREATE TABLE {QuoteIdentifier(temporaryTable)} (" +
+                "\"Id\" TEXT NOT NULL CONSTRAINT \"PK_Room\" PRIMARY KEY, " +
+                "\"Name\" TEXT NOT NULL, \"BuildingId\" TEXT NOT NULL, \"Type\" INTEGER NOT NULL, " +
+                "\"CabinCapacity\" INTEGER NOT NULL, \"IsLab\" INTEGER NOT NULL, \"SpaceType\" INTEGER NOT NULL, " +
+                "\"PreferredDepartmentId\" TEXT NULL, \"IsActive\" INTEGER NOT NULL DEFAULT 1, " +
+                "\"AllowCombinedLab\" INTEGER NOT NULL, " +
+                "CONSTRAINT \"CK_Room_CabinCapacity\" CHECK (CabinCapacity > 0), " +
+                "CONSTRAINT \"FK_Room_Buildings_BuildingId\" FOREIGN KEY (\"BuildingId\") REFERENCES \"Buildings\" (\"Id\") ON DELETE CASCADE, " +
+                "CONSTRAINT \"FK_Room_Departments_PreferredDepartmentId\" FOREIGN KEY (\"PreferredDepartmentId\") REFERENCES \"Departments\" (\"Id\") ON DELETE SET NULL);",
+            new Dictionary<string, string>
+            {
+                ["CabinCapacity"] = "1",
+                ["IsActive"] = "1",
+                ["AllowCombinedLab"] = "0"
+            }, cancellationToken);
+    }
+
+    private static async Task RebuildTableAsync(
+        System.Data.Common.DbConnection connection,
+        string table,
+        IReadOnlyCollection<string> retiredColumns,
+        IReadOnlyList<string> targetColumns,
+        Func<string, string> createTableSql,
+        Dictionary<string, string> fallbackExpressions,
+        CancellationToken cancellationToken)
+    {
+        var quotedTable = QuoteIdentifier(table);
+        var sourceColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var columnsCommand = connection.CreateCommand())
+        {
+            columnsCommand.CommandText = $"PRAGMA table_info({quotedTable});";
+            await using var reader = await columnsCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken)) sourceColumns.Add(reader.GetString(1));
+        }
+        if (sourceColumns.Count == 0 ||
+            !retiredColumns.Any(sourceColumns.Contains) && targetColumns.All(sourceColumns.Contains)) return;
+
+        var indexesAndTriggers = new List<string>();
+        await using (var objectsCommand = connection.CreateCommand())
+        {
+            objectsCommand.CommandText = "SELECT sql FROM sqlite_master WHERE tbl_name = $table AND type IN ('index', 'trigger') AND sql IS NOT NULL ORDER BY type, name;";
+            var parameter = objectsCommand.CreateParameter();
+            parameter.ParameterName = "$table";
+            parameter.Value = table;
+            objectsCommand.Parameters.Add(parameter);
+            await using var reader = await objectsCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken)) indexesAndTriggers.Add(reader.GetString(0));
+        }
+
+        var temporaryTable = $"__CapacityCleanup_{table}_{Guid.NewGuid():N}";
+        var selectExpressions = targetColumns.Select(column =>
+        {
+            if (sourceColumns.Contains(column)) return QuoteIdentifier(column);
+            if (column == "CabinCapacity" && sourceColumns.Contains("Capacity"))
+                return "CASE WHEN \"SpaceType\" = 2 THEN \"Capacity\" ELSE 1 END";
+            if (fallbackExpressions.TryGetValue(column, out var expression)) return expression;
+            throw new InvalidOperationException($"Cannot preserve {table}.{column} while removing obsolete capacity fields.");
+        }).ToArray();
+
+        await ExecuteCommandAsync(connection, "PRAGMA foreign_keys = OFF;", cancellationToken);
+        try
+        {
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            await ExecuteCommandAsync(connection, createTableSql(temporaryTable), cancellationToken, transaction);
+            await ExecuteCommandAsync(connection,
+                $"INSERT INTO {QuoteIdentifier(temporaryTable)} ({string.Join(", ", targetColumns.Select(QuoteIdentifier))}) " +
+                $"SELECT {string.Join(", ", selectExpressions)} FROM {quotedTable};",
+                cancellationToken, transaction);
+            await ExecuteCommandAsync(connection, $"DROP TABLE {quotedTable};", cancellationToken, transaction);
+            await ExecuteCommandAsync(connection, $"ALTER TABLE {QuoteIdentifier(temporaryTable)} RENAME TO {quotedTable};", cancellationToken, transaction);
+            foreach (var sql in indexesAndTriggers)
+                await ExecuteCommandAsync(connection, sql, cancellationToken, transaction);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            await ExecuteCommandAsync(connection, "PRAGMA foreign_keys = ON;", cancellationToken);
+        }
+    }
 
     private static async Task RepairTableForeignKeysAsync(
         System.Data.Common.DbConnection connection,

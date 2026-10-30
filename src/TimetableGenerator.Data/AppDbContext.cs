@@ -56,7 +56,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<SemesterEntity>().ToTable("Semesters");
         modelBuilder.Entity<SectionEntity>().ToTable("Sections");
         modelBuilder.Entity<SubjectEntity>().ToTable("Subjects");
-        modelBuilder.Entity<RoomEntity>().ToTable("Room", t => t.HasCheckConstraint("CK_Room_Capacity", "Capacity > 0"));
+        modelBuilder.Entity<RoomEntity>().ToTable("Room", t => t.HasCheckConstraint("CK_Room_CabinCapacity", "CabinCapacity > 0"));
         modelBuilder.Entity<CourseOfferingEntity>().ToTable("CourseOfferings");
         modelBuilder.Entity<TimePeriodEntity>().ToTable("TimePeriods");
         modelBuilder.Entity<TimetableEntryEntity>().ToTable("TimetableEntries");
@@ -66,8 +66,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<FacultyPreferenceEntity>().ToTable("FacultyPreferences");
 
         modelBuilder.Entity<FacultyEntity>().ToTable(t => t.HasCheckConstraint("CK_Faculty_LoadRange", "MinimumWeeklyHours <= TargetWeeklyHours AND TargetWeeklyHours <= MaximumWeeklyHours"));
-        modelBuilder.Entity<SectionEntity>().ToTable(t => t.HasCheckConstraint("CK_Section_Capacity", "Capacity > 0"));
-        modelBuilder.Entity<LabBatchEntity>().ToTable("LabBatch", t => t.HasCheckConstraint("CK_LabBatch_Capacity", "Capacity > 0"));
+        modelBuilder.Entity<LabBatchEntity>().ToTable("LabBatch");
         modelBuilder.Entity<SectionLectureRoomPreferenceEntity>().ToTable("SectionLectureRoomPreference");
         modelBuilder.Entity<DepartmentLabZonePreferenceEntity>().ToTable("DepartmentLabZonePreference");
         modelBuilder.Entity<CourseOfferingEntity>().ToTable(t => t.HasCheckConstraint("CK_Offering_Hours", "LectureHours >= 0 AND LabHours >= 0 AND TutorialHours >= 0"));
@@ -79,6 +78,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference1Subject).WithMany().HasForeignKey(x => x.Preference1SubjectId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference2Subject).WithMany().HasForeignKey(x => x.Preference2SubjectId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference3Subject).WithMany().HasForeignKey(x => x.Preference3SubjectId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference4Subject).WithMany().HasForeignKey(x => x.Preference4SubjectId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<FacultyPreferenceEntity>().HasOne(x => x.Preference5Subject).WithMany().HasForeignKey(x => x.Preference5SubjectId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<BranchEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<AcademicDivisionEntity>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<AcademicDivisionEntity>().HasIndex(x => new { x.DepartmentId, x.Name }).IsUnique();

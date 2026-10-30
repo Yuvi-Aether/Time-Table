@@ -22,8 +22,8 @@ public sealed class FacultyAssignmentServiceTests
                 var year = new AcademicYearEntity { Name = "2026-27", IsActive = true };
                 var branch = new BranchEntity { Name = "Computer Engineering", Code = "CE" };
                 var semester = new SemesterEntity { Name = "Semester 1", Number = 1, Branch = branch, AcademicYear = year };
-                var sectionA = new SectionEntity { Name = "Division A", Capacity = 30, Semester = semester };
-                var sectionB = new SectionEntity { Name = "Division B", Capacity = 30, Semester = semester };
+                var sectionA = new SectionEntity { Name = "Division A", Semester = semester };
+                var sectionB = new SectionEntity { Name = "Division B", Semester = semester };
                 var dbms = new SubjectEntity { Code = "DBMS", Name = "Database Systems" };
                 var os = new SubjectEntity { Code = "OS", Name = "Operating Systems" };
                 var patel = new FacultyEntity { EmployeeCode = "F-P", Name = "Prof. Patel" };
@@ -32,8 +32,8 @@ public sealed class FacultyAssignmentServiceTests
                 var unranked = new FacultyEntity { EmployeeCode = "F-U", Name = "Prof. Unranked" };
                 var irrelevant = new FacultyEntity { EmployeeCode = "F-X", Name = "Prof. Elsewhere" };
                 var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
-                var roomA = new RoomEntity { Name = "201", Type = RoomType.Classroom, Capacity = 40, Building = building };
-                var roomB = new RoomEntity { Name = "202", Type = RoomType.Classroom, Capacity = 40, Building = building };
+                var roomA = new RoomEntity { Name = "201", Type = RoomType.Classroom, Building = building };
+                var roomB = new RoomEntity { Name = "202", Type = RoomType.Classroom, Building = building };
                 var period = new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 0) };
                 setup.AddRange(year, branch, semester, sectionA, sectionB, dbms, os, patel, shah, mehta, unranked, irrelevant, building, roomA, roomB, period);
                 await setup.SaveChangesAsync();
@@ -72,10 +72,10 @@ public sealed class FacultyAssignmentServiceTests
                 var domainFaculty = new Faculty(patel.Id, patel.EmployeeCode, patel.Name, 0, 8, 16);
                 var domainSubjectDbms = new Subject(dbms.Id, dbms.Code, dbms.Name, 1, false);
                 var domainSubjectOs = new Subject(os.Id, os.Code, os.Name, 1, false);
-                var domainSectionA = new Section(sectionA.Id, sectionA.Name, sectionA.Capacity);
-                var domainSectionB = new Section(sectionB.Id, sectionB.Name, sectionB.Capacity);
-                var domainRoomA = new Room(roomA.Id, roomA.Name, roomA.Type, roomA.Capacity, roomA.IsLab);
-                var domainRoomB = new Room(roomB.Id, roomB.Name, roomB.Type, roomB.Capacity, roomB.IsLab);
+                var domainSectionA = new Section(sectionA.Id, sectionA.Name);
+                var domainSectionB = new Section(sectionB.Id, sectionB.Name);
+                var domainRoomA = new Room(roomA.Id, roomA.Name, roomA.Type, roomA.IsLab);
+                var domainRoomB = new Room(roomB.Id, roomB.Name, roomB.Type, roomB.IsLab);
                 var domainPeriod = new TimePeriod(period.Id, period.Day, period.PeriodNumber, period.StartTime, period.EndTime);
                 dbmsDomainEntry = new TimetableEntry(dbmsEntryId, new CourseOffering(dbmsOffering.Id, domainSubjectDbms, domainSectionA, domainFaculty, 1, 0, 0), domainRoomA, domainPeriod, 1, SessionType.Lecture);
                 osDomainEntry = new TimetableEntry(osEntryId, new CourseOffering(osOffering.Id, domainSubjectOs, domainSectionB, domainFaculty, 1, 0, 0), domainRoomB, domainPeriod, 1, SessionType.Lecture);

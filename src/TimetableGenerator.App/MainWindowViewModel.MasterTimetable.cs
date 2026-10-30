@@ -40,11 +40,14 @@ public sealed partial class MainWindowViewModel
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
             var divisions = db.CourseOfferings.AsNoTracking()
                 .Where(x => x.IsActive && x.Subject.IsActive && x.Section.IsActive && x.Section.Semester.IsActive && x.Section.Semester.Branch.IsActive)
-                .Select(x => new MasterDivision(x.SectionId, x.Section.Name, x.Section.Semester.Branch.Code, x.Section.Semester.Number))
+                .Select(x => new MasterDivision(x.SectionId, x.Section.Name, x.Section.Semester.Branch.Code,
+                    x.Section.Semester.Number, x.Section.Semester.Branch.Department != null
+                        ? x.Section.Semester.Branch.Department.Code
+                        : null, x.Section.Semester.Branch.Name))
                 .Distinct()
                 .ToList()
-                .OrderBy(x => x.Branch, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(x => x.Semester)
+                .OrderBy(x => x.Semester)
+                .ThenBy(x => x.DisplayBranch, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             foreach (var division in divisions)
@@ -64,7 +67,7 @@ public sealed partial class MainWindowViewModel
             var entries = db.TimetableEntries.AsNoTracking()
                 .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive)
                 .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
-                .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch)
+                .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch).ThenInclude(x => x.Department)
                 .Include(x => x.Room)
                 .Include(x => x.StartTimePeriod)
                 .Include(x => x.FacultyOverride)
@@ -119,10 +122,8 @@ public sealed partial class MainWindowViewModel
             {
                 var cells = divisions.Select(division => new MasterTimetableCell(
                     division.DisplayName,
-                    period.IsBreak ? [] : sessionsByCell.GetValueOrDefault((division.Id, period.Id), [])
-                        .OrderBy(x => x.SubjectCode, StringComparer.CurrentCultureIgnoreCase)
-                        .ThenBy(x => x.RoomName, StringComparer.CurrentCultureIgnoreCase)
-                        .ToList())).ToList();
+                    period.IsBreak ? [] : MasterTimetableLayout.OrderSessions(
+                        sessionsByCell.GetValueOrDefault((division.Id, period.Id), [])).ToList())).ToList();
                 MasterTimetableRows.Add(new MasterTimetableLine(
                     period.Day,
                     period.IsBreak
@@ -150,6 +151,7 @@ public sealed partial class MainWindowViewModel
             Summary = exception.GetBaseException().Message;
         }
 
+        RefreshFacultyLoad();
         MasterTimetableChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -176,7 +178,13 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    public byte[] CreateMasterTimetableWorkbook() => MasterTimetableWorkbook.Generate(DivisionHeaders.ToList(), MasterTimetableRows.ToList());
+    public byte[] CreateMasterTimetableWorkbook()
+    {
+        RefreshFacultyLoad();
+        if (FacultyLoadMessage.StartsWith("Could not load faculty hours:", StringComparison.Ordinal))
+            throw new InvalidOperationException(FacultyLoadMessage);
+        return MasterTimetableWorkbook.Generate(DivisionHeaders.ToList(), MasterTimetableRows.ToList(), FacultyLoadRows.ToList());
+    }
 
     public void RequestMasterTimetableExport() => ExportMasterTimetableRequested?.Invoke(this, EventArgs.Empty);
 
@@ -215,31 +223,71 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private sealed record MasterDivision(Guid Id, string Name, string Branch, int Semester)
+    private sealed record MasterDivision(Guid Id, string Name, string Branch, int Semester,
+        string? DepartmentCode = null, string? BranchName = null)
     {
+        public string DisplayBranch
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(BranchName))
+                {
+                    var singleWordName = BranchName.Trim();
+                    if (singleWordName.Length is >= 2 and <= 6 && singleWordName.All(char.IsLetter))
+                        return singleWordName.ToUpperInvariant();
+
+                    var closingParenthesis = BranchName.LastIndexOf(')');
+                    var openingParenthesis = closingParenthesis > 0 ? BranchName.LastIndexOf('(', closingParenthesis) : -1;
+                    if (openingParenthesis >= 0)
+                    {
+                        var abbreviation = BranchName[(openingParenthesis + 1)..closingParenthesis].Trim();
+                        if (abbreviation.Length is >= 2 and <= 6 && abbreviation.All(char.IsLetter) && abbreviation.Any(char.IsUpper))
+                            return abbreviation.ToUpperInvariant();
+                    }
+
+                    var firstWord = BranchName.Split([' ', '-', '_', '/', '(', ')'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                    if (firstWord is { Length: >= 2 and <= 6 } && firstWord.All(char.IsLetter) &&
+                        firstWord.All(character => !char.IsLetter(character) || char.IsUpper(character)))
+                        return firstWord.ToUpperInvariant();
+
+                    var words = BranchName.Split([' ', '-', '_', '/', '(', ')'], StringSplitOptions.RemoveEmptyEntries)
+                        .Where(word => !word.Equals("and", StringComparison.OrdinalIgnoreCase) &&
+                                       !word.Equals("of", StringComparison.OrdinalIgnoreCase) &&
+                                       !word.Equals("the", StringComparison.OrdinalIgnoreCase) &&
+                                       !word.Equals("department", StringComparison.OrdinalIgnoreCase) &&
+                                       !word.Equals("branch", StringComparison.OrdinalIgnoreCase) &&
+                                       !word.Equals("program", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    var initials = string.Concat(words.Where(word => word.Any(char.IsLetter))
+                        .Select(word => word.First(char.IsLetter))).ToUpperInvariant();
+                    if (initials.Length >= 2) return initials;
+                }
+                if (!string.IsNullOrWhiteSpace(DepartmentCode)) return DepartmentCode.Trim();
+                return Branch;
+            }
+        }
+
         public string DisplayName
         {
             get
             {
-                var numericBranch = Branch.All(char.IsDigit);
-                var prefix = $"{Branch}{Semester}";
-                if (Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (!numericBranch) return Name;
-                    var division = Name[prefix.Length..].Trim(' ', '-', '_');
-                    return $"{Branch} · Sem {Semester}{(division.Length == 0 ? string.Empty : $" · {division}")}";
-                }
-                var suffix = Name.StartsWith(Branch, StringComparison.OrdinalIgnoreCase)
-                    ? Name[Branch.Length..].Trim(' ', '-', '_')
-                    : Name.StartsWith("Division", StringComparison.OrdinalIgnoreCase)
-                        ? Name[8..].Trim(' ', '-', '_')
-                        : Name.StartsWith("Div", StringComparison.OrdinalIgnoreCase)
-                            ? Name[3..].Trim(' ', '-', '_')
-                            : Name;
-                if (numericBranch) return $"{Branch} · Sem {Semester}{(suffix.Length == 0 ? string.Empty : $" · {suffix}")}";
-                return $"{Branch}{Semester}{suffix}";
+                var division = Name.Trim();
+                division = RemovePrefix(division, Branch);
+                if (!string.Equals(DisplayBranch, Branch, StringComparison.OrdinalIgnoreCase))
+                    division = RemovePrefix(division, DisplayBranch);
+                division = RemovePrefix(division, $"S{Semester}");
+                division = RemovePrefix(division, Semester.ToString(CultureInfo.InvariantCulture));
+                division = RemovePrefix(division, "Division");
+                division = RemovePrefix(division, "Div");
+
+                return $"{DisplayBranch} · Sem {Semester}{(division.Length == 0 ? string.Empty : $" · {division}")}";
             }
         }
+
+        private static string RemovePrefix(string value, string prefix) =>
+            value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? value[prefix.Length..].Trim(' ', '-', '_')
+                : value;
     }
 }
 
@@ -358,6 +406,28 @@ public static class MasterTimetableLayout
     public static string FormatTimeRange(TimeOnly start, TimeOnly end) =>
         $"{start.ToString("h:mm tt", CultureInfo.InvariantCulture)}–{end.ToString("h:mm tt", CultureInfo.InvariantCulture)}";
 
+    public static IOrderedEnumerable<MasterTimetableSession> OrderSessions(IEnumerable<MasterTimetableSession> sessions) =>
+        sessions.OrderBy(session => session.IsLab ? 0 : 1)
+            .ThenBy(session => session.IsLab ? BatchSortKey(session).Number : int.MaxValue)
+            .ThenBy(session => session.IsLab ? BatchSortKey(session).Prefix : string.Empty, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(session => session.SubjectCode, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(session => session.RoomName, StringComparer.CurrentCultureIgnoreCase);
+
+    private static (int Number, string Prefix) BatchSortKey(MasterTimetableSession session)
+    {
+        var batchKeys = session.LabBatchNames.Select(name =>
+        {
+            var trimmed = name.Trim();
+            var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+            var number = int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? parsed : int.MaxValue;
+            var prefix = new string(trimmed.TakeWhile(character => !char.IsDigit(character)).Where(char.IsLetter).ToArray());
+            return (Number: number, Prefix: prefix);
+        }).OrderBy(key => key.Number)
+            .ThenBy(key => key.Prefix, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        return batchKeys.Count == 0 ? (int.MaxValue, string.Empty) : batchKeys[0];
+    }
+
     private static int FindContinuedLabSpan(IReadOnlyList<MasterTimetableLine> rows, int rowIndex, int columnIndex)
     {
         var startRow = rows[rowIndex];
@@ -434,7 +504,7 @@ public sealed record MasterTimetableSession(
     public string LabBatchDisplay => string.Join(", ", LabBatchNames.Select(StripBatchPrefix));
     public string LabSubjectDisplay => string.IsNullOrWhiteSpace(SubjectName) ? SubjectCode : $"{SubjectName} ({SubjectCode})";
     public string FacultyInitials => !HasFaculty
-        ? "Unassigned"
+        ? (IsLab ? "N.A." : "Unassigned")
         : !string.IsNullOrWhiteSpace(FacultyShortName) ? FacultyShortName.Trim() : CreateFacultyInitials(FacultyName!);
     public string LabFacultyDisplay => FacultyInitials;
     public string LabDisplay => string.Join(" - ", new[] { LabBatchDisplay, LabSubjectDisplay, LabFacultyDisplay, RoomName }

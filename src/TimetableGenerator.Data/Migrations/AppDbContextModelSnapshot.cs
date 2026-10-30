@@ -97,9 +97,6 @@ namespace TimetableGenerator.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Capacity")
-                        .HasColumnType("INTEGER");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
@@ -113,7 +110,6 @@ namespace TimetableGenerator.Data.Migrations
                     b.HasKey("Id");
                     b.HasIndex("SectionId", "Name").IsUnique();
                     b.ToTable("LabBatch", (string)null);
-                    b.HasCheckConstraint("CK_LabBatch_Capacity", "Capacity > 0");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.BuildingEntity", b =>
@@ -275,6 +271,31 @@ namespace TimetableGenerator.Data.Migrations
                     b.ToTable("FacultySubjects");
                 });
 
+            modelBuilder.Entity("TimetableGenerator.Data.FacultyPreferenceEntity", b =>
+                {
+                    b.Property<Guid>("FacultyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("Preference1SubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("Preference2SubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("Preference3SubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("Preference4SubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("Preference5SubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("FacultyId");
+
+                    b.ToTable("FacultyPreferences");
+                });
+
             modelBuilder.Entity("TimetableGenerator.Data.DepartmentLabZonePreferenceEntity", b =>
                 {
                     b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
@@ -312,7 +333,7 @@ namespace TimetableGenerator.Data.Migrations
                     b.Property<Guid>("BuildingId")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Capacity")
+                    b.Property<int>("CabinCapacity")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("PreferredDepartmentId")
@@ -324,9 +345,6 @@ namespace TimetableGenerator.Data.Migrations
                         .HasDefaultValue(true);
 
                     b.Property<bool>("IsLab")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int?>("MaximumCombinedStudents")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")
@@ -350,7 +368,7 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.ToTable("Room");
 
-                    b.HasCheckConstraint("CK_Room_Capacity", "Capacity > 0");
+                    b.HasCheckConstraint("CK_Room_CabinCapacity", "CabinCapacity > 0");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.SectionEntity", b =>
@@ -358,9 +376,6 @@ namespace TimetableGenerator.Data.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
-
-                    b.Property<int>("Capacity")
-                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -380,7 +395,6 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.ToTable("Sections");
 
-                    b.HasCheckConstraint("CK_Section_Capacity", "Capacity > 0");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.SemesterEntity", b =>
@@ -625,6 +639,47 @@ namespace TimetableGenerator.Data.Migrations
 
                     b.Navigation("Faculty");
                     b.Navigation("Subject");
+                });
+
+            modelBuilder.Entity("TimetableGenerator.Data.FacultyPreferenceEntity", b =>
+                {
+                    b.HasOne("TimetableGenerator.Data.FacultyEntity", "Faculty")
+                        .WithOne()
+                        .HasForeignKey("TimetableGenerator.Data.FacultyPreferenceEntity", "FacultyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TimetableGenerator.Data.SubjectEntity", "Preference1Subject")
+                        .WithMany()
+                        .HasForeignKey("Preference1SubjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TimetableGenerator.Data.SubjectEntity", "Preference2Subject")
+                        .WithMany()
+                        .HasForeignKey("Preference2SubjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TimetableGenerator.Data.SubjectEntity", "Preference3Subject")
+                        .WithMany()
+                        .HasForeignKey("Preference3SubjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TimetableGenerator.Data.SubjectEntity", "Preference4Subject")
+                        .WithMany()
+                        .HasForeignKey("Preference4SubjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TimetableGenerator.Data.SubjectEntity", "Preference5Subject")
+                        .WithMany()
+                        .HasForeignKey("Preference5SubjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Faculty");
+                    b.Navigation("Preference1Subject");
+                    b.Navigation("Preference2Subject");
+                    b.Navigation("Preference3Subject");
+                    b.Navigation("Preference4Subject");
+                    b.Navigation("Preference5Subject");
                 });
 
             modelBuilder.Entity("TimetableGenerator.Data.DepartmentLabZonePreferenceEntity", b =>

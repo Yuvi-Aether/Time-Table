@@ -19,9 +19,13 @@ public partial class MainWindow : Window
         KeyDown += OnMainWindowKeyDown;
         viewModel.DownloadFacultyPreferenceTemplateRequested += async (_, _) => await DownloadFacultyPreferenceTemplateAsync(viewModel);
         viewModel.ImportFacultyPreferencesRequested += async (_, _) => await ImportFacultyPreferencesAsync(viewModel);
+        viewModel.ExportFacultyReportRequested += async (_, _) => await ExportFacultyReportAsync(viewModel);
         viewModel.ExportMasterTimetableRequested += async (_, _) => await ExportMasterTimetableAsync(viewModel);
+        viewModel.TimetableViewsExportRequested += async (_, _) => await ExportTimetableViewsAsync(viewModel);
         viewModel.MasterTimetableChanged += (_, _) => Dispatcher.UIThread.Post(() => PopulateMasterTimetableGrid(viewModel));
+        viewModel.IndividualTimetablesChanged += (_, _) => Dispatcher.UIThread.Post(() => PopulateIndividualTimetableGrids(viewModel));
         PopulateMasterTimetableGrid(viewModel);
+        PopulateIndividualTimetableGrids(viewModel);
         if (this.FindControl<RoomLabsView>("RoomsLabsTabView")?.DataContext is RoomLabsViewModel roomLabsViewModel)
             roomLabsViewModel.RoomCatalogChanged += (_, _) =>
             {
@@ -58,6 +62,18 @@ public partial class MainWindow : Window
     private void OnToggleTimetableEditMode(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel) viewModel.ToggleTimetableEditMode();
+    }
+
+    private void OnRefreshMasterTimetableClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel) viewModel.RefreshMasterTimetable();
+    }
+
+    private void OnTimetableViewTopClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string viewerName } &&
+            this.FindControl<ScrollViewer>(viewerName) is { } scrollViewer)
+            scrollViewer.Offset = new Avalonia.Vector(scrollViewer.Offset.X, 0);
     }
 
     private async Task ShowFacultyAssignmentDialogAsync(MainWindowViewModel viewModel, MasterTimetableSession session)
@@ -172,16 +188,17 @@ public partial class MainWindow : Window
         var dialog = new Window
         {
             Title = "Edit subject schedule",
-            Width = 620,
-            Height = 450,
-            MinWidth = 480,
-            MinHeight = 360,
+            Width = 1020,
+            Height = 760,
+            MinWidth = 760,
+            MinHeight = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner
         };
         var layout = new Grid
         {
             Margin = new Avalonia.Thickness(20),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*,Auto")
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto"),
+            RowSpacing = 8
         };
         layout.Children.Add(new TextBlock
         {
@@ -199,39 +216,53 @@ public partial class MainWindow : Window
         Grid.SetRow(context, 1);
         layout.Children.Add(context);
 
-        var timeLabel = new TextBlock { Text = "Day and time", FontWeight = Avalonia.Media.FontWeight.SemiBold };
-        Grid.SetRow(timeLabel, 2);
-        layout.Children.Add(timeLabel);
-        var timeOptions = new ComboBox
+        var legend = new TextBlock
         {
-            ItemsSource = options.TimeOptions,
-            SelectedItem = options.TimeOptions.FirstOrDefault(x => x.PeriodId == options.CurrentPeriodId),
-            DisplayMemberBinding = new Avalonia.Data.Binding(nameof(ScheduleTimeOption.Label)),
-            MinHeight = 38
+            Text = "Choose a destination cell. Blue marks the current or selected time; yellow shows another scheduled session; red marks a same-class overlap.",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Opacity = 0.85
         };
-        Grid.SetRow(timeOptions, 3);
-        layout.Children.Add(timeOptions);
+        Grid.SetRow(legend, 2);
+        layout.Children.Add(legend);
 
-        var roomAndFooter = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(0, 12, 0, 0) };
-        roomAndFooter.Children.Add(new TextBlock { Text = "Room", FontWeight = Avalonia.Media.FontWeight.SemiBold });
+        var selectedTime = options.TimeOptions.FirstOrDefault(x => x.PeriodId == options.CurrentPeriodId);
+        var gridHost = new ContentControl();
+        var gridScroll = new ScrollViewer
+        {
+            Content = gridHost,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
+        };
+        Grid.SetRow(gridScroll, 3);
+        layout.Children.Add(gridScroll);
+
+        var roomRow = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 10,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        roomRow.Children.Add(new TextBlock
+        {
+            Text = "Room",
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        });
         var roomOptions = new ComboBox
         {
             ItemsSource = options.RoomOptions,
             SelectedItem = options.RoomOptions.FirstOrDefault(x => x.RoomId == options.CurrentRoomId),
             DisplayMemberBinding = new Avalonia.Data.Binding(nameof(ScheduleRoomOption.Label)),
-            MinHeight = 38
+            MinHeight = 38,
+            Width = 320
         };
-        roomAndFooter.Children.Add(roomOptions);
-        roomAndFooter.Children.Add(new TextBlock
-        {
-            Text = "Room and faculty conflicts will be highlighted red after saving.",
-            Opacity = 0.8,
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
-        });
+        roomRow.Children.Add(roomOptions);
+
+        var selectedDestination = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var initialMessage = options.TimeOptions.Count == 0
             ? "No consecutive teaching periods are available for this session."
             : options.RoomOptions.Count == 0
-                ? "No active room matches this session’s type and capacity."
+                ? "No active room matches this session’s type."
                 : string.Empty;
         var message = new TextBlock
         {
@@ -239,7 +270,6 @@ public partial class MainWindow : Window
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             Foreground = Avalonia.Media.Brushes.Firebrick
         };
-        roomAndFooter.Children.Add(message);
         var buttons = new StackPanel
         {
             Orientation = Avalonia.Layout.Orientation.Horizontal,
@@ -254,10 +284,9 @@ public partial class MainWindow : Window
         };
         save.Click += (_, _) =>
         {
-            if (timeOptions.SelectedItem is not ScheduleTimeOption selectedTime ||
-                roomOptions.SelectedItem is not ScheduleRoomOption selectedRoom)
+            if (selectedTime is null || roomOptions.SelectedItem is not ScheduleRoomOption selectedRoom)
             {
-                message.Text = "Choose a day, time, and room.";
+                message.Text = "Choose a destination time and room.";
                 return;
             }
             if (!viewModel.SaveTimetableSchedule(session.EntryId, selectedTime.PeriodId, selectedRoom.RoomId, out var error))
@@ -271,24 +300,340 @@ public partial class MainWindow : Window
         cancel.Click += (_, _) => dialog.Close();
         buttons.Children.Add(save);
         buttons.Children.Add(cancel);
-        roomAndFooter.Children.Add(buttons);
-        Grid.SetRow(roomAndFooter, 4);
-        Grid.SetRowSpan(roomAndFooter, 2);
-        layout.Children.Add(roomAndFooter);
+
+        var footer = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(0, 4, 0, 0) };
+        footer.Children.Add(roomRow);
+        footer.Children.Add(selectedDestination);
+        footer.Children.Add(message);
+        footer.Children.Add(buttons);
+        Grid.SetRow(footer, 4);
+        layout.Children.Add(footer);
+
+        void UpdateSelectedDestination(ScheduleTimeOption choice)
+        {
+            if (choice.ConflictingSubjects.Count > 0)
+            {
+                selectedDestination.Text = $"Selected: {choice.Label}\nSame-class overlap with: {string.Join("; ", choice.ConflictingSubjects)}";
+                selectedDestination.Foreground = ParseBrush("#B42318");
+            }
+            else if (choice.OccupiedSubjects.Count > 0)
+            {
+                selectedDestination.Text = $"Selected: {choice.Label}\nOther session(s) already scheduled: {string.Join("; ", choice.OccupiedSubjects)}";
+                selectedDestination.Foreground = ParseBrush("#9A6700");
+            }
+            else
+            {
+                selectedDestination.Text = $"Selected destination: {choice.Label}";
+                selectedDestination.Foreground = ParseBrush("#334155");
+            }
+        }
+
+        void RefreshSchedulePicker()
+        {
+            gridHost.Content = CreateSchedulePickerGrid(options, selectedTime, choice =>
+            {
+                selectedTime = choice;
+                UpdateSelectedDestination(choice);
+                RefreshSchedulePicker();
+            });
+        }
+
+        if (selectedTime is not null) UpdateSelectedDestination(selectedTime);
+        RefreshSchedulePicker();
         dialog.Content = layout;
         await dialog.ShowDialog(this);
     }
 
+    private static Grid CreateSchedulePickerGrid(ScheduleEditOptions options, ScheduleTimeOption? selectedTime,
+        Action<ScheduleTimeOption> onSelect)
+    {
+        var grid = new Grid { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(155) });
+        foreach (var _ in options.Days)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(175) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 42 });
+        foreach (var _ in options.GridRows)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 84 });
+
+        var timeHeader = CreateTimetableHeader("TIME");
+        Grid.SetRow(timeHeader, 0);
+        Grid.SetColumn(timeHeader, 0);
+        grid.Children.Add(timeHeader);
+        for (var dayIndex = 0; dayIndex < options.Days.Count; dayIndex++)
+        {
+            var dayHeader = CreateTimetableHeader(options.Days[dayIndex]);
+            Grid.SetRow(dayHeader, 0);
+            Grid.SetColumn(dayHeader, dayIndex + 1);
+            grid.Children.Add(dayHeader);
+        }
+
+        for (var rowIndex = 0; rowIndex < options.GridRows.Count; rowIndex++)
+        {
+            var row = options.GridRows[rowIndex];
+            var timeCell = CreateTimetableBodyBorder(row.TimeLabel, ParseBrush("#EAF0F8"), ParseBrush("#CBD5E1"));
+            Grid.SetRow(timeCell, rowIndex + 1);
+            Grid.SetColumn(timeCell, 0);
+            grid.Children.Add(timeCell);
+
+            for (var dayIndex = 0; dayIndex < row.Cells.Count; dayIndex++)
+            {
+                var cell = row.Cells[dayIndex];
+                Control cellControl;
+                if (cell.PeriodId is null)
+                {
+                    cellControl = CreateTimetableBodyBorder("", ParseBrush("#F3F4F6"), ParseBrush("#CBD5E1"));
+                }
+                else if (cell.IsBreak)
+                {
+                    cellControl = CreateTimetableBodyBorder("Break", ParseBrush("#E5E7EB"), ParseBrush("#CBD5E1"));
+                }
+                else
+                {
+                    var option = cell.Option;
+                    var selectedSpan = selectedTime is not null &&
+                        string.Equals(selectedTime.Day, cell.Day, StringComparison.OrdinalIgnoreCase) &&
+                        cell.PeriodNumber >= selectedTime.StartPeriodNumber &&
+                        cell.PeriodNumber < selectedTime.StartPeriodNumber + selectedTime.Duration;
+                    var containsCurrent = cell.Occupants.Any(x => x.IsCurrent);
+                    var hasOverlap = option?.ConflictingSubjects.Count > 0;
+                    var hasOtherOccupants = cell.Occupants.Any(x => !x.IsCurrent);
+                    var background = hasOverlap
+                        ? ParseBrush("#FEE2E2")
+                        : selectedSpan || containsCurrent
+                            ? ParseBrush("#DBEAFE")
+                            : hasOtherOccupants
+                                ? ParseBrush("#FEF3C7")
+                                : ParseBrush("#F8FAFC");
+                    var border = hasOverlap
+                        ? ParseBrush("#B42318")
+                        : selectedSpan
+                            ? ParseBrush("#2563EB")
+                            : hasOtherOccupants
+                                ? ParseBrush("#D97706")
+                                : ParseBrush("#CBD5E1");
+                    var content = new StackPanel { Spacing = 3 };
+                    content.Children.Add(new TextBlock
+                    {
+                        Text = cell.TimeRange,
+                        FontSize = 10,
+                        FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                        Foreground = ParseBrush("#475569"),
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                    });
+                    foreach (var occupant in cell.Occupants.Take(2))
+                        content.Children.Add(new TextBlock
+                        {
+                            Text = occupant.Label,
+                            FontSize = 11,
+                            FontWeight = occupant.IsCurrent ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.Normal,
+                            Foreground = ParseBrush(occupant.IsCurrent ? "#1D4ED8" : "#334155"),
+                            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                        });
+                    if (cell.Occupants.Count > 2)
+                        content.Children.Add(new TextBlock
+                        {
+                            Text = $"+ {cell.Occupants.Count - 2} more session(s)",
+                            FontSize = 10,
+                            Foreground = ParseBrush("#475569")
+                        });
+                    content.Children.Add(new TextBlock
+                    {
+                        Text = option is null
+                            ? cell.Occupants.Count == 0 ? "Not a valid start for this session" : string.Empty
+                            : selectedTime?.PeriodId == option.PeriodId ? "Selected start" : "Click to move here",
+                        FontSize = 10,
+                        Foreground = hasOverlap ? ParseBrush("#B42318") : ParseBrush("#475569"),
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                    });
+
+                    if (option is null)
+                    {
+                        cellControl = new Border
+                        {
+                            MinHeight = 84,
+                            Background = background,
+                            BorderBrush = border,
+                            BorderThickness = new Avalonia.Thickness(1),
+                            Padding = new Avalonia.Thickness(6),
+                            Child = content
+                        };
+                    }
+                    else
+                    {
+                        var button = new Button
+                        {
+                            MinHeight = 84,
+                            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                            Background = background,
+                            Foreground = ParseBrush("#1F2937"),
+                            BorderBrush = border,
+                            BorderThickness = new Avalonia.Thickness(selectedSpan ? 2 : 1),
+                            Padding = new Avalonia.Thickness(6),
+                            Content = content
+                        };
+                        button.Click += (_, _) => onSelect(option);
+                        cellControl = button;
+                    }
+                }
+
+                Grid.SetRow(cellControl, rowIndex + 1);
+                Grid.SetColumn(cellControl, dayIndex + 1);
+                grid.Children.Add(cellControl);
+            }
+        }
+        return grid;
+    }
+
     private void PopulateMasterTimetableGrid(MainWindowViewModel viewModel)
     {
-        var rows = viewModel.MasterTimetableRows.ToList();
+        PopulateTimetableGrid(MasterTimetableGridHost, viewModel.MasterTimetableRows.ToList(), viewModel.DivisionHeaders.Count, 145, viewModel.IsTimetableEditMode, true, 12);
+    }
+
+    private void PopulateIndividualTimetableGrids(MainWindowViewModel viewModel)
+    {
+        PopulateWeeklyTimetableGrid(ClassTimetableGridHost, viewModel.ClassTimetableRows.ToList());
+        PopulateWeeklyTimetableGrid(LabTimetableGridHost, viewModel.LabTimetableRows.ToList());
+        PopulateWeeklyTimetableGrid(FacultyTimetableGridHost, viewModel.FacultyTimetableRows.ToList());
+    }
+
+    private void PopulateWeeklyTimetableGrid(ContentControl host, List<MasterTimetableLine> sourceRows)
+    {
+        var days = sourceRows.Select(row => row.Day).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var rowsByDay = days.Select(day => sourceRows
+                .Where(row => string.Equals(row.Day, day, StringComparison.OrdinalIgnoreCase))
+                .ToList())
+            .ToList();
+        var periodCount = rowsByDay.Count == 0 ? 0 : rowsByDay.Max(rows => rows.Count);
+        var rows = new List<MasterTimetableLine>(periodCount);
+        for (var periodIndex = 0; periodIndex < periodCount; periodIndex++)
+        {
+            var representative = rowsByDay.First(dayRows => periodIndex < dayRows.Count)[periodIndex];
+            var cells = rowsByDay.Select((dayRows, dayIndex) => periodIndex < dayRows.Count
+                ? dayRows[periodIndex].Cells[0]
+                : new MasterTimetableCell(days[dayIndex], []))
+                .ToList();
+            rows.Add(new MasterTimetableLine("Week", representative.TimeSlot, cells));
+        }
+
+        var grid = new Grid { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) });
+        foreach (var _ in days)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 42 });
+        foreach (var _ in rows)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 72 });
+
+        var timeHeader = CreateTimetableHeader("TIME");
+        Grid.SetRow(timeHeader, 0);
+        Grid.SetColumn(timeHeader, 0);
+        grid.Children.Add(timeHeader);
+        for (var dayIndex = 0; dayIndex < days.Count; dayIndex++)
+        {
+            var dayHeader = CreateTimetableHeader(days[dayIndex]);
+            Grid.SetRow(dayHeader, 0);
+            Grid.SetColumn(dayHeader, dayIndex + 1);
+            grid.Children.Add(dayHeader);
+        }
+
+        var cellRowSpans = MasterTimetableLayout.CreateVerticalRowSpans(rows);
+        var timeRowSpans = MasterTimetableLayout.CreateTimeRowSpans(rows, cellRowSpans);
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            var timeSpan = timeRowSpans[rowIndex];
+            if (timeSpan != 0)
+            {
+                var timeBorder = CreateTimetableBodyBorder(
+                    timeSpan > 1
+                        ? MasterTimetableLayout.CombineTimeSlots(rows[rowIndex].TimeSlot, rows[rowIndex + timeSpan - 1].TimeSlot)
+                        : rows[rowIndex].TimeSlot,
+                    ParseBrush("#EAF0F8"), ParseBrush("#CBD5E1"));
+                Grid.SetRow(timeBorder, rowIndex + 1);
+                Grid.SetColumn(timeBorder, 0);
+                if (timeSpan > 1) Grid.SetRowSpan(timeBorder, timeSpan);
+                grid.Children.Add(timeBorder);
+            }
+
+            for (var dayIndex = 0; dayIndex < rows[rowIndex].Cells.Count; dayIndex++)
+            {
+                var span = cellRowSpans[rowIndex, dayIndex];
+                if (span == 0) continue;
+                var cell = rows[rowIndex].Cells[dayIndex];
+                var sessionsPanel = new StackPanel { Spacing = 0 };
+                foreach (var session in cell.Sessions)
+                    sessionsPanel.Children.Add(CreateMasterSessionButton(session, false, false));
+
+                var cellBorder = new Border
+                {
+                    MinHeight = 72,
+                    Background = cell.Background,
+                    BorderBrush = cell.BorderBrush,
+                    BorderThickness = new Avalonia.Thickness(1),
+                    Padding = new Avalonia.Thickness(4),
+                    Child = sessionsPanel
+                };
+                Grid.SetRow(cellBorder, rowIndex + 1);
+                Grid.SetColumn(cellBorder, dayIndex + 1);
+                if (span > 1) Grid.SetRowSpan(cellBorder, span);
+                grid.Children.Add(cellBorder);
+            }
+        }
+
+        host.Content = grid;
+    }
+
+    private static Border CreateTimetableHeader(string text) => new()
+    {
+        MinHeight = 42,
+        Background = ParseBrush("#4472C4"),
+        BorderBrush = ParseBrush("#CBD5E1"),
+        BorderThickness = new Avalonia.Thickness(1),
+        Padding = new Avalonia.Thickness(8),
+        Child = new TextBlock
+        {
+            Text = text,
+            Foreground = Avalonia.Media.Brushes.White,
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center
+        }
+    };
+
+    private static Border CreateTimetableBodyBorder(string text, Avalonia.Media.IBrush background, Avalonia.Media.IBrush borderBrush) => new()
+    {
+        MinHeight = 72,
+        Background = background,
+        BorderBrush = borderBrush,
+        BorderThickness = new Avalonia.Thickness(1),
+        Padding = new Avalonia.Thickness(8),
+        Child = new TextBlock
+        {
+            Text = text,
+            Foreground = ParseBrush("#334155"),
+            FontSize = 12,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+        }
+    };
+
+    private void PopulateTimetableGrid(ContentControl host, List<MasterTimetableLine> rows, int dataColumnCount, double dataColumnWidth, bool isEditMode, bool allowInteraction, double dayGap)
+    {
         var grid = new Grid { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) });
-        foreach (var _ in viewModel.DivisionHeaders)
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) });
-        foreach (var _ in rows)
+        for (var column = 0; column < dataColumnCount; column++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(dataColumnWidth) });
+        var gridRowByDataRow = new int[rows.Count];
+        for (var row = 0; row < rows.Count; row++)
+        {
+            gridRowByDataRow[row] = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 72 });
+            if (row < rows.Count - 1 && dayGap > 0 &&
+                !string.Equals(rows[row].Day, rows[row + 1].Day, StringComparison.OrdinalIgnoreCase))
+                grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(dayGap) });
+        }
 
         var rowSpans = MasterTimetableLayout.CreateVerticalRowSpans(rows);
         var timeRowSpans = MasterTimetableLayout.CreateTimeRowSpans(rows, rowSpans);
@@ -314,7 +659,7 @@ public partial class MainWindow : Window
                     TextWrapping = Avalonia.Media.TextWrapping.Wrap
                 }
             };
-            Grid.SetRow(dayBorder, rowIndex);
+            Grid.SetRow(dayBorder, gridRowByDataRow[rowIndex]);
             Grid.SetRowSpan(dayBorder, endIndex - rowIndex);
             grid.Children.Add(dayBorder);
             rowIndex = endIndex;
@@ -343,7 +688,7 @@ public partial class MainWindow : Window
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap
                     }
                 };
-                Grid.SetRow(timeBorder, row);
+                Grid.SetRow(timeBorder, gridRowByDataRow[row]);
                 Grid.SetColumn(timeBorder, 1);
                 if (timeSpan > 1) Grid.SetRowSpan(timeBorder, timeSpan);
                 grid.Children.Add(timeBorder);
@@ -356,7 +701,7 @@ public partial class MainWindow : Window
                 var cell = rows[row].Cells[divisionIndex];
                 var sessionsPanel = new StackPanel { Spacing = 0 };
                 foreach (var session in cell.Sessions)
-                    sessionsPanel.Children.Add(CreateMasterSessionButton(session, viewModel.IsTimetableEditMode));
+                    sessionsPanel.Children.Add(CreateMasterSessionButton(session, isEditMode, allowInteraction));
 
                 var cellBorder = new Border
                 {
@@ -367,60 +712,26 @@ public partial class MainWindow : Window
                     Padding = new Avalonia.Thickness(4),
                     Child = sessionsPanel
                 };
-                Grid.SetRow(cellBorder, row);
+                Grid.SetRow(cellBorder, gridRowByDataRow[row]);
                 Grid.SetColumn(cellBorder, divisionIndex + 2);
                 if (span > 1) Grid.SetRowSpan(cellBorder, span);
                 grid.Children.Add(cellBorder);
             }
         }
 
-        MasterTimetableGridHost.Content = grid;
+        host.Content = grid;
     }
 
-    private Button CreateMasterSessionButton(MasterTimetableSession session, bool isEditMode)
+    private Button CreateMasterSessionButton(MasterTimetableSession session, bool isEditMode, bool allowInteraction)
     {
         var content = new StackPanel { Spacing = 3 };
         if (session.IsLab)
         {
-            content.Children.Add(new TextBlock
-            {
-                Text = session.LabDisplay,
-                Foreground = ParseBrush("#1F2937"),
-                FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap
-            });
+            content.Children.Add(CreateLabSessionText(session));
         }
         else
         {
-            content.Children.Add(new TextBlock
-            {
-                Text = session.SubjectCode,
-                Foreground = ParseBrush("#1F2937"),
-                FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = session.SubjectName,
-                Foreground = ParseBrush("#334155"),
-                FontSize = 11,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = session.RoomName,
-                Foreground = ParseBrush("#334155"),
-                FontSize = 12,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = session.FacultyDisplay,
-                Foreground = ParseBrush("#1D4ED8"),
-                FontSize = 11,
-                FontWeight = Avalonia.Media.FontWeight.SemiBold,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap
-            });
+            content.Children.Add(CreateLectureSessionText(session));
         }
         if (!string.IsNullOrWhiteSpace(session.CellNote))
             content.Children.Add(new TextBlock
@@ -435,6 +746,7 @@ public partial class MainWindow : Window
         var button = new Button
         {
             DataContext = session,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             Padding = new Avalonia.Thickness(5),
             Margin = new Avalonia.Thickness(1),
@@ -446,11 +758,57 @@ public partial class MainWindow : Window
                 ? session.SessionBorderBrush
                 : isEditMode ? ParseBrush("#7C3AED") : session.SessionBorderBrush,
             BorderThickness = new Avalonia.Thickness(isEditMode ? 2 : 1),
+            IsHitTestVisible = allowInteraction,
             Content = content
         };
         ToolTip.SetTip(button, session.AssignmentContext);
-        button.Click += OnTimetableSessionClick;
+        if (allowInteraction) button.Click += OnTimetableSessionClick;
         return button;
+    }
+
+    private static TextBlock CreateLabSessionText(MasterTimetableSession session)
+    {
+        var parts = new List<(string Text, bool IsFaculty)>(4);
+        if (!string.IsNullOrWhiteSpace(session.LabBatchDisplay)) parts.Add((session.LabBatchDisplay, false));
+        if (!string.IsNullOrWhiteSpace(session.LabSubjectDisplay)) parts.Add((session.LabSubjectDisplay, false));
+        if (!string.IsNullOrWhiteSpace(session.LabFacultyDisplay)) parts.Add((session.LabFacultyDisplay, session.HasFaculty));
+        if (!string.IsNullOrWhiteSpace(session.RoomName)) parts.Add((session.RoomName, false));
+        return CreateHighlightedSessionText(parts);
+    }
+
+    private static TextBlock CreateLectureSessionText(MasterTimetableSession session)
+    {
+        var subjectDisplay = string.IsNullOrWhiteSpace(session.SubjectName)
+            ? session.SubjectCode
+            : $"{session.SubjectName} ({session.SubjectCode})";
+        var facultyDisplay = string.IsNullOrWhiteSpace(session.FacultyName) ? "Unassigned" : session.FacultyName;
+        return CreateHighlightedSessionText([
+            (subjectDisplay, false),
+            (facultyDisplay, session.HasFaculty),
+            (session.RoomName, false)
+        ]);
+    }
+
+    private static TextBlock CreateHighlightedSessionText(IEnumerable<(string Text, bool IsFaculty)> sourceParts)
+    {
+        var text = new TextBlock
+        {
+            Foreground = ParseBrush("#1F2937"),
+            FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Inlines = new Avalonia.Controls.Documents.InlineCollection()
+        };
+        var parts = sourceParts.Where(part => !string.IsNullOrWhiteSpace(part.Text)).ToList();
+        for (var index = 0; index < parts.Count; index++)
+        {
+            if (index > 0) text.Inlines.Add(new Avalonia.Controls.Documents.Run(" - "));
+            var (value, isFaculty) = parts[index];
+            text.Inlines.Add(new Avalonia.Controls.Documents.Run(value)
+            {
+                Foreground = isFaculty ? ParseBrush("#1D4ED8") : ParseBrush("#1F2937")
+            });
+        }
+        return text;
     }
 
     private static Avalonia.Media.SolidColorBrush ParseBrush(string color) =>
@@ -477,9 +835,56 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task ExportFacultyReportAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export faculty preferences and load",
+                SuggestedFileName = "Faculty-Preferences-and-Load.xlsx",
+                DefaultExtension = "xlsx",
+                FileTypeChoices = [new FilePickerFileType("Excel workbook") { Patterns = ["*.xlsx"] }]
+            });
+            if (file == null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(viewModel.CreateFacultyReportWorkbook());
+        }
+        catch (Exception exception)
+        {
+            viewModel.ReportFacultyLoadExportError($"Could not export faculty preferences and load: {exception.GetBaseException().Message}");
+        }
+    }
+
+    private async Task ExportTimetableViewsAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export class, lab, and faculty timetable views",
+                SuggestedFileName = "Timetable-Views.xlsx",
+                DefaultExtension = "xlsx",
+                FileTypeChoices = [new FilePickerFileType("Excel workbook") { Patterns = ["*.xlsx"] }]
+            });
+            if (file == null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(viewModel.CreateTimetableViewsWorkbook());
+        }
+        catch (Exception exception)
+        {
+            viewModel.ReportTimetableViewsExportError($"Could not export timetable views: {exception.GetBaseException().Message}");
+        }
+    }
+
     private void OnExportMasterTimetableClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel) viewModel.RequestMasterTimetableExport();
+    }
+
+    private void OnExportTimetableViewsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel) viewModel.RequestTimetableViewsExport();
     }
 
     public static void OpenRecord(string tabHeader, string controlName, object? record)
@@ -574,6 +979,8 @@ public partial class MainWindow : Window
         grid.Columns.Add(new DataGridTextColumn { Header = "Pref 1", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.Preference1)) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Pref 2", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.Preference2)) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Pref 3", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.Preference3)) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Pref 4", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.Preference4)) });
+        grid.Columns.Add(new DataGridTextColumn { Header = "Pref 5", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.Preference5)) });
         stack.Children.Add(grid);
         var buttons = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
         var dialog = new Button { Content = preview.CanImport ? "Confirm import" : "Close", IsEnabled = preview.CanImport, Padding = new Avalonia.Thickness(14, 8) };

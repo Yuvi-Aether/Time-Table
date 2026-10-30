@@ -191,20 +191,6 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
     }
 
     [Fact]
-    public void AddSectionValidatesCapacity()
-    {
-        // Arrange
-        _viewModel.SectionName = "CSE-A";
-        _viewModel.SectionCapacity = 0; // Invalid: must be > 0
-
-        // Act
-        _viewModel.AddSectionCommand.Execute(null);
-
-        // Assert
-        Assert.Equal("Section capacity must be greater than 0.", _viewModel.SectionMessage);
-    }
-
-    [Fact]
     public void AddSectionSucceeds()
     {
         // Arrange: Create the hierarchy using ViewModel commands
@@ -229,7 +215,6 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.SelectedSectionBranch = _viewModel.SectionBranchList.FirstOrDefault();
         _viewModel.SelectedSectionSemester = _viewModel.SectionSemesterList.FirstOrDefault();
         _viewModel.SectionName = "CSE-A";
-        _viewModel.SectionCapacity = 30;
 
         // Act
         _viewModel.AddSectionCommand.Execute(null);
@@ -259,7 +244,6 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.SelectedSectionBranch = _viewModel.SectionBranchList.First();
         _viewModel.SelectedSectionSemester = _viewModel.SectionSemesterList.First();
         _viewModel.SectionName = "CE-A";
-        _viewModel.SectionCapacity = 80;
         _viewModel.AddSectionCommand.Execute(null);
 
         _viewModel.SelectedLabBatchDepartment = department;
@@ -267,20 +251,17 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.SelectedLabBatchSemester = _viewModel.LabBatchSemesterList.First();
         _viewModel.SelectedLabBatchSection = _viewModel.LabBatchSectionList.First();
         _viewModel.LabBatchName = "A1";
-        _viewModel.LabBatchCapacity = 25;
         _viewModel.AddLabBatchCommand.Execute(null);
 
         Assert.Contains("Added", _viewModel.LabBatchMessage);
         var batch = Assert.Single(_viewModel.LabBatches);
         Assert.Equal("CE-A", batch.Section.Name);
-        Assert.Equal(25, batch.Capacity);
 
         _viewModel.SelectedLabBatchDepartment = department;
         _viewModel.SelectedLabBatchBranch = _viewModel.LabBatchBranchList.First();
         _viewModel.SelectedLabBatchSemester = _viewModel.LabBatchSemesterList.First();
         _viewModel.SelectedLabBatchSection = _viewModel.LabBatchSectionList.First();
         _viewModel.LabBatchName = "A1";
-        _viewModel.LabBatchCapacity = 25;
         _viewModel.AddLabBatchCommand.Execute(null);
         Assert.Contains("already exists", _viewModel.LabBatchMessage);
     }

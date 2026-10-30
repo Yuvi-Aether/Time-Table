@@ -19,7 +19,7 @@ public sealed class FacultyWorkflowTests
             await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
             {
                 var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
-                var cabin = new RoomEntity { Name = "8113", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
+                var cabin = new RoomEntity { Name = "8113", Building = building, SpaceType = PhysicalSpaceType.Cabin };
                 var faculty = new FacultyEntity { EmployeeCode = "F-201", Name = "Dr. One", CabinRoomId = cabin.Id };
                 var subject = new SubjectEntity { Code = "CS101", Name = "Programming" };
                 setup.AddRange(building, cabin, faculty, subject);
@@ -70,13 +70,13 @@ public sealed class FacultyWorkflowTests
             await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
             {
                 var building = new BuildingEntity { Name = "Building A", Code = "A" };
-                var cabin = new RoomEntity { Name = "8113", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
-                var inactiveCabin = new RoomEntity { Name = "8117", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin, IsActive = false };
-                var assignedCabin = new RoomEntity { Name = "8121", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
+                var cabin = new RoomEntity { Name = "8113", Building = building, SpaceType = PhysicalSpaceType.Cabin };
+                var inactiveCabin = new RoomEntity { Name = "8117", Building = building, SpaceType = PhysicalSpaceType.Cabin, IsActive = false };
+                var assignedCabin = new RoomEntity { Name = "8121", Building = building, SpaceType = PhysicalSpaceType.Cabin };
                 setup.AddRange(building, cabin,
                     inactiveCabin,
                     assignedCabin,
-                    new RoomEntity { Name = "Class 1", Building = building, Capacity = 40, SpaceType = PhysicalSpaceType.Classroom },
+                    new RoomEntity { Name = "Class 1", Building = building, SpaceType = PhysicalSpaceType.Classroom },
                     new FacultyEntity { EmployeeCode = "F-101", Name = "Dr. Ada" },
                     new FacultyEntity { EmployeeCode = "F-103", Name = "Dr. Assigned", CabinRoomId = assignedCabin.Id });
                 await setup.SaveChangesAsync();
@@ -105,7 +105,7 @@ public sealed class FacultyWorkflowTests
             {
                 update.Rooms.Single(x => x.Id == cabinTwoId).IsActive = true;
                 var building = await update.Buildings.SingleAsync();
-                var newCabin = new RoomEntity { Name = "8119", BuildingId = building.Id, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
+                var newCabin = new RoomEntity { Name = "8119", BuildingId = building.Id, SpaceType = PhysicalSpaceType.Cabin };
                 update.Rooms.Add(newCabin);
                 await update.SaveChangesAsync();
                 newCabinId = newCabin.Id;
@@ -152,7 +152,7 @@ public sealed class FacultyWorkflowTests
                 var building = new BuildingEntity { Name = "Shared cabin building", Code = "SHARED" };
                 var cabin = new RoomEntity
                 {
-                    Name = "Shared cabin", Building = building, Capacity = 2, SpaceType = PhysicalSpaceType.Cabin
+                    Name = "Shared cabin", Building = building, CabinCapacity = 2, SpaceType = PhysicalSpaceType.Cabin
                 };
                 setup.AddRange(building, cabin);
                 await setup.SaveChangesAsync();
@@ -200,10 +200,10 @@ public sealed class FacultyWorkflowTests
             await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(databasePath)))
             {
                 var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
-                var activeCabin = new RoomEntity { Name = "8113", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
-                var inactiveCabin = new RoomEntity { Name = "8117", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin, IsActive = false };
-                var classroom = new RoomEntity { Name = "A-101", Building = building, Capacity = 40, SpaceType = PhysicalSpaceType.Classroom };
-                var deletedCabin = new RoomEntity { Name = "8119", Building = building, Capacity = 1, SpaceType = PhysicalSpaceType.Cabin };
+                var activeCabin = new RoomEntity { Name = "8113", Building = building, SpaceType = PhysicalSpaceType.Cabin };
+                var inactiveCabin = new RoomEntity { Name = "8117", Building = building, SpaceType = PhysicalSpaceType.Cabin, IsActive = false };
+                var classroom = new RoomEntity { Name = "A-101", Building = building, SpaceType = PhysicalSpaceType.Classroom };
+                var deletedCabin = new RoomEntity { Name = "8119", Building = building, SpaceType = PhysicalSpaceType.Cabin };
                 var faculty = new FacultyEntity { EmployeeCode = "F-301", Name = "Dr. Existing" };
                 var cabinOwner = new FacultyEntity { EmployeeCode = "F-302", Name = "Dr. Cabin Owner" };
                 setup.AddRange(building, activeCabin, inactiveCabin, classroom, deletedCabin, faculty, cabinOwner);
@@ -287,7 +287,7 @@ public sealed class FacultyWorkflowTests
 
             roomViewModel.SelectedType = PhysicalSpaceType.Cabin;
             roomViewModel.RoomSpaceNumber = "8113";
-            roomViewModel.Capacity = "1";
+            roomViewModel.CabinCapacity = "1";
             roomViewModel.SaveCommand.Execute(null);
             var cabin = Assert.Single(facultyViewModel.CabinOptions);
             var cabinId = cabin.RoomId;

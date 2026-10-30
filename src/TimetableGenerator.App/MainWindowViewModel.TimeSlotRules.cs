@@ -398,10 +398,10 @@ public sealed partial class MainWindowViewModel
         if (!IsFacultyRuleScope || SelectedRuleFaculty is null) return;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var preference = db.FacultyPreferences.AsNoTracking().Where(x => x.FacultyId == SelectedRuleFaculty.Id)
-            .Select(x => new { x.Preference1SubjectId, x.Preference2SubjectId, x.Preference3SubjectId }).FirstOrDefault();
+            .Select(x => new { x.Preference1SubjectId, x.Preference2SubjectId, x.Preference3SubjectId, x.Preference4SubjectId, x.Preference5SubjectId }).FirstOrDefault();
         if (preference != null)
         {
-            var ids = new[] { preference.Preference1SubjectId, preference.Preference2SubjectId, preference.Preference3SubjectId }
+            var ids = new[] { preference.Preference1SubjectId, preference.Preference2SubjectId, preference.Preference3SubjectId, preference.Preference4SubjectId, preference.Preference5SubjectId }
                 .Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToArray();
             foreach (var subject in db.Subjects.AsNoTracking().Where(x => ids.Contains(x.Id) && x.IsActive).OrderBy(x => x.Code))
                 RuleSubjects.Add(new SlotRuleSubjectOption(subject.Id, subject.Code, subject.Name, false));

@@ -60,7 +60,6 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
 
     // Sections
     private string _sectionName = string.Empty;
-    private int _sectionCapacity = 30;
     private string _sectionMessage = string.Empty;
     private SemesterEntity? _selectedSectionSemester;
     private DepartmentEntity? _selectedSectionDepartment;
@@ -76,7 +75,6 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
 
     // Lab Batches
     private string _labBatchName = string.Empty;
-    private int _labBatchCapacity = 25;
     private string _labBatchMessage = string.Empty;
     private SectionEntity? _selectedLabBatchSection;
     private DepartmentEntity? _selectedLabBatchDepartment;
@@ -155,7 +153,6 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     public SemesterEntity? SelectedSemester { get => _selectedSemester; set => Set(ref _selectedSemester, value); }
 
     public string SectionName { get => _sectionName; set => Set(ref _sectionName, value); }
-    public int SectionCapacity { get => _sectionCapacity; set => Set(ref _sectionCapacity, value); }
     public string SectionMessage { get => _sectionMessage; set => Set(ref _sectionMessage, value); }
     public DepartmentEntity? SelectedSectionDepartment { get => _selectedSectionDepartment; set { Set(ref _selectedSectionDepartment, value); LoadBranchesForDepartment(SectionBranchList, value); SelectedSectionBranch = null; } }
     public BranchEntity? SelectedSectionBranch { get => _selectedSectionBranch; set { Set(ref _selectedSectionBranch, value); LoadStructureSemesters(); } }
@@ -175,7 +172,6 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     }
 
     public string LabBatchName { get => _labBatchName; set => Set(ref _labBatchName, value); }
-    public int LabBatchCapacity { get => _labBatchCapacity; set => Set(ref _labBatchCapacity, value); }
     public string LabBatchMessage { get => _labBatchMessage; set => Set(ref _labBatchMessage, value); }
     public DepartmentEntity? SelectedLabBatchDepartment { get => _selectedLabBatchDepartment; set { Set(ref _selectedLabBatchDepartment, value); LoadBranchesForDepartment(LabBatchBranchList, value); SelectedLabBatchBranch = null; } }
     public BranchEntity? SelectedLabBatchBranch { get => _selectedLabBatchBranch; set { Set(ref _selectedLabBatchBranch, value); LoadSemestersForBranch(LabBatchSemesterList, value); SelectedLabBatchSemester = null; } }
@@ -397,10 +393,10 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         for (var i = 0; i < divisionCount; i++)
         {
             var suffix = ToLetters(i);
-            var division = new SectionEntity { SemesterId = semester.Id, Name = suffix, Capacity = 30 };
+            var division = new SectionEntity { SemesterId = semester.Id, Name = suffix };
             db.Sections.Add(division);
             for (var j = 1; j <= batchCount; j++)
-                db.LabBatches.Add(new LabBatchEntity { SectionId = division.Id, Name = $"{suffix}{j}", Capacity = 25 });
+                db.LabBatches.Add(new LabBatchEntity { SectionId = division.Id, Name = $"{suffix}{j}" });
         }
         db.SaveChanges();
         transaction.Commit();
@@ -427,7 +423,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         if (db.Sections.Any(x => x.SemesterId == semester.Id && x.Name == name))
         { AcademicStructureMessage = "A division with that name already exists in this semester."; return; }
-        var division = new SectionEntity { SemesterId = semester.Id, Name = name, Capacity = 30 };
+        var division = new SectionEntity { SemesterId = semester.Id, Name = name };
         db.Sections.Add(division);
         db.SaveChanges();
         StructureNewDivisionName = string.Empty;
@@ -445,7 +441,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         if (db.LabBatches.Any(x => x.SectionId == SelectedStructureDivision.Id && x.Name == name))
         { AcademicStructureMessage = "A batch with that name already exists in this division."; return; }
-        db.LabBatches.Add(new LabBatchEntity { SectionId = SelectedStructureDivision.Id, Name = name, Capacity = 25 });
+        db.LabBatches.Add(new LabBatchEntity { SectionId = SelectedStructureDivision.Id, Name = name });
         db.SaveChanges();
         StructureNewBatchName = string.Empty;
         AcademicStructureMessage = $"Added {name} to {SelectedStructureDivision.DisplayName}.";
@@ -928,12 +924,6 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (SectionCapacity <= 0)
-        {
-            SectionMessage = "Section capacity must be greater than 0.";
-            return;
-        }
-
         if (SelectedSectionSemester == null)
         {
             SectionMessage = "Select a semester for the section.";
@@ -951,13 +941,11 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         {
             Name = SectionName.Trim(),
             SemesterId = SelectedSectionSemester.Id,
-            Capacity = SectionCapacity,
             IsActive = true
         });
         db.SaveChanges();
         SectionMessage = $"Added '{SectionName}'.";
         SectionName = string.Empty;
-        SectionCapacity = 30;
         SelectedSectionSemester = null;
         RefreshAllLists();
     }
@@ -1019,11 +1007,6 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             LabBatchMessage = "Lab batch name is required.";
             return;
         }
-        if (LabBatchCapacity <= 0)
-        {
-            LabBatchMessage = "Lab batch capacity must be greater than 0.";
-            return;
-        }
         if (SelectedLabBatchSection == null)
         {
             LabBatchMessage = "Select a class section for the lab batch.";
@@ -1039,14 +1022,12 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         db.LabBatches.Add(new LabBatchEntity
         {
             Name = LabBatchName.Trim(),
-            Capacity = LabBatchCapacity,
             SectionId = SelectedLabBatchSection.Id,
             IsActive = true
         });
         db.SaveChanges();
         LabBatchMessage = $"Added '{LabBatchName}'.";
         LabBatchName = string.Empty;
-        LabBatchCapacity = 25;
         SelectedLabBatchSection = null;
         RefreshAllLists();
     }

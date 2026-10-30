@@ -14,7 +14,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
 {
     private readonly string _databasePath;
     private string _roomSpaceNumber = string.Empty;
-    private string _capacity = string.Empty;
+    private string _cabinCapacity = "1";
     private string _message = "Enter a room, lab, or cabin to add it to the master.";
     private PhysicalSpaceType _selectedType = PhysicalSpaceType.Classroom;
     private bool _allowCombinedLab;
@@ -36,7 +36,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     public ICommand DeleteCommand { get; }
 
     public string RoomSpaceNumber { get => _roomSpaceNumber; set => Set(ref _roomSpaceNumber, value); }
-    public string Capacity { get => _capacity; set => Set(ref _capacity, value); }
+    public string CabinCapacity { get => _cabinCapacity; set => Set(ref _cabinCapacity, value); }
     public bool AllowCombinedLab
     {
         get => _allowCombinedLab;
@@ -60,10 +60,12 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
             if (value == PhysicalSpaceType.Cabin) SelectedPreferredDepartment = null;
             OnPropertyChanged(nameof(CanSelectPreferredDepartment));
             OnPropertyChanged(nameof(CanAllowCombinedLab));
+            OnPropertyChanged(nameof(CanSetCabinCapacity));
         }
     }
     public bool CanSelectPreferredDepartment => SelectedType != PhysicalSpaceType.Cabin;
     public bool CanAllowCombinedLab => SelectedType == PhysicalSpaceType.Lab;
+    public bool CanSetCabinCapacity => SelectedType == PhysicalSpaceType.Cabin;
     public DepartmentEntity? SelectedPreferredDepartment { get => _selectedPreferredDepartment; set => Set(ref _selectedPreferredDepartment, value); }
     public RoomEntity? SelectedRoom
     {
@@ -76,7 +78,7 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
             try
             {
                 RoomSpaceNumber = value.Name;
-                Capacity = value.Capacity.ToString(CultureInfo.InvariantCulture);
+                CabinCapacity = value.CabinCapacity.ToString(CultureInfo.InvariantCulture);
                 SelectedType = value.SpaceType;
                 AllowCombinedLab = value.AllowCombinedLab;
                 SelectedPreferredDepartment = value.PreferredDepartmentId is Guid departmentId
@@ -125,7 +127,9 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     private void SaveRoom()
     {
         if (string.IsNullOrWhiteSpace(RoomSpaceNumber)) { Message = "Room/Space No. is required."; return; }
-        if (!int.TryParse(Capacity, out var capacity) || capacity <= 0) { Message = "Capacity must be a whole number greater than 0."; return; }
+        var cabinCapacity = 1;
+        if (SelectedType == PhysicalSpaceType.Cabin && (!int.TryParse(CabinCapacity, out cabinCapacity) || cabinCapacity <= 0))
+        { Message = "Cabin capacity must be a whole number greater than 0."; return; }
         if (SelectedType == PhysicalSpaceType.Cabin) SelectedPreferredDepartment = null;
 
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
@@ -158,14 +162,14 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         }
         if (SelectedRoom == null)
         {
-            db.Rooms.Add(new RoomEntity { Name = number, Building = building, Capacity = capacity, SpaceType = SelectedType, PreferredDepartmentId = preferredDepartmentId, Type = LegacyRoomType(SelectedType), IsLab = SelectedType == PhysicalSpaceType.Lab, AllowCombinedLab = SelectedType == PhysicalSpaceType.Lab && AllowCombinedLab, IsActive = true });
+            db.Rooms.Add(new RoomEntity { Name = number, Building = building, CabinCapacity = cabinCapacity, SpaceType = SelectedType, PreferredDepartmentId = preferredDepartmentId, Type = LegacyRoomType(SelectedType), IsLab = SelectedType == PhysicalSpaceType.Lab, AllowCombinedLab = SelectedType == PhysicalSpaceType.Lab && AllowCombinedLab, IsActive = true });
             Message = $"Added '{number}'.";
         }
         else
         {
             var room = db.Rooms.First(x => x.Id == SelectedRoom.Id);
             room.Name = number;
-            room.Capacity = capacity;
+            room.CabinCapacity = cabinCapacity;
             room.SpaceType = SelectedType;
             room.PreferredDepartmentId = preferredDepartmentId;
             room.Type = LegacyRoomType(SelectedType);
@@ -304,7 +308,8 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     {
         _selectedRoom = null;
         OnPropertyChanged(nameof(SelectedRoom));
-        RoomSpaceNumber = Capacity = string.Empty;
+        RoomSpaceNumber = string.Empty;
+        CabinCapacity = "1";
         AllowCombinedLab = false;
         SelectedType = PhysicalSpaceType.Classroom;
         SelectedPreferredDepartment = null;

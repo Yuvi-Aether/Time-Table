@@ -109,5 +109,5 @@ public sealed record SubjectDashboardRow(SubjectEntity Entity, string Department
 }
 public sealed record FacultyDashboardRow(FacultyEntity Entity, string Cabin) { public string Name => Entity.Name; public string ShortName => Entity.ShortName ?? "—"; }
 public sealed record TeachingDashboardRow(FacultyEntity Entity, string Department, string Subject);
-public sealed record SectionDashboardRow(SectionEntity Entity, string Department, string Program, string Semester) { public string Name => Entity.Name; public int Capacity => Entity.Capacity; public string Status => Entity.IsActive ? "Active" : "Inactive"; }
-public sealed record RoomDashboardRow(RoomEntity Entity, string Department) { public string Name => Entity.Name; public string Type => Entity.SpaceType.ToString(); public int Capacity => Entity.Capacity; }
+public sealed record SectionDashboardRow(SectionEntity Entity, string Department, string Program, string Semester) { public string Name => Entity.Name; public string Status => Entity.IsActive ? "Active" : "Inactive"; }
+public sealed record RoomDashboardRow(RoomEntity Entity, string Department) { public string Name => Entity.Name; public string Type => Entity.SpaceType.ToString(); }
