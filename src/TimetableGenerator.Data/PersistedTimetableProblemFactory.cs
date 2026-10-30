@@ -31,21 +31,30 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         var offerings = offeringEntities.Select(x => new CourseOffering(
             x.Id,
             new Subject(x.Subject.Id, x.Subject.Code, x.Subject.Name, x.Subject.DefaultSessionDuration, x.Subject.RequiresConsecutivePeriods, x.Subject.RequiredRoomType),
-            new Section(x.Section.Id, x.Section.Name, x.Section.Capacity, x.Section.IsActive, x.Section.SemesterId.ToString(), x.Section.Semester.Branch.Code, x.Section.Semester.Number),
+            new Section(x.Section.Id, x.Section.Name, x.Section.IsActive, x.Section.SemesterId.ToString(), x.Section.Semester.Branch.Code, x.Section.Semester.Number),
             new Faculty(x.Faculty.Id, x.Faculty.EmployeeCode, x.Faculty.Name, x.Faculty.MinimumWeeklyHours, x.Faculty.TargetWeeklyHours, x.Faculty.MaximumWeeklyHours, x.Faculty.IsActive),
             x.LectureHours, x.LabHours, x.TutorialHours,
             x.SecondFaculty is { } second
                 ? new Faculty(second.Id, second.EmployeeCode, second.Name, second.MinimumWeeklyHours, second.TargetWeeklyHours, second.MaximumWeeklyHours, second.IsActive)
                 : null)).ToList();
         var batchesBySection = context.LabBatches.AsNoTracking().Where(x => x.IsActive)
-            .ToList().Select(x => new LabBatch(x.Id, x.SectionId, x.Name, x.Capacity, x.IsActive))
+            .ToList().Select(x => new LabBatch(x.Id, x.SectionId, x.Name, x.IsActive))
             .GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.ToList());
         var batchLabOfferings = offerings.Where(x => x.LabHours > 0 && batchesBySection.ContainsKey(x.Section.Id))
             .SelectMany(x => batchesBySection[x.Section.Id].Select(batch => new BatchLabOffering(x.Id, batch, x.LabHours))).ToList();
-        var rooms = roomEntities.Select(x => new Room(x.Id, x.Name, x.Type, x.Capacity, x.IsLab, x.IsActive)).ToList();
+        var rooms = roomEntities.Select(x => new Room(x.Id, x.Name, x.Type, x.IsLab, x.IsActive)).ToList();
         var periods = periodEntities.Select(x => new TimePeriod(x.Id, x.Day, x.PeriodNumber, x.StartTime, x.EndTime, x.IsBreak)).ToList();
         var faculty = context.Faculty.AsNoTracking().Where(x => x.IsActive)
             .Select(x => new Faculty(x.Id, x.EmployeeCode, x.Name, x.MinimumWeeklyHours, x.TargetWeeklyHours, x.MaximumWeeklyHours, x.IsActive)).ToList();
+        var activeFacultyIds = faculty.Select(x => x.Id).ToHashSet();
+        foreach (var offering in offeringEntities.Where(x => x.LectureHours + x.LabHours + x.TutorialHours > 0))
+        {
+            var label = $"{offering.Subject.Code} in {offering.Section.Name}";
+            if (offering.SecondFacultyId is not Guid secondFacultyId || secondFacultyId == offering.FacultyId)
+                throw new InvalidOperationException($"Course Assignments must have two different faculty members selected for {label}. Save that assignment before generating the master timetable.");
+            if (!activeFacultyIds.Contains(offering.FacultyId) || !activeFacultyIds.Contains(secondFacultyId))
+                throw new InvalidOperationException($"Course Assignments for {label} include inactive faculty. Select two active faculty members and save before generating the master timetable.");
+        }
         var cabinRoomIds = context.Faculty.AsNoTracking().Where(x => x.IsActive && x.CabinRoomId.HasValue).Select(x => new { x.Id, CabinRoomId = x.CabinRoomId!.Value }).ToList();
         var cabinRoomNames = context.Rooms.AsNoTracking().Where(x => cabinRoomIds.Select(c => c.CabinRoomId).Contains(x.Id))
             .ToDictionary(x => x.Id, x => x.Name);
@@ -65,14 +74,30 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         var programSemesterMappings = context.ProgramSemesterSubjects.AsNoTracking()
             .Select(x => new { x.BranchId, x.SemesterId, x.SubjectId })
             .ToList();
+        foreach (var offering in offeringEntities.Where(x => x.LectureHours + x.LabHours + x.TutorialHours > 0))
+        {
+            var isInCurriculum = programSemesterMappings.Any(mapping =>
+                mapping.BranchId == offering.Section.Semester.BranchId &&
+                mapping.SemesterId == offering.Section.SemesterId &&
+                mapping.SubjectId == offering.SubjectId);
+            if (!isInCurriculum)
+                throw new InvalidOperationException($"{offering.Subject.Code} is not mapped to the curriculum for {offering.Section.Semester.Branch.Code} semester {offering.Section.Semester.Number}. Update Curriculum and Course Assignments before generating the master timetable.");
+        }
         var facultyOfferingEligibilities = offeringEntities
             .Where(offering => programSemesterMappings.Any(mapping => mapping.BranchId == offering.Section.Semester.BranchId &&
                 mapping.SemesterId == offering.Section.SemesterId && mapping.SubjectId == offering.SubjectId))
-            .SelectMany(offering => facultySubjects.Where(x => x.SubjectId == offering.SubjectId)
-                .Select(qualification => new FacultyOfferingEligibility(
-                    qualification.FacultyId,
+            .SelectMany(offering => facultySubjects.Where(x => x.SubjectId == offering.SubjectId).Select(x => x.FacultyId)
+                .Concat(facultyPreferences
+                    .Where(x => facultyIds.Contains(x.FacultyId) && PreferenceRank(x, offering.SubjectId).HasValue)
+                    .Select(x => x.FacultyId))
+                .Concat(new Guid?[] { offering.FacultyId, offering.SecondFacultyId }
+                    .Where(facultyId => facultyId.HasValue && facultyIds.Contains(facultyId.Value))
+                    .Select(facultyId => facultyId!.Value))
+                .Distinct()
+                .Select(facultyId => new FacultyOfferingEligibility(
+                    facultyId,
                     offering.Id,
-                    facultyPreferenceById.TryGetValue(qualification.FacultyId, out var preference)
+                    facultyPreferenceById.TryGetValue(facultyId, out var preference)
                         ? PreferenceRank(preference, offering.SubjectId)
                         : null)))
             .ToList();
@@ -95,10 +120,10 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
                 var facultyMember = x.FacultyOverride ?? x.CourseOffering.Faculty;
                 var offering = new CourseOffering(x.CourseOffering.Id,
                     new Subject(x.CourseOffering.Subject.Id, x.CourseOffering.Subject.Code, x.CourseOffering.Subject.Name, x.CourseOffering.Subject.DefaultSessionDuration, x.CourseOffering.Subject.RequiresConsecutivePeriods, x.CourseOffering.Subject.RequiredRoomType),
-                    new Section(x.CourseOffering.Section.Id, x.CourseOffering.Section.Name, x.CourseOffering.Section.Capacity, x.CourseOffering.Section.IsActive, x.CourseOffering.Section.SemesterId.ToString(), x.CourseOffering.Section.Semester.Branch.Code, x.CourseOffering.Section.Semester.Number),
+                    new Section(x.CourseOffering.Section.Id, x.CourseOffering.Section.Name, x.CourseOffering.Section.IsActive, x.CourseOffering.Section.SemesterId.ToString(), x.CourseOffering.Section.Semester.Branch.Code, x.CourseOffering.Section.Semester.Number),
                     new Faculty(facultyMember.Id, facultyMember.EmployeeCode, facultyMember.Name, facultyMember.MinimumWeeklyHours, facultyMember.TargetWeeklyHours, facultyMember.MaximumWeeklyHours, facultyMember.IsActive),
                     x.CourseOffering.LectureHours, x.CourseOffering.LabHours, x.CourseOffering.TutorialHours);
-                var room = new Room(x.Room.Id, x.Room.Name, x.Room.Type, x.Room.Capacity, x.Room.IsLab, x.Room.IsActive);
+                var room = new Room(x.Room.Id, x.Room.Name, x.Room.Type, x.Room.IsLab, x.Room.IsActive);
                 var period = new TimePeriod(x.StartTimePeriod.Id, x.StartTimePeriod.Day, x.StartTimePeriod.PeriodNumber, x.StartTimePeriod.StartTime, x.StartTimePeriod.EndTime, x.StartTimePeriod.IsBreak);
                 var lockedBatches = ResolveLockedBatches(x, batchesBySection);
                 return new TimetableEntry(x.Id, offering, room, period, x.Duration, x.SessionType, true, x.Source,
@@ -148,6 +173,8 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         if (preference.Preference1SubjectId == subjectId) return 1;
         if (preference.Preference2SubjectId == subjectId) return 2;
         if (preference.Preference3SubjectId == subjectId) return 3;
+        if (preference.Preference4SubjectId == subjectId) return 4;
+        if (preference.Preference5SubjectId == subjectId) return 5;
         return null;
     }
 

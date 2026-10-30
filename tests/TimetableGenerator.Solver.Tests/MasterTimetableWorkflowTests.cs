@@ -147,8 +147,8 @@ public sealed class MasterTimetableWorkflowTests
         var year = new AcademicYearEntity { Name = "2026-27", IsActive = true };
         var branch = new BranchEntity { Name = "Computer Engineering", Code = "CE" };
         var semester = new SemesterEntity { Name = "Semester 1", Number = 1, Branch = branch, AcademicYear = year };
-        var sectionA = new SectionEntity { Name = "Division A", Capacity = 30, Semester = semester };
-        var sectionB = new SectionEntity { Name = "Division B", Capacity = 30, Semester = semester };
+        var sectionA = new SectionEntity { Name = "Division A", Semester = semester };
+        var sectionB = new SectionEntity { Name = "Division B", Semester = semester };
         var dbms = new SubjectEntity { Code = "DBMS", Name = "Database Systems" };
         var os = new SubjectEntity { Code = "OS", Name = "Operating Systems" };
         var otherSubject = new SubjectEntity { Code = "NET", Name = "Networks" };
@@ -156,8 +156,8 @@ public sealed class MasterTimetableWorkflowTests
         var shah = new FacultyEntity { EmployeeCode = "F-S", Name = "Prof. Shah", MaximumWeeklyHours = 40 };
         var irrelevant = new FacultyEntity { EmployeeCode = "F-X", Name = "Prof. Elsewhere", MaximumWeeklyHours = 40 };
         var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
-        var roomA = new RoomEntity { Name = "Room 201", Type = TimetableGenerator.Core.RoomType.Classroom, Capacity = 40, Building = building };
-        var roomB = new RoomEntity { Name = "Room 202", Type = TimetableGenerator.Core.RoomType.Classroom, Capacity = 40, Building = building };
+        var roomA = new RoomEntity { Name = "Room 201", Type = TimetableGenerator.Core.RoomType.Classroom, Building = building };
+        var roomB = new RoomEntity { Name = "Room 202", Type = TimetableGenerator.Core.RoomType.Classroom, Building = building };
         var period = new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 0) };
         var period3 = new TimePeriodEntity { Day = "Monday", PeriodNumber = 3, StartTime = new TimeOnly(11, 0), EndTime = new TimeOnly(12, 0) };
         db.AddRange(year, branch, semester, sectionA, sectionB, dbms, os, otherSubject, patel, shah, irrelevant, building, roomA, roomB, period, period3);

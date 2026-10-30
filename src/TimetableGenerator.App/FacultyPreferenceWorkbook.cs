@@ -5,7 +5,7 @@ using TimetableGenerator.Data;
 namespace TimetableGenerator.App;
 
 public sealed record FacultyPreferenceImportRow(int RowNumber, string FacultyCode, string FacultyName,
-    string? Preference1, string? Preference2, string? Preference3);
+    string? Preference1, string? Preference2, string? Preference3, string? Preference4, string? Preference5);
 
 public sealed record FacultyPreferenceImportPreview(IReadOnlyList<FacultyPreferenceImportRow> Rows,
     IReadOnlyList<string> Errors)
@@ -20,7 +20,7 @@ public static class FacultyPreferenceWorkbook
     {
         using var workbook = new XLWorkbook();
         var facultySheet = workbook.Worksheets.Add("Faculty Preferences");
-        var headers = new[] { "Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3" };
+        var headers = new[] { "Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3", "Pref 4", "Pref 5" };
         for (var col = 0; col < headers.Length; col++) facultySheet.Cell(1, col + 1).Value = headers[col];
         var faculty = db.Faculty.AsNoTracking().OrderBy(x => x.EmployeeCode).ToList();
         for (var i = 0; i < faculty.Count; i++)
@@ -29,7 +29,7 @@ public static class FacultyPreferenceWorkbook
             facultySheet.Cell(i + 2, 2).Value = faculty[i].EmployeeCode;
             facultySheet.Cell(i + 2, 3).Value = faculty[i].Name;
         }
-        facultySheet.Range(1, 1, Math.Max(1, faculty.Count + 1), 6).CreateTable("FacultyPreferenceInput");
+        facultySheet.Range(1, 1, Math.Max(1, faculty.Count + 1), headers.Length).CreateTable("FacultyPreferenceInput");
         facultySheet.SheetView.FreezeRows(1);
         facultySheet.Columns().AdjustToContents();
 
@@ -63,13 +63,19 @@ public static class FacultyPreferenceWorkbook
                 errors.Add("The workbook must contain a 'Faculty Preferences' sheet.");
                 return new(rows, errors);
             }
-            var expected = new[] { "Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3" };
-            for (var col = 0; col < expected.Length; col++)
+            var expected = new[] { "Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3", "Pref 4", "Pref 5" };
+            for (var col = 0; col < 6; col++)
                 if (!string.Equals(sheet.Cell(1, col + 1).GetString().Trim(), expected[col], StringComparison.OrdinalIgnoreCase))
                     errors.Add($"Column {col + 1} must be '{expected[col]}'.");
             var headerLastColumn = sheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
+            if (headerLastColumn is > 6 and < 8)
+                errors.Add("Preference columns 4 and 5 must both be present when using the five-preference format.");
             if (headerLastColumn > expected.Length)
-                errors.Add($"The Faculty Preferences sheet must contain exactly {expected.Length} columns.");
+                errors.Add($"The Faculty Preferences sheet must contain no more than {expected.Length} columns.");
+            if (headerLastColumn >= 8)
+                for (var col = 6; col < expected.Length; col++)
+                    if (!string.Equals(sheet.Cell(1, col + 1).GetString().Trim(), expected[col], StringComparison.OrdinalIgnoreCase))
+                        errors.Add($"Column {col + 1} must be '{expected[col]}'.");
             if (errors.Count != 0) return new(rows, errors);
 
             var facultyByCode = db.Faculty.AsNoTracking().ToList()
@@ -84,7 +90,7 @@ public static class FacultyPreferenceWorkbook
             {
                 var code = sheet.Cell(row, 2).GetString().Trim();
                 var name = sheet.Cell(row, 3).GetString().Trim();
-                var prefs = Enumerable.Range(4, 3).Select(col => sheet.Cell(row, col).GetString().Trim()).ToArray();
+                var prefs = Enumerable.Range(4, 5).Select(col => sheet.Cell(row, col).GetString().Trim()).ToArray();
                 if (string.IsNullOrWhiteSpace(code) && string.IsNullOrWhiteSpace(name) && prefs.All(string.IsNullOrWhiteSpace)) continue;
                 if (string.IsNullOrWhiteSpace(code)) { errors.Add($"Row {row}: Faculty ID is required."); continue; }
                 if (!facultyByCode.TryGetValue(code, out var faculty)) { errors.Add($"Row {row}: Faculty ID '{code}' does not exist."); continue; }
@@ -96,7 +102,7 @@ public static class FacultyPreferenceWorkbook
                     errors.Add($"Row {row}: the same subject cannot appear at more than one preference rank.");
                 foreach (var pref in nonBlankPrefs)
                     if (!subjectByCode.ContainsKey(pref)) errors.Add($"Row {row}: subject code '{pref}' does not exist.");
-                rows.Add(new(row, faculty.EmployeeCode, faculty.Name, prefs[0], prefs[1], prefs[2]));
+                rows.Add(new(row, faculty.EmployeeCode, faculty.Name, prefs[0], prefs[1], prefs[2], prefs[3], prefs[4]));
             }
             if (rows.Count == 0) errors.Add("The workbook contains no faculty rows to import.");
         }
@@ -111,7 +117,7 @@ public static class FacultyPreferenceWorkbook
     {
         if (!preview.CanImport) throw new InvalidOperationException("The workbook must pass validation before import.");
         var codes = preview.Rows.Select(x => x.FacultyCode).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var subjectCodes = preview.Rows.SelectMany(x => new[] { x.Preference1, x.Preference2, x.Preference3 })
+        var subjectCodes = preview.Rows.SelectMany(x => new[] { x.Preference1, x.Preference2, x.Preference3, x.Preference4, x.Preference5 })
             .Where(x => !string.IsNullOrWhiteSpace(x)).Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         using var transaction = db.Database.BeginTransaction();
         try
@@ -136,6 +142,8 @@ public static class FacultyPreferenceWorkbook
                 preference.Preference1SubjectId = SubjectId(row.Preference1, subjects);
                 preference.Preference2SubjectId = SubjectId(row.Preference2, subjects);
                 preference.Preference3SubjectId = SubjectId(row.Preference3, subjects);
+                preference.Preference4SubjectId = SubjectId(row.Preference4, subjects);
+                preference.Preference5SubjectId = SubjectId(row.Preference5, subjects);
             }
             db.SaveChanges();
             transaction.Commit();

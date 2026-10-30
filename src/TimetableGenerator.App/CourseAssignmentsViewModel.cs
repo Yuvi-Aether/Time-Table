@@ -108,7 +108,7 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
         foreach (var item in db.Sections.AsNoTracking()
                      .Where(x => x.IsActive && x.SemesterId == SelectedSemester.Id)
                      .OrderBy(x => x.Name)
-                     .Select(x => new SectionOption(x.Id, x.Name, x.Capacity)))
+                     .Select(x => new SectionOption(x.Id, x.Name)))
             Sections.Add(item);
         SectionCount = Sections.Count;
         if (SectionCount == 0)
@@ -141,6 +141,8 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
             AddPreference(preference.Preference1SubjectId, 1);
             AddPreference(preference.Preference2SubjectId, 2);
             AddPreference(preference.Preference3SubjectId, 3);
+            AddPreference(preference.Preference4SubjectId, 4);
+            AddPreference(preference.Preference5SubjectId, 5);
 
             void AddPreference(Guid? subjectId, int rank)
             {
@@ -161,7 +163,7 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
             var choices = faculty
                 .Select(x => new FacultyChoice(x.Id, x.EmployeeCode, x.Name, x.Department?.Name,
                     preferenceRank.TryGetValue((x.Id, subject.Id), out var rank) ? rank : null))
-                .OrderBy(x => x.PreferenceRank ?? 4)
+                .OrderBy(x => x.PreferenceRank ?? int.MaxValue)
                 .ThenBy(x => x.EmployeeCode)
                 .ToList();
             offerings.TryGetValue(subject.Id, out var existingRows);
@@ -322,7 +324,7 @@ public sealed record BranchOption(Guid Id, string Name, string Code, Guid? Depar
 }
 
 public sealed record SemesterOption(Guid Id, string Name, int Number, Guid AcademicYearId);
-public sealed record SectionOption(Guid Id, string Name, int Capacity);
+public sealed record SectionOption(Guid Id, string Name);
 
 public sealed record FacultyChoice(Guid Id, string EmployeeCode, string Name, string? DepartmentName, int? PreferenceRank)
 {
@@ -400,14 +402,10 @@ public sealed class CourseAssignmentRow : INotifyPropertyChanged
         WasAlreadyOffered = wasAlreadyOffered;
         HasInconsistentAssignments = hasInconsistentAssignments;
         _selectedFaculty = (existingFacultyId is Guid id ? choices.FirstOrDefault(x => x.Id == id) : null)
-                           ?? choices.FirstOrDefault(x => x.PreferenceRank == 1)
-                           ?? choices.FirstOrDefault(x => x.PreferenceRank == 2)
-                           ?? choices.FirstOrDefault(x => x.PreferenceRank == 3)
+                           ?? choices.FirstOrDefault(x => x.PreferenceRank.HasValue)
                            ?? (choices.Count > 0 ? choices[0] : null);
         _selectedCoFaculty = (existingCoFacultyId is Guid coId ? choices.FirstOrDefault(x => x.Id == coId) : null)
-                             ?? choices.Where(x => x.Id != _selectedFaculty?.Id).FirstOrDefault(x => x.PreferenceRank == 1)
-                             ?? choices.Where(x => x.Id != _selectedFaculty?.Id).FirstOrDefault(x => x.PreferenceRank == 2)
-                             ?? choices.Where(x => x.Id != _selectedFaculty?.Id).FirstOrDefault(x => x.PreferenceRank == 3)
+                             ?? choices.Where(x => x.Id != _selectedFaculty?.Id).FirstOrDefault(x => x.PreferenceRank.HasValue)
                              ?? choices.FirstOrDefault(x => x.Id != _selectedFaculty?.Id);
     }
 

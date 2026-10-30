@@ -43,6 +43,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<FacultyEntity> Faculty { get; } = [];
     public ObservableCollection<FacultyDirectoryRow> FacultyDirectory { get; } = [];
     public ObservableCollection<FacultyPreferenceDisplay> FacultyPreferences { get; } = [];
+    public ObservableCollection<FacultyLoadRow> FacultyLoadRows { get; } = [];
     public ObservableCollection<CabinOption> CabinOptions { get; } = [];
     public ICommand GenerateCommand { get; }
     public ICommand SaveFacultyCommand { get; }
@@ -51,6 +52,8 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     public ICommand CancelFacultyEditCommand { get; }
     public ICommand DownloadFacultyPreferenceTemplateCommand { get; }
     public ICommand ImportFacultyPreferencesCommand { get; }
+    public ICommand RefreshFacultyLoadCommand { get; }
+    public ICommand ExportFacultyReportCommand { get; }
     public bool IsEditingFaculty => SelectedFaculty != null;
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
@@ -73,6 +76,8 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     public string TargetHours { get => _targetHours; set => Set(ref _targetHours, value); }
     public string MaximumHours { get => _maximumHours; set => Set(ref _maximumHours, value); }
     public string FacultyMessage { get => _facultyMessage; private set => Set(ref _facultyMessage, value); }
+    private string _facultyLoadMessage = "Faculty load is based on the saved master timetable.";
+    public string FacultyLoadMessage { get => _facultyLoadMessage; private set => Set(ref _facultyLoadMessage, value); }
     public FacultyEntity? SelectedFaculty
     {
         get => _selectedFaculty;
@@ -113,6 +118,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     }
     public event EventHandler? DownloadFacultyPreferenceTemplateRequested;
     public event EventHandler? ImportFacultyPreferencesRequested;
+    public event EventHandler? ExportFacultyReportRequested;
 
     public MainWindowViewModel(string? databasePath = null)
     {
@@ -130,9 +136,12 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         CancelFacultyEditCommand = new DelegateCommand(CancelFacultyEdit);
         DownloadFacultyPreferenceTemplateCommand = new DelegateCommand(() => DownloadFacultyPreferenceTemplateRequested?.Invoke(this, EventArgs.Empty));
         ImportFacultyPreferencesCommand = new DelegateCommand(() => ImportFacultyPreferencesRequested?.Invoke(this, EventArgs.Empty));
+        RefreshFacultyLoadCommand = new DelegateCommand(RefreshFacultyLoad);
+        ExportFacultyReportCommand = new DelegateCommand(() => ExportFacultyReportRequested?.Invoke(this, EventArgs.Empty));
         RefreshFaculty();
         InitializeTimeSlotRules();
         RefreshMasterTimetable();
+        InitializeIndividualTimetables();
     }
 
     public FacultyPreferenceImportPreview ValidateFacultyPreferenceImport(Stream stream)
@@ -176,11 +185,68 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         return FacultyPreferenceWorkbook.GenerateTemplate(db);
     }
 
+    public byte[] CreateFacultyReportWorkbook()
+    {
+        RefreshFacultyLoad();
+        if (FacultyLoadMessage.StartsWith("Could not load faculty hours:", StringComparison.Ordinal))
+            throw new InvalidOperationException(FacultyLoadMessage);
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        return FacultyReportWorkbook.Generate(db, FacultyLoadRows.ToList());
+    }
+
+    public void ReportFacultyLoadExportError(string message) => FacultyLoadMessage = message;
+
+    public void RefreshFacultyLoad()
+    {
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var faculty = db.Faculty.AsNoTracking().OrderBy(x => x.EmployeeCode)
+                .Select(x => new { x.Id, x.EmployeeCode, x.Name, x.TargetWeeklyHours, x.MaximumWeeklyHours, x.IsActive })
+                .ToList();
+            var entries = db.TimetableEntries.AsNoTracking()
+                .Where(x => x.FacultyOverrideId != null && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive)
+                .Select(x => new FacultyLoadEntry(x.Id, x.FacultyOverrideId!.Value, x.SessionType, x.Duration,
+                    x.RoomId, x.Room.AllowCombinedLab, x.CourseOffering.SubjectId, x.StartTimePeriodId))
+                .ToList();
+            var uniqueEntries = entries
+                .GroupBy(x => new FacultyLoadDeduplicationKey(
+                    x.FacultyId, x.RoomId, x.StartTimePeriodId, x.Duration, x.SubjectId,
+                    x.SessionType == SessionType.Lab && x.AllowCombinedLab ? null : x.EntryId))
+                .Select(group => group.First())
+                .GroupBy(x => x.FacultyId)
+                .ToDictionary(group => group.Key, group => new
+                {
+                    LectureHours = group.Where(x => x.SessionType == SessionType.Lecture).Sum(x => x.Duration),
+                    LabHours = group.Where(x => x.SessionType == SessionType.Lab).Sum(x => x.Duration),
+                    TutorialHours = group.Where(x => x.SessionType == SessionType.Tutorial).Sum(x => x.Duration)
+                });
+
+            FacultyLoadRows.Clear();
+            foreach (var member in faculty)
+            {
+                uniqueEntries.TryGetValue(member.Id, out var load);
+                FacultyLoadRows.Add(new FacultyLoadRow(member.EmployeeCode, member.Name,
+                    load?.LectureHours ?? 0, load?.LabHours ?? 0, load?.TutorialHours ?? 0,
+                    member.TargetWeeklyHours, member.MaximumWeeklyHours, member.IsActive));
+            }
+            FacultyLoadMessage = entries.Count == 0
+                ? "No faculty assignments are saved in the master timetable yet."
+                : "Load hours reflect the saved timetable, including manual faculty and schedule edits.";
+        }
+        catch (Exception exception)
+        {
+            FacultyLoadRows.Clear();
+            FacultyLoadMessage = $"Could not load faculty hours: {exception.GetBaseException().Message}";
+        }
+    }
+
     private void RefreshFacultyPreferences()
     {
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var preferences = db.FacultyPreferences.AsNoTracking()
             .Include(x => x.Preference1Subject).Include(x => x.Preference2Subject).Include(x => x.Preference3Subject)
+            .Include(x => x.Preference4Subject).Include(x => x.Preference5Subject)
             .ToDictionary(x => x.FacultyId);
         foreach (var row in FacultyDirectory)
         {
@@ -188,7 +254,9 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             row.UpdatePreferences(
                 pref?.Preference1Subject is { IsActive: true } first ? first.Name : null,
                 pref?.Preference2Subject is { IsActive: true } second ? second.Name : null,
-                pref?.Preference3Subject is { IsActive: true } third ? third.Name : null);
+                pref?.Preference3Subject is { IsActive: true } third ? third.Name : null,
+                pref?.Preference4Subject is { IsActive: true } fourth ? fourth.Name : null,
+                pref?.Preference5Subject is { IsActive: true } fifth ? fifth.Name : null);
         }
         FacultyPreferences.Clear();
         if (SelectedFaculty != null && preferences.TryGetValue(SelectedFaculty.Id, out var selected))
@@ -196,6 +264,8 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             FacultyPreferences.Add(new(1, selected.Preference1Subject is { IsActive: true } first ? first.Name : null));
             FacultyPreferences.Add(new(2, selected.Preference2Subject is { IsActive: true } second ? second.Name : null));
             FacultyPreferences.Add(new(3, selected.Preference3Subject is { IsActive: true } third ? third.Name : null));
+            FacultyPreferences.Add(new(4, selected.Preference4Subject is { IsActive: true } fourth ? fourth.Name : null));
+            FacultyPreferences.Add(new(5, selected.Preference5Subject is { IsActive: true } fifth ? fifth.Name : null));
         }
     }
 
@@ -234,9 +304,9 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             var activeCabins = db.Rooms.AsNoTracking().Include(x => x.Building)
                 .Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
                 .OrderBy(x => x.Building.Name).ThenBy(x => x.Name)
-                .Select(x => new { x.Id, x.Name, x.Capacity, BuildingName = x.Building.Name })
+                .Select(x => new { x.Id, x.Name, x.CabinCapacity, BuildingName = x.Building.Name })
                 .ToList()
-                .Where(x => !assignedByOthers.TryGetValue(x.Id, out var assignmentCount) || assignmentCount < x.Capacity)
+                .Where(x => !assignedByOthers.TryGetValue(x.Id, out var assignmentCount) || assignmentCount < x.CabinCapacity)
                 .DistinctBy(x => x.Id)
                 .ToList();
 
@@ -298,7 +368,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var cabin = db.Rooms.AsNoTracking()
             .Where(x => x.Id == cabinRoomId && x.IsActive && x.SpaceType == PhysicalSpaceType.Cabin)
-            .Select(x => new { x.Id, x.Capacity })
+            .Select(x => new { x.Id, x.CabinCapacity })
             .FirstOrDefault();
         if (cabin == null)
         {
@@ -306,7 +376,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             return;
         }
         var assignmentCount = db.Faculty.Count(x => x.CabinRoomId == cabinRoomId && (SelectedFaculty == null || x.Id != SelectedFaculty.Id));
-        if (assignmentCount >= cabin.Capacity)
+        if (assignmentCount >= cabin.CabinCapacity)
         {
             RefreshFacultyCabinData();
             FacultyMessage = "This cabin has reached its faculty capacity. Select another available cabin.";
@@ -472,6 +542,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             var savedCount = await db.TimetableEntries.CountAsync();
             LoadTimetableEntries();
             RefreshMasterTimetable();
+            RefreshIndividualTimetables();
             Status = "MASTER TIMETABLE GENERATED";
             var facultyAssigned = result.Entries.Count(x => x.Faculty is not null);
             Summary = $"{facultyAssigned} of {result.Entries.Count} scheduled sessions assigned faculty where possible; {savedCount} division placements across {DivisionHeaders.Count} divisions. Select a subject and room cell to change or clear an assignment.";
@@ -648,6 +719,11 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     private static readonly string[] DayOrder = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
     private static readonly string[] AllDayOrder = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+    private sealed record FacultyLoadEntry(Guid EntryId, Guid FacultyId, SessionType SessionType, int Duration,
+        Guid RoomId, bool AllowCombinedLab, Guid SubjectId, Guid StartTimePeriodId);
+    private readonly record struct FacultyLoadDeduplicationKey(Guid FacultyId, Guid RoomId, Guid StartTimePeriodId,
+        int Duration, Guid SubjectId, Guid? EntryId);
+
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) { field = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName)); }
     private sealed class DelegateCommand(Action execute) : ICommand
@@ -753,6 +829,8 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
     private string _preference1 = "—";
     private string _preference2 = "—";
     private string _preference3 = "—";
+    private string _preference4 = "—";
+    private string _preference5 = "—";
 
     public FacultyEntity Faculty { get; } = faculty;
     public Guid Id => Faculty.Id;
@@ -767,6 +845,8 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
     public string Preference1 => _preference1;
     public string Preference2 => _preference2;
     public string Preference3 => _preference3;
+    public string Preference4 => _preference4;
+    public string Preference5 => _preference5;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -784,11 +864,13 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsActive)));
     }
 
-    public void UpdatePreferences(string? first, string? second, string? third)
+    public void UpdatePreferences(string? first, string? second, string? third, string? fourth, string? fifth)
     {
         Update(nameof(Preference1), ref _preference1, first ?? "—");
         Update(nameof(Preference2), ref _preference2, second ?? "—");
         Update(nameof(Preference3), ref _preference3, third ?? "—");
+        Update(nameof(Preference4), ref _preference4, fourth ?? "—");
+        Update(nameof(Preference5), ref _preference5, fifth ?? "—");
     }
 
     private void Update(string property, ref string field, string value)
@@ -802,4 +884,11 @@ public sealed class FacultyDirectoryRow(FacultyEntity faculty, string designated
 public sealed record FacultyPreferenceDisplay(int Rank, string? SubjectName)
 {
     public string Label => $"Preference {Rank} — {SubjectName ?? "—"}";
+}
+
+public sealed record FacultyLoadRow(string EmployeeCode, string FacultyName, int LectureHours, int LabHours,
+    int TutorialHours, int TargetWeeklyHours, int MaximumWeeklyHours, bool IsActive)
+{
+    public int TotalHours => LectureHours + LabHours + TutorialHours;
+    public string Status => IsActive ? "Active" : "Inactive";
 }

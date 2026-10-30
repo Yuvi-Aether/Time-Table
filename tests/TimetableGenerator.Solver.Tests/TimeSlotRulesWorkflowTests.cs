@@ -197,11 +197,11 @@ public sealed class TimeSlotRulesWorkflowTests
         var year = new AcademicYearEntity { Name = "2026-27", IsActive = true };
         var branch = new BranchEntity { Name = "Computer Engineering", Code = "CE" };
         var semester = new SemesterEntity { Name = "Semester 3", Number = 3, Branch = branch, AcademicYear = year, IsActive = true };
-        var section = new SectionEntity { Name = "CE3A", Capacity = 30, Semester = semester, IsActive = true };
+        var section = new SectionEntity { Name = "CE3A", Semester = semester, IsActive = true };
         var subject = new SubjectEntity { Code = "CE301", Name = "Database Systems", IsActive = true };
         var faculty = new FacultyEntity { EmployeeCode = "F-01", Name = "Prof. Patel", MaximumWeeklyHours = 40, IsActive = true };
         var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
-        var room = new RoomEntity { Name = "Room 201", Type = RoomType.Classroom, Capacity = 40, Building = building };
+        var room = new RoomEntity { Name = "Room 201", Type = RoomType.Classroom, Building = building };
         var periods = new[]
         {
             new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(10, 0) },

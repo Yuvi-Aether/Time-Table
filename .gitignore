@@ -1,22 +1,51 @@
 # .NET build output
 **/bin/
 **/obj/
+**/publish/
+TestResults/
+**/TestResults/
 
-# Repository-local build, packaging, and verification artifacts
+# Repository-local build and verification artifacts
 /artifacts/
 **/artifacts/
+coverage/
+**/coverage/
+*.coverage
+*.coveragexml
+
+# NuGet packages
+*.nupkg
+*.snupkg
 
 # IDE-local state and user-specific settings
 .idea/
 .vs/
+.vscode/
 *.suo
 *.user
 *.sln.DotSettings.user
-.vscode/
+
+# Local databases and database backups
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.*
+*.bak
 
 # Logs and temporary files
 *.log
 *.tmp
+*.swp
+*.swo
 /tmp/
 /startup-error.txt
 /save-crash.txt
+
+# Operating system metadata
+.DS_Store
+Thumbs.db

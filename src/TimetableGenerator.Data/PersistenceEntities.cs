@@ -1,5 +1,6 @@
 using TimetableGenerator.Core;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Globalization;
 
 namespace TimetableGenerator.Data;
 
@@ -136,7 +137,6 @@ public sealed class SectionEntity
     public string DisplayName => AcademicNameDisplay.Division(Name);
     public Guid SemesterId { get; set; }
     public SemesterEntity Semester { get; set; } = null!;
-    public int Capacity { get; set; }
     public bool IsActive { get; set; } = true;
 }
 
@@ -149,7 +149,6 @@ public sealed class LabBatchEntity
     public required string Name { get; set; }
     [NotMapped]
     public string DisplayName => AcademicNameDisplay.Batch(Name);
-    public int Capacity { get; set; }
     public bool IsActive { get; set; } = true;
 }
 
@@ -178,7 +177,7 @@ public sealed class RoomEntity
     public Guid BuildingId { get; set; }
     public BuildingEntity Building { get; set; } = null!;
     public RoomType Type { get; set; }
-    public int Capacity { get; set; }
+    public int CabinCapacity { get; set; } = 1;
     public bool IsLab { get; set; }
     /// <summary>
     /// UI-facing classification for the shared physical-space master. Type and IsLab
@@ -192,10 +191,11 @@ public sealed class RoomEntity
     public DepartmentEntity? PreferredDepartment { get; set; }
     public bool IsActive { get; set; } = true;
     public bool AllowCombinedLab { get; set; }
-    public int? MaximumCombinedStudents { get; set; }
+    [NotMapped]
+    public string CabinCapacityDisplay => SpaceType == PhysicalSpaceType.Cabin ? CabinCapacity.ToString(CultureInfo.InvariantCulture) : "—";
 }
 
-/// <summary>Three ranked, optional subject preferences for a faculty member.</summary>
+/// <summary>Five ranked, optional subject preferences for a faculty member.</summary>
 public sealed class FacultyPreferenceEntity
 {
     public Guid FacultyId { get; set; }
@@ -206,6 +206,10 @@ public sealed class FacultyPreferenceEntity
     public SubjectEntity? Preference2Subject { get; set; }
     public Guid? Preference3SubjectId { get; set; }
     public SubjectEntity? Preference3Subject { get; set; }
+    public Guid? Preference4SubjectId { get; set; }
+    public SubjectEntity? Preference4Subject { get; set; }
+    public Guid? Preference5SubjectId { get; set; }
+    public SubjectEntity? Preference5Subject { get; set; }
 }
 
 /// <summary>Soft lecture-room preference for one department, semester, and class section.</summary>

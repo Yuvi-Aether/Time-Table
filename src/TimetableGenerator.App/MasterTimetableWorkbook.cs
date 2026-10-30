@@ -5,7 +5,8 @@ namespace TimetableGenerator.App;
 /// <summary>Writes the division-oriented master matrix used by the supplied reference workbook.</summary>
 public static class MasterTimetableWorkbook
 {
-    public static byte[] Generate(IReadOnlyList<string> divisions, IReadOnlyList<MasterTimetableLine> rows)
+    public static byte[] Generate(IReadOnlyList<string> divisions, IReadOnlyList<MasterTimetableLine> rows,
+        IReadOnlyList<FacultyLoadRow>? facultyLoadRows = null)
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Master");
@@ -141,6 +142,9 @@ public static class MasterTimetableWorkbook
         sheet.PageSetup.PagesWide = 1;
         if (rows.Count > 0) sheet.PageSetup.SetRowsToRepeatAtTop(1, 4);
         sheet.PageSetup.PrintAreas.Add(1, 1, Math.Max(4, firstDataRow + rows.Count - 1), lastColumn);
+
+        if (facultyLoadRows is not null)
+            FacultyReportWorkbook.AddFacultyLoadSheet(workbook, facultyLoadRows);
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);

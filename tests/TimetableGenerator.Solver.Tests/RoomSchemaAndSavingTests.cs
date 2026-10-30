@@ -74,9 +74,9 @@ public sealed class RoomSchemaAndSavingTests
                 var building = new BuildingEntity { Name = "Main", Code = "MAIN" };
                 var year = new AcademicYearEntity { Name = "2026-27", IsActive = true };
                 var branch = new BranchEntity { Name = "CSE", Code = "CSE", Department = department };
-                var room = new RoomEntity { Name = "A-101", Building = building, PreferredDepartment = department, Capacity = 40 };
+                var room = new RoomEntity { Name = "A-101", Building = building, PreferredDepartment = department, };
                 var semester = new SemesterEntity { Name = "Semester 1", Number = 1, Branch = branch, AcademicYear = year };
-                var section = new SectionEntity { Name = "CSE-A", Capacity = 35, Semester = semester };
+                var section = new SectionEntity { Name = "CSE-A", Semester = semester };
                 db.AddRange(department, building, year, branch, room, semester, section);
                 await db.SaveChangesAsync();
                 db.DepartmentLabZonePreferences.Add(new DepartmentLabZonePreferenceEntity { DepartmentId = department.Id, ZonePrefix = "A" });
@@ -154,7 +154,7 @@ public sealed class RoomSchemaAndSavingTests
                     PhysicalSpaceType.Lab => "A-Lab-1",
                     _ => "A-Cabin-1"
                 };
-                viewModel.Capacity = "40";
+                if (type == PhysicalSpaceType.Cabin) viewModel.CabinCapacity = "4";
                 viewModel.SelectedType = type;
                 viewModel.SelectedPreferredDepartment = type == PhysicalSpaceType.Cabin ? null : department;
                 viewModel.SaveCommand.Execute(null);

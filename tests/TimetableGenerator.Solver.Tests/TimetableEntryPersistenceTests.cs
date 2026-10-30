@@ -89,8 +89,8 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
 
         var branch = new BranchEntity { Name = "CSE", Code = "CSE", DepartmentId = department.Id };
         var semester = new SemesterEntity { Name = "Sem 5", Number = 5, BranchId = branch.Id, AcademicYearId = academicYear.Id };
-        var section = new SectionEntity { Name = "CSE-A", Capacity = 35, SemesterId = semester.Id };
-        var room = new RoomEntity { Name = "A-101", Type = RoomType.Classroom, Capacity = 45, IsLab = false, BuildingId = building.Id };
+        var section = new SectionEntity { Name = "CSE-A", SemesterId = semester.Id };
+        var room = new RoomEntity { Name = "A-101", Type = RoomType.Classroom, IsLab = false, BuildingId = building.Id };
         var timePeriod = new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = new TimeOnly(8, 0), EndTime = new TimeOnly(9, 0) };
 
         _context.Faculty.AddRange(faculty, ruleFaculty);
@@ -120,11 +120,11 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         var domainFaculty = new Faculty(faculty.Id, faculty.EmployeeCode, faculty.Name, faculty.MinimumWeeklyHours, faculty.TargetWeeklyHours, faculty.MaximumWeeklyHours);
         var domainRuleFaculty = new Faculty(ruleFaculty.Id, ruleFaculty.EmployeeCode, ruleFaculty.Name, ruleFaculty.MinimumWeeklyHours, ruleFaculty.TargetWeeklyHours, ruleFaculty.MaximumWeeklyHours);
         var domainSubject = new Subject(subject.Id, subject.Code, subject.Name, subject.DefaultSessionDuration, subject.RequiresConsecutivePeriods);
-        var domainSection = new Section(section.Id, section.Name, section.Capacity);
+        var domainSection = new Section(section.Id, section.Name);
         var domainCourseOffering = new CourseOffering(offering.Id, domainSubject, domainSection, domainFaculty, offering.LectureHours, offering.LabHours, offering.TutorialHours);
-        var domainRoom = new Room(room.Id, room.Name, room.Type, room.Capacity, room.IsLab);
+        var domainRoom = new Room(room.Id, room.Name, room.Type, room.IsLab);
         var domainTimePeriod = new TimePeriod(timePeriod.Id, timePeriod.Day, timePeriod.PeriodNumber, timePeriod.StartTime, timePeriod.EndTime, timePeriod.IsBreak);
-        var domainBatch = new LabBatch(Guid.NewGuid(), section.Id, "A1", 15);
+        var domainBatch = new LabBatch(Guid.NewGuid(), section.Id, "A1");
 
         var timetableEntry = new TimetableEntry(
             Guid.NewGuid(),
@@ -196,8 +196,8 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         var subject = new SubjectEntity { Code = "CS301", Name = "Test Subject" };
         var branch = new BranchEntity { Name = "CSE", Code = "CSE", DepartmentId = department.Id };
         var semester = new SemesterEntity { Name = "Sem 5", Number = 5, BranchId = branch.Id, AcademicYearId = academicYear.Id };
-        var section = new SectionEntity { Name = "A", Capacity = 30, SemesterId = semester.Id };
-        var room = new RoomEntity { Name = "Room1", Type = RoomType.Classroom, Capacity = 40, BuildingId = building.Id };
+        var section = new SectionEntity { Name = "A", SemesterId = semester.Id };
+        var room = new RoomEntity { Name = "Room1", Type = RoomType.Classroom, BuildingId = building.Id };
         var timePeriod = new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = TimeOnly.MinValue, EndTime = TimeOnly.MinValue };
 
         _context.Add(faculty);
@@ -216,9 +216,9 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         // Create locked domain entry
         var domainFaculty = new Faculty(faculty.Id, faculty.EmployeeCode, faculty.Name, 0, 10, 20);
         var domainSubject = new Subject(subject.Id, subject.Code, subject.Name, 1, false);
-        var domainSection = new Section(section.Id, section.Name, section.Capacity);
+        var domainSection = new Section(section.Id, section.Name);
         var domainOffering = new CourseOffering(offering.Id, domainSubject, domainSection, domainFaculty, 1, 0, 0);
-        var domainRoom = new Room(room.Id, room.Name, room.Type, room.Capacity, room.IsLab);
+        var domainRoom = new Room(room.Id, room.Name, room.Type, room.IsLab);
         var domainPeriod = new TimePeriod(timePeriod.Id, timePeriod.Day, timePeriod.PeriodNumber, timePeriod.StartTime, timePeriod.EndTime);
 
         var lockedEntry = new TimetableEntry(Guid.NewGuid(), domainOffering, domainRoom, domainPeriod, 1, SessionType.Lecture, true, "Manual");
@@ -255,9 +255,9 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
         var branch = new BranchEntity { Name = "CSE", Code = "CSE", DepartmentId = department.Id };
         var sem1 = new SemesterEntity { Name = "S5", Number = 5, BranchId = branch.Id, AcademicYearId = academicYear1.Id };
         var sem2 = new SemesterEntity { Name = "S5", Number = 5, BranchId = branch.Id, AcademicYearId = academicYear2.Id };
-        var sec1 = new SectionEntity { Name = "A", Capacity = 30, SemesterId = sem1.Id };
-        var sec2 = new SectionEntity { Name = "A", Capacity = 30, SemesterId = sem2.Id };
-        var room = new RoomEntity { Name = "R1", Type = RoomType.Classroom, Capacity = 40, BuildingId = building.Id };
+        var sec1 = new SectionEntity { Name = "A", SemesterId = sem1.Id };
+        var sec2 = new SectionEntity { Name = "A", SemesterId = sem2.Id };
+        var room = new RoomEntity { Name = "R1", Type = RoomType.Classroom, BuildingId = building.Id };
         var period = new TimePeriodEntity { Day = "Monday", PeriodNumber = 1, StartTime = TimeOnly.MinValue, EndTime = TimeOnly.MinValue };
 
         _context.AddRange(faculty, subject, branch, sem1, sem2, sec1, sec2, room, period);
@@ -270,9 +270,9 @@ public class TimetableEntryPersistenceTests : IAsyncLifetime, IDisposable
 
         var domainFaculty = new Faculty(faculty.Id, faculty.EmployeeCode, faculty.Name, 0, 10, 20);
         var domainSubject = new Subject(subject.Id, subject.Code, subject.Name, 1, false);
-        var domainSec1 = new Section(sec1.Id, sec1.Name, sec1.Capacity);
-        var domainSec2 = new Section(sec2.Id, sec2.Name, sec2.Capacity);
-        var domainRoom = new Room(room.Id, room.Name, room.Type, room.Capacity, room.IsLab);
+        var domainSec1 = new Section(sec1.Id, sec1.Name);
+        var domainSec2 = new Section(sec2.Id, sec2.Name);
+        var domainRoom = new Room(room.Id, room.Name, room.Type, room.IsLab);
         var domainPeriod = new TimePeriod(period.Id, period.Day, period.PeriodNumber, period.StartTime, period.EndTime);
 
         var entry1 = new TimetableEntry(Guid.NewGuid(), new CourseOffering(offering1.Id, domainSubject, domainSec1, domainFaculty, 1, 0, 0), domainRoom, domainPeriod, 1, SessionType.Lecture);

@@ -51,12 +51,22 @@ public sealed class TimetableSolver
             foreach (var placement in session.Candidates)
             {
                 var candidate = new Candidate(placement, session.Candidates.Count) { Variable = model.NewBoolVar($"s{session.Number}_c{all.Count}") };
-                candidate.FacultyChoices.AddRange(CreateFacultyChoices(problem, candidateContext, candidate.Entry)
-                    .Select((choice, index) => choice with
-                    {
-                        Variable = model.NewBoolVar($"s{session.Number}_c{all.Count}_f{index}")
-                    }));
-                model.Add(LinearExpr.Sum(candidate.FacultyChoices.Select(x => x.Variable)) == candidate.Variable);
+                IReadOnlyList<CourseOffering?> facultyScopes = candidate.Entry.SessionType == SessionType.Lab && candidate.Entry.CoveredOfferings.Count > 1
+                    ? candidate.Entry.CoveredOfferings.Select(x => (CourseOffering?)x).ToList()
+                    : new CourseOffering?[] { null };
+                for (var scopeIndex = 0; scopeIndex < facultyScopes.Count; scopeIndex++)
+                {
+                    var scope = facultyScopes[scopeIndex];
+                    var choices = CreateFacultyChoices(problem, candidateContext, candidate.Entry, scope)
+                        .Select((choice, index) => choice with
+                        {
+                            OfferingId = scope?.Id,
+                            Variable = model.NewBoolVar($"s{session.Number}_c{all.Count}_g{scopeIndex}_f{index}")
+                        })
+                        .ToList();
+                    candidate.FacultyChoices.AddRange(choices);
+                    model.Add(LinearExpr.Sum(choices.Select(x => x.Variable)) == candidate.Variable);
+                }
                 session.Variables.Add(candidate);
                 all.Add(candidate);
             }
@@ -101,7 +111,11 @@ public sealed class TimetableSolver
             {
                 var facultyChoices = all.Where(x => x.Entry.StartPeriod.Id == rule.TimePeriodId &&
                         x.Entry.Subject.Id == rule.SubjectId && x.Entry.CoveredOfferings.Any(o => o.Section.Id == rule.SectionId))
-                    .SelectMany(x => x.FacultyChoices.Where(choice => choice.Faculty?.Id == facultyId).Select(choice => choice.Variable))
+                    .SelectMany(x => x.FacultyChoices.Where(choice => choice.Faculty?.Id == facultyId &&
+                        (choice.OfferingId is Guid offeringId
+                            ? x.Entry.CoveredOfferings.Any(offering => offering.Id == offeringId && offering.Section.Id == rule.SectionId)
+                            : x.Entry.CoveredOfferings.Any(offering => offering.Section.Id == rule.SectionId)))
+                        .Select(choice => choice.Variable))
                     .ToList();
                 model.Add(SumOrZero(facultyChoices) == 1);
             }
@@ -126,9 +140,13 @@ public sealed class TimetableSolver
         var selected = all.Where(x => solver.Value(x.Variable) == 1).ToList();
         var entries = selected.Select(candidate =>
         {
+            var selectedFacultyChoices = candidate.FacultyChoices.Where(choice => solver.Value(choice.Variable) == 1).ToList();
+            var perOffering = selectedFacultyChoices.Where(choice => choice.OfferingId.HasValue)
+                .ToDictionary(choice => choice.OfferingId!.Value, choice => choice.Faculty);
             var entry = candidate.Entry with
             {
-                AssignedFaculty = candidate.FacultyChoices.Single(choice => solver.Value(choice.Variable) == 1).Faculty
+                AssignedFaculty = selectedFacultyChoices.Select(choice => choice.Faculty).FirstOrDefault(faculty => faculty is not null),
+                AssignedFacultyByOffering = perOffering.Count == 0 ? null : perOffering
             };
             var lockEntry = problem.LockedEntries.FirstOrDefault(x => x.IsLocked && MatchesLock(entry, x));
             return lockEntry == null ? entry : entry with { Id = lockEntry.Id, IsLocked = true, Source = lockEntry.Source };
@@ -212,7 +230,7 @@ public sealed class TimetableSolver
                 if (hours >= 0 && duration > 0 && hours % duration != 0 && !problem.BatchLabOfferings.Any(x => x.CourseOfferingId == offering.Id && type == SessionType.Lab))
                     messages.Add($"{offering.Subject.Code} {type} hours must divide into {duration}-period sessions.");
             }
-            if (offering.LabHours > 0 && !problem.BatchLabOfferings.Any(x => x.CourseOfferingId == offering.Id) && !HasLabRoom(problem, offering, offering.Section.Capacity))
+            if (offering.LabHours > 0 && !problem.BatchLabOfferings.Any(x => x.CourseOfferingId == offering.Id) && !HasLabRoom(problem, offering))
                 messages.Add($"No compatible lab exists for {offering.Subject.Code}.");
         }
         foreach (var batchOffering in problem.BatchLabOfferings)
@@ -224,7 +242,7 @@ public sealed class TimetableSolver
             if (batchOffering.LabHours < 0) messages.Add($"Batch {batchOffering.Batch.Name} has negative lab hours.");
             const int duration = 2;
             if (batchOffering.LabHours >= 0 && duration > 0 && batchOffering.LabHours % duration != 0) messages.Add($"{offering.Subject.Code} lab hours for batch {batchOffering.Batch.Name} must divide into {duration}-period sessions.");
-            if (batchOffering.LabHours > 0 && !HasLabRoom(problem, offering, Math.Min(batchOffering.Batch.Capacity, offering.Section.Capacity)))
+            if (batchOffering.LabHours > 0 && !HasLabRoom(problem, offering))
                 messages.Add($"No compatible lab exists for {offering.Subject.Code} and batch {batchOffering.Batch.Name}.");
         }
         return messages;
@@ -270,8 +288,8 @@ public sealed class TimetableSolver
         return messages;
     }
 
-    private static bool HasLabRoom(TimetableProblem problem, CourseOffering offering, int capacity) =>
-        problem.Rooms.Any(r => r.IsActive && r.IsLab && r.Capacity >= capacity && (offering.Subject.RequiredRoomType is null || r.Type == offering.Subject.RequiredRoomType));
+    private static bool HasLabRoom(TimetableProblem problem, CourseOffering offering) =>
+        problem.Rooms.Any(r => r.IsActive && r.IsLab && (offering.Subject.RequiredRoomType is null || r.Type == offering.Subject.RequiredRoomType));
 
     private static bool SameCohort(Section left, Section right) => left.CohortKey != null && left.CohortKey == right.CohortKey;
 
@@ -359,12 +377,11 @@ public sealed class TimetableSolver
             yield break;
 
         var offering = offerings[0];
-        var targetCapacity = batches.Count > 0 ? batches.Sum(x => x.Capacity) : offerings.Select(x => x.Section).DistinctBy(x => x.Id).Sum(x => x.Capacity);
         var sectionBlocked = new HashSet<Guid>();
         foreach (var sectionId in offerings.Select(x => x.Section.Id).Distinct())
             if (context.SectionUnavailable.TryGetValue(sectionId, out var unavailableSectionPeriods))
                 sectionBlocked.UnionWith(unavailableSectionPeriods);
-        var compatibleRooms = problem.Rooms.Where(x => x.IsActive && x.Capacity >= targetCapacity && IsRoomCompatible(x, offering.Subject, sessionType)).ToList();
+        var compatibleRooms = problem.Rooms.Where(x => x.IsActive && IsRoomCompatible(x, offering.Subject, sessionType)).ToList();
         foreach (var start in context.TeachingPeriods)
         {
             if (!context.OccupiedByStartAndDuration.TryGetValue((start.Id, duration), out var occupied) ||
@@ -389,9 +406,10 @@ public sealed class TimetableSolver
             .GroupBy(x => x.ResourceId)
             .ToDictionary(x => x.Key, x => x.Select(row => row.TimePeriodId).ToHashSet());
 
-    private static List<FacultyChoice> CreateFacultyChoices(TimetableProblem problem, CandidateContext context, TimetableEntry entry)
+    private static List<FacultyChoice> CreateFacultyChoices(TimetableProblem problem, CandidateContext context, TimetableEntry entry, CourseOffering? offeringScope)
     {
-        var possibleFacultyByOffering = entry.CoveredOfferings.Select(offering =>
+        IReadOnlyList<CourseOffering> relevantOfferings = offeringScope is null ? entry.CoveredOfferings : [offeringScope];
+        var possibleFacultyByOffering = relevantOfferings.Select(offering =>
         {
             var ids = context.EligibilityByOffering.GetValueOrDefault(offering.Id)?.Keys.ToHashSet() ?? [];
             if (!problem.EnforceFacultyQualifications)
@@ -410,10 +428,13 @@ public sealed class TimetableSolver
             });
         var explicitlyAssignedFacultyIds = problem.TimeSlotRules
             .Where(x => x.IsLocked && x.TimePeriodId == entry.StartPeriod.Id && x.SubjectId == entry.Subject.Id &&
-                entry.CoveredOfferings.Any(offering => offering.Section.Id == x.SectionId) && x.FacultyId.HasValue)
+                relevantOfferings.Any(offering => offering.Section.Id == x.SectionId) && x.FacultyId.HasValue)
             .Select(x => x.FacultyId!.Value)
             .ToHashSet();
         eligibleFacultyIds.UnionWith(explicitlyAssignedFacultyIds);
+        var hasFacultyPreferenceForOffering = relevantOfferings.Any(offering =>
+            context.EligibilityByOffering.TryGetValue(offering.Id, out var eligibilities) &&
+            eligibilities.Values.Any(rank => rank.HasValue));
         var unavailable = context.FacultyUnavailable;
         var occupiedPeriodIds = context.OccupiedByStartAndDuration
             .GetValueOrDefault((entry.StartPeriod.Id, entry.Duration))?
@@ -426,7 +447,7 @@ public sealed class TimetableSolver
                     !occupiedPeriodIds.Any(unavailablePeriods.Contains)))
             .Select(faculty =>
             {
-                var ranks = entry.CoveredOfferings
+                var ranks = relevantOfferings
                     .Select(offering => context.EligibilityByOffering.GetValueOrDefault(offering.Id))
                     .Where(eligibilities => eligibilities is not null && eligibilities.ContainsKey(faculty.Id))
                     .Select(eligibilities => eligibilities![faculty.Id])
@@ -434,12 +455,12 @@ public sealed class TimetableSolver
                     .Select(rank => rank!.Value)
                     .ToList();
                 int? rank = ranks.Count == 0 ? null : ranks.Min();
-                if (!rank.HasValue)
+                if (!rank.HasValue && !hasFacultyPreferenceForOffering)
                 {
-                    if (entry.CoveredOfferings.Any(x => x.Faculty?.Id == faculty.Id)) rank = 1;
-                    else if (entry.CoveredOfferings.Any(x => x.CoFaculty?.Id == faculty.Id)) rank = 2;
+                    if (relevantOfferings.Any(x => x.Faculty?.Id == faculty.Id)) rank = 1;
+                    else if (relevantOfferings.Any(x => x.CoFaculty?.Id == faculty.Id)) rank = 2;
                 }
-                var preferenceCost = rank switch { 1 => 0, 2 => 1, 3 => 2, _ => 3 };
+                var preferenceCost = rank switch { 1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 4, _ => 5 };
                 return new FacultyChoice(faculty, preferenceCost);
             })
             .OrderBy(x => x.PreferenceCost)
@@ -797,14 +818,16 @@ public sealed class TimetableSolver
         var maximumExtraLabBlockCount = selectedSessionsUpperBound * offeringsPerCandidateUpperBound;
         var maximumSchedulingPreferenceCost = maximumExtraLabBlockCount * dailyLabBlockPenalty +
             maximumLabRepetitionCount * labSubjectRepetitionPenalty + maximumRoomPreferenceCost;
-        var maximumFacultyRankCost = selectedSessionsUpperBound * 3;
+        var maximumFacultyChoiceCount = selectedSessionsUpperBound * offeringsPerCandidateUpperBound;
+        var facultyRankWeight = maximumSchedulingPreferenceCost + 1;
+        var maximumFacultyRankCost = maximumFacultyChoiceCount * 5 * facultyRankWeight;
         var unassignedFacultyPenalty = maximumSchedulingPreferenceCost + maximumFacultyRankCost + 1;
         foreach (var choice in candidateRows.SelectMany(x => x.FacultyChoices))
         {
             if (choice.Faculty is null)
                 terms.Add(LinearExpr.Term(choice.Variable, unassignedFacultyPenalty));
             else if (choice.PreferenceCost > 0)
-                terms.Add(LinearExpr.Term(choice.Variable, choice.PreferenceCost));
+                terms.Add(LinearExpr.Term(choice.Variable, choice.PreferenceCost * facultyRankWeight));
         }
 
         if (terms.Count > 0) model.Minimize(LinearExpr.Sum(terms));
@@ -876,6 +899,7 @@ public sealed class TimetableSolver
 
     private sealed record FacultyChoice(Faculty? Faculty, int PreferenceCost)
     {
+        public Guid? OfferingId { get; init; }
         public BoolVar Variable { get; init; } = null!;
     }
 

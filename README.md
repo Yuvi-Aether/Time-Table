@@ -6,7 +6,7 @@ An offline cross-platform desktop MVP for building conflict-free college timetab
 
 - A runnable Windows/macOS Avalonia desktop app.
 - Deterministic demo timetable generation.
-- Subject, section, day, configured time-slot, and compatible-room allocation with section/room conflict checks, availability, capacity/type, and session-duration rules.
+- Subject, section, day, configured time-slot, and compatible-room allocation with section/room conflict checks, availability, room-type, and session-duration rules.
 - The solver assigns qualified faculty where availability and weekly workload allow; unassigned sessions remain schedulable, and faculty can still be changed or cleared from a timetable cell. Overlapping manual assignments highlight every affected cell.
 - A division-oriented master timetable with subject-and-room cells and Excel export based on the supplied reference layout.
 - Lab sessions use compatible labs and consecutive periods.

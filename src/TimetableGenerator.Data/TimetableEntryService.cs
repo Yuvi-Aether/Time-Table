@@ -113,7 +113,6 @@ public sealed class TimetableEntryService(AppDbContext context)
             new Section(
                 entity.CourseOffering.Section.Id,
                 entity.CourseOffering.Section.Name,
-                entity.CourseOffering.Section.Capacity,
                 entity.CourseOffering.Section.IsActive
             ),
             ToDomainFaculty(entity.CourseOffering.Faculty),
@@ -129,7 +128,6 @@ public sealed class TimetableEntryService(AppDbContext context)
             entity.Room.Id,
             entity.Room.Name,
             entity.Room.Type,
-            entity.Room.Capacity,
             entity.Room.IsLab,
             entity.Room.IsActive
         );
@@ -174,12 +172,15 @@ public sealed class TimetableEntryService(AppDbContext context)
                 .Distinct(StringComparer.CurrentCultureIgnoreCase)
                 .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)
                 .ToArray();
+            var facultyId = entry.AssignedFacultyByOffering is { } facultyByOffering && facultyByOffering.TryGetValue(offering.Id, out var faculty)
+                ? faculty?.Id
+                : entry.Faculty?.Id;
 
             return new TimetableEntryEntity
             {
                 Id = index == 0 ? entry.Id : Guid.NewGuid(),
                 CourseOfferingId = offering.Id,
-                FacultyOverrideId = entry.Faculty?.Id,
+                FacultyOverrideId = facultyId,
                 RoomId = entry.Room.Id,
                 StartTimePeriodId = entry.StartPeriod.Id,
                 Duration = entry.Duration,

@@ -24,7 +24,7 @@ public sealed class TimetableSolverTests
     [Fact]
     public void SolverLeavesUnusedConfiguredPeriodsUnscheduledAfterRequiredHoursAreMet()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 30, BranchCode: "CE", SemesterNumber: 3);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
         var subject = new Subject(Guid.NewGuid(), "CE301", "Indian Constitution", 1, false);
         var offering = new CourseOffering(Guid.NewGuid(), subject, section, null, LectureHours: 1, LabHours: 0, TutorialHours: 0);
         var periods = new[]
@@ -35,7 +35,7 @@ public sealed class TimetableSolverTests
         var problem = new TimetableProblem
         {
             Faculty = [],
-            Rooms = [new Room(Guid.NewGuid(), "Room 201", RoomType.Classroom, 30, false)],
+            Rooms = [new Room(Guid.NewGuid(), "Room 201", RoomType.Classroom, false)],
             Periods = periods,
             Offerings = [offering]
         };
@@ -69,14 +69,14 @@ public sealed class TimetableSolverTests
     [Fact]
     public void ValidatorRejectsLabSessionWithMoreThanTwoBatches()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 60, BranchCode: "CE", SemesterNumber: 3);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
         var subject = new Subject(Guid.NewGuid(), "CN", "Computer Networks", 2, true, RoomType.ComputerLab);
         var offering = new CourseOffering(Guid.NewGuid(), subject, section, null, LectureHours: 0, LabHours: 0, TutorialHours: 0);
         var batches = new[]
         {
-            new LabBatch(Guid.NewGuid(), section.Id, "A1", 20),
-            new LabBatch(Guid.NewGuid(), section.Id, "A2", 20),
-            new LabBatch(Guid.NewGuid(), section.Id, "A3", 20)
+            new LabBatch(Guid.NewGuid(), section.Id, "A1"),
+            new LabBatch(Guid.NewGuid(), section.Id, "A2"),
+            new LabBatch(Guid.NewGuid(), section.Id, "A3")
         };
         var periods = new[]
         {
@@ -86,7 +86,7 @@ public sealed class TimetableSolverTests
         var problem = new TimetableProblem
         {
             Faculty = [],
-            Rooms = [new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, 60, true)],
+            Rooms = [new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true)],
             Periods = periods,
             Offerings = [offering]
         };
@@ -117,13 +117,13 @@ public sealed class TimetableSolverTests
         var period = new TimePeriod(Guid.NewGuid(), "Monday", 1, new TimeOnly(9, 0), new TimeOnly(10, 0));
         var rooms = new[]
         {
-            new Room(Guid.NewGuid(), "201", RoomType.Classroom, 40, false),
-            new Room(Guid.NewGuid(), "202", RoomType.Classroom, 40, false)
+            new Room(Guid.NewGuid(), "201", RoomType.Classroom, false),
+            new Room(Guid.NewGuid(), "202", RoomType.Classroom, false)
         };
         var subjectOne = new Subject(Guid.NewGuid(), "DBMS", "Database Systems", 1, false);
         var subjectTwo = new Subject(Guid.NewGuid(), "OS", "Operating Systems", 1, false);
-        var firstOffering = new CourseOffering(Guid.NewGuid(), subjectOne, new Section(Guid.NewGuid(), "CE1A", 30), faculty, 1, 0, 0);
-        var secondOffering = new CourseOffering(Guid.NewGuid(), subjectTwo, new Section(Guid.NewGuid(), "CE1B", 30), faculty, 1, 0, 0);
+        var firstOffering = new CourseOffering(Guid.NewGuid(), subjectOne, new Section(Guid.NewGuid(), "CE1A"), faculty, 1, 0, 0);
+        var secondOffering = new CourseOffering(Guid.NewGuid(), subjectTwo, new Section(Guid.NewGuid(), "CE1B"), faculty, 1, 0, 0);
         var problem = new TimetableProblem
         {
             Faculty = [faculty],
@@ -149,7 +149,7 @@ public sealed class TimetableSolverTests
     [Fact]
     public void SameSubjectCannotRepeatOnMultipleDaysInOneSection()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 40, BranchCode: "CE", SemesterNumber: 3);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
         var subject = new Subject(Guid.NewGuid(), "CE301", "Database Systems", 1, false);
         var offering = new CourseOffering(Guid.NewGuid(), subject, section, null, LectureHours: 2, LabHours: 0, TutorialHours: 0);
         var periods = new[]
@@ -160,7 +160,7 @@ public sealed class TimetableSolverTests
         var problem = new TimetableProblem
         {
             Faculty = [],
-            Rooms = [new Room(Guid.NewGuid(), "Classroom 1", RoomType.Classroom, 40, false)],
+            Rooms = [new Room(Guid.NewGuid(), "Classroom 1", RoomType.Classroom, false)],
             Periods = periods,
             Offerings = [offering]
         };
@@ -177,8 +177,8 @@ public sealed class TimetableSolverTests
     public void ParallelDivisionLecturesCoverSharedSubjectsInTheSameTimeSlots()
     {
         var cohort = Guid.NewGuid().ToString();
-        var divisionA = new Section(Guid.NewGuid(), "CE3A", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
-        var divisionB = new Section(Guid.NewGuid(), "CE3B", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var divisionA = new Section(Guid.NewGuid(), "CE3A", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var divisionB = new Section(Guid.NewGuid(), "CE3B", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
         var subject = new Subject(Guid.NewGuid(), "CE301", "Database Systems", 1, false);
         var offeringA = new CourseOffering(Guid.NewGuid(), subject, divisionA, null, LectureHours: 2, LabHours: 0, TutorialHours: 0);
         var offeringB = new CourseOffering(Guid.NewGuid(), subject, divisionB, null, LectureHours: 2, LabHours: 0, TutorialHours: 0);
@@ -191,8 +191,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Classroom 1", RoomType.Classroom, 30, false),
-                new Room(Guid.NewGuid(), "Classroom 2", RoomType.Classroom, 30, false)
+                new Room(Guid.NewGuid(), "Classroom 1", RoomType.Classroom, false),
+                new Room(Guid.NewGuid(), "Classroom 2", RoomType.Classroom, false)
             ],
             Periods = periods,
             Offerings = [offeringA, offeringB]
@@ -214,8 +214,8 @@ public sealed class TimetableSolverTests
     public void ParallelDivisionsMustHaveTheSameLectureSubjectInTheSameTimeSlot()
     {
         var cohort = Guid.NewGuid().ToString();
-        var divisionA = new Section(Guid.NewGuid(), "CE3A", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
-        var divisionB = new Section(Guid.NewGuid(), "CE3B", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var divisionA = new Section(Guid.NewGuid(), "CE3A", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var divisionB = new Section(Guid.NewGuid(), "CE3B", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
         var constitution = new Subject(Guid.NewGuid(), "CE301", "Indian Constitution", 1, false);
         var communication = new Subject(Guid.NewGuid(), "CE302", "Professional Communication", 1, false);
         var constitutionA = new CourseOffering(Guid.NewGuid(), constitution, divisionA, null, LectureHours: 1, LabHours: 0, TutorialHours: 0);
@@ -227,8 +227,8 @@ public sealed class TimetableSolverTests
             new TimePeriod(Guid.NewGuid(), "Monday", 1, new TimeOnly(9, 0), new TimeOnly(10, 0)),
             new TimePeriod(Guid.NewGuid(), "Monday", 2, new TimeOnly(10, 0), new TimeOnly(11, 0))
         };
-        var roomA = new Room(Guid.NewGuid(), "Room A", RoomType.Classroom, 30, false);
-        var roomB = new Room(Guid.NewGuid(), "Room B", RoomType.Classroom, 30, false);
+        var roomA = new Room(Guid.NewGuid(), "Room A", RoomType.Classroom, false);
+        var roomB = new Room(Guid.NewGuid(), "Room B", RoomType.Classroom, false);
         var problem = new TimetableProblem
         {
             Faculty = [],
@@ -250,9 +250,9 @@ public sealed class TimetableSolverTests
     [Fact]
     public void DifferentBatchesCanTakeDifferentLabSubjectsAtTheSameTime()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 40, BranchCode: "CE", SemesterNumber: 3);
-        var batchA = new LabBatch(Guid.NewGuid(), section.Id, "A1", 20);
-        var batchB = new LabBatch(Guid.NewGuid(), section.Id, "A2", 20);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
+        var batchA = new LabBatch(Guid.NewGuid(), section.Id, "A1");
+        var batchB = new LabBatch(Guid.NewGuid(), section.Id, "A2");
         var dbms = new Subject(Guid.NewGuid(), "CE301L", "Database Systems Lab", 2, true, RoomType.ComputerLab);
         var os = new Subject(Guid.NewGuid(), "CE302L", "Operating Systems Lab", 2, true, RoomType.ComputerLab);
         var dbmsOffering = new CourseOffering(Guid.NewGuid(), dbms, section, null, LectureHours: 0, LabHours: 2, TutorialHours: 0);
@@ -267,8 +267,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, 20, true),
-                new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, 20, true)
+                new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true),
+                new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, true)
             ],
             Periods = periods,
             Offerings = [dbmsOffering, osOffering],
@@ -294,12 +294,12 @@ public sealed class TimetableSolverTests
     public void CombinedLabSessionsNeverContainMoreThanTwoBatches()
     {
         var cohort = Guid.NewGuid().ToString();
-        var divisionA = new Section(Guid.NewGuid(), "CE3A", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
-        var divisionB = new Section(Guid.NewGuid(), "CE3B", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
-        var divisionC = new Section(Guid.NewGuid(), "CE3C", 30, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
-        var batchA2 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A2", 20);
-        var batchB2 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B2", 20);
-        var batchC2 = new LabBatch(Guid.NewGuid(), divisionC.Id, "C2", 20);
+        var divisionA = new Section(Guid.NewGuid(), "CE3A", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var divisionB = new Section(Guid.NewGuid(), "CE3B", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var divisionC = new Section(Guid.NewGuid(), "CE3C", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 3);
+        var batchA2 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A2");
+        var batchB2 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B2");
+        var batchC2 = new LabBatch(Guid.NewGuid(), divisionC.Id, "C2");
         var subject = new Subject(Guid.NewGuid(), "CN", "Computer Networks", 2, true, RoomType.ComputerLab);
         var offeringA = new CourseOffering(Guid.NewGuid(), subject, divisionA, null, LectureHours: 0, LabHours: 0, TutorialHours: 0);
         var offeringB = new CourseOffering(Guid.NewGuid(), subject, divisionB, null, LectureHours: 0, LabHours: 0, TutorialHours: 0);
@@ -314,8 +314,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, 40, true),
-                new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, 40, true)
+                new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true),
+                new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, true)
             ],
             Periods = periods,
             Offerings = [offeringA, offeringB, offeringC],
@@ -342,12 +342,12 @@ public sealed class TimetableSolverTests
     public void PairedBatchGroupsCanRepeatLabSubjectAtTheSameSynchronizedSlotWhenNeeded()
     {
         var cohort = Guid.NewGuid().ToString();
-        var divisionA = new Section(Guid.NewGuid(), "CE5A", 20, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
-        var divisionB = new Section(Guid.NewGuid(), "CE5B", 20, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
-        var a1 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A1", 10);
-        var a2 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A2", 10);
-        var b1 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B1", 10);
-        var b2 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B2", 10);
+        var divisionA = new Section(Guid.NewGuid(), "CE5A", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
+        var divisionB = new Section(Guid.NewGuid(), "CE5B", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
+        var a1 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A1");
+        var a2 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A2");
+        var b1 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B1");
+        var b2 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B2");
         var python = new Subject(Guid.NewGuid(), "BE05000231", "Python for Data Science", 2, true, RoomType.ComputerLab);
         var offeringA = new CourseOffering(Guid.NewGuid(), python, divisionA, null, LectureHours: 0, LabHours: 0, TutorialHours: 0);
         var offeringB = new CourseOffering(Guid.NewGuid(), python, divisionB, null, LectureHours: 0, LabHours: 0, TutorialHours: 0);
@@ -359,8 +359,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, 20, true),
-                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, 20, true)
+                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, true),
+                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, true)
             ],
             Periods = periods,
             Offerings = [offeringA, offeringB],
@@ -386,12 +386,12 @@ public sealed class TimetableSolverTests
     public void BatchPairsShareLabSlotsAndPreferDifferentSubjectsWhenPossible()
     {
         var cohort = Guid.NewGuid().ToString();
-        var divisionA = new Section(Guid.NewGuid(), "CE5A", 20, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
-        var divisionB = new Section(Guid.NewGuid(), "CE5B", 20, CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
-        var a1 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A1", 10);
-        var a2 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A2", 10);
-        var b1 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B1", 10);
-        var b2 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B2", 10);
+        var divisionA = new Section(Guid.NewGuid(), "CE5A", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
+        var divisionB = new Section(Guid.NewGuid(), "CE5B", CohortKey: cohort, BranchCode: "CE", SemesterNumber: 5);
+        var a1 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A1");
+        var a2 = new LabBatch(Guid.NewGuid(), divisionA.Id, "A2");
+        var b1 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B1");
+        var b2 = new LabBatch(Guid.NewGuid(), divisionB.Id, "B2");
         var python = new Subject(Guid.NewGuid(), "BE05000231", "Python for Data Science", 2, true, RoomType.ComputerLab);
         var ada = new Subject(Guid.NewGuid(), "BE05000241", "Algorithms and Data Analysis", 2, true, RoomType.ComputerLab);
         var offerings = new[]
@@ -410,8 +410,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, 20, true),
-                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, 20, true)
+                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, true),
+                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, true)
             ],
             Periods = periods,
             Offerings = offerings,
@@ -436,9 +436,9 @@ public sealed class TimetableSolverTests
     [Fact]
     public void LockedLabsCanUseTwoSeparateBlocksOnTheSameDay()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 40, BranchCode: "CE", SemesterNumber: 3);
-        var batchA1 = new LabBatch(Guid.NewGuid(), section.Id, "A1", 20);
-        var batchA2 = new LabBatch(Guid.NewGuid(), section.Id, "A2", 20);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
+        var batchA1 = new LabBatch(Guid.NewGuid(), section.Id, "A1");
+        var batchA2 = new LabBatch(Guid.NewGuid(), section.Id, "A2");
         var networks = new Subject(Guid.NewGuid(), "CN", "Computer Networks", 2, true, RoomType.ComputerLab);
         var database = new Subject(Guid.NewGuid(), "DBMSL", "Database Systems Lab", 2, true, RoomType.ComputerLab);
         var networksOffering = new CourseOffering(Guid.NewGuid(), networks, section, null, LectureHours: 0, LabHours: 0, TutorialHours: 0);
@@ -446,8 +446,8 @@ public sealed class TimetableSolverTests
         var periods = Enumerable.Range(1, 4)
             .Select(number => new TimePeriod(Guid.NewGuid(), "Monday", number, new TimeOnly(8 + number, 0), new TimeOnly(9 + number, 0)))
             .ToArray();
-        var roomOne = new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, 20, true);
-        var roomTwo = new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, 20, true);
+        var roomOne = new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true);
+        var roomTwo = new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, true);
         var problem = new TimetableProblem
         {
             Faculty = [],
@@ -477,8 +477,8 @@ public sealed class TimetableSolverTests
     [Fact]
     public void SolverPrefersSpreadingLabBlocksAcrossDaysWhenPossible()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 30, BranchCode: "CE", SemesterNumber: 3);
-        var batch = new LabBatch(Guid.NewGuid(), section.Id, "A1", 15);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
+        var batch = new LabBatch(Guid.NewGuid(), section.Id, "A1");
         var offerings = Enumerable.Range(1, 2)
             .Select(number => new CourseOffering(Guid.NewGuid(),
                 new Subject(Guid.NewGuid(), $"LAB{number}", $"Lab {number}", 2, true, RoomType.ComputerLab),
@@ -491,7 +491,7 @@ public sealed class TimetableSolverTests
         var problem = new TimetableProblem
         {
             Faculty = [],
-            Rooms = [new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, 15, true)],
+            Rooms = [new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true)],
             Periods = periods,
             Offerings = offerings,
             BatchLabOfferings = offerings.Select(offering => new BatchLabOffering(offering.Id, batch, 2)).ToArray()
@@ -508,7 +508,7 @@ public sealed class TimetableSolverTests
     [Fact]
     public void SolverExplainsWhenASectionsWeeklyHoursExceedConfiguredTeachingPeriods()
     {
-        var section = new Section(Guid.NewGuid(), "Division A", 30, BranchCode: "16", SemesterNumber: 5);
+        var section = new Section(Guid.NewGuid(), "Division A", BranchCode: "16", SemesterNumber: 5);
         var offering = new CourseOffering(Guid.NewGuid(),
             new Subject(Guid.NewGuid(), "DBMS", "Database Systems", 1, false),
             section, null, LectureHours: 3, LabHours: 0, TutorialHours: 0);
@@ -518,7 +518,7 @@ public sealed class TimetableSolverTests
         var problem = new TimetableProblem
         {
             Faculty = [],
-            Rooms = [new Room(Guid.NewGuid(), "201", RoomType.Classroom, 40, false)],
+            Rooms = [new Room(Guid.NewGuid(), "201", RoomType.Classroom, false)],
             Periods = periods,
             Offerings = [offering]
         };
@@ -532,8 +532,8 @@ public sealed class TimetableSolverTests
     [Fact]
     public void SoftDailyLabBlockRuleAllowsMultipleLabSessionsWhenRequired()
     {
-        var section = new Section(Guid.NewGuid(), "CE3A", 40, BranchCode: "CE", SemesterNumber: 3);
-        var batch = new LabBatch(Guid.NewGuid(), section.Id, "A1", 10);
+        var section = new Section(Guid.NewGuid(), "CE3A", BranchCode: "CE", SemesterNumber: 3);
+        var batch = new LabBatch(Guid.NewGuid(), section.Id, "A1");
         var offerings = Enumerable.Range(1, 3)
             .Select(number => new CourseOffering(Guid.NewGuid(),
                 new Subject(Guid.NewGuid(), $"LAB{number}", $"Lab {number}", 2, true, RoomType.ComputerLab),
@@ -546,7 +546,7 @@ public sealed class TimetableSolverTests
         var problem = new TimetableProblem
         {
             Faculty = [],
-            Rooms = [new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, 10, true)],
+            Rooms = [new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true)],
             Periods = periods,
             Offerings = offerings,
             BatchLabOfferings = offerings.Select(offering => new BatchLabOffering(offering.Id, batch, 2)).ToArray()

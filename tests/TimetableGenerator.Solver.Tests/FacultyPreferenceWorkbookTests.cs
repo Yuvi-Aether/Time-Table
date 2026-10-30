@@ -8,7 +8,7 @@ namespace TimetableGenerator.Solver.Tests;
 
 public sealed class FacultyPreferenceWorkbookTests
 {
-    private static readonly string[] ExpectedHeaders = ["Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3"];
+    private static readonly string[] ExpectedHeaders = ["Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3", "Pref 4", "Pref 5"];
     [Fact]
     public async Task TemplateHasRequiredColumnsAllFacultyAndSubjectReference()
     {
@@ -22,7 +22,7 @@ public sealed class FacultyPreferenceWorkbookTests
             using var stream = new MemoryStream(FacultyPreferenceWorkbook.GenerateTemplate(db));
             using var workbook = new XLWorkbook(stream);
             var faculty = workbook.Worksheet("Faculty Preferences");
-            Assert.Equal(ExpectedHeaders, Enumerable.Range(1, 6).Select(x => faculty.Cell(1, x).GetString()));
+            Assert.Equal(ExpectedHeaders, Enumerable.Range(1, 8).Select(x => faculty.Cell(1, x).GetString()));
             Assert.Equal("F1", faculty.Cell(2, 2).GetString());
             Assert.Equal("Faculty One", faculty.Cell(2, 3).GetString());
             Assert.True(faculty.Cell(2, 4).IsEmpty());
@@ -126,7 +126,7 @@ public sealed class FacultyPreferenceWorkbookTests
             using var workbook = new XLWorkbook();
             var sheet = workbook.Worksheets.Add("Faculty Preferences");
             for (var col = 0; col < ExpectedHeaders.Length; col++) sheet.Cell(1, col + 1).Value = ExpectedHeaders[col];
-            sheet.Cell(1, 7).Value = "Unexpected";
+            sheet.Cell(1, 9).Value = "Unexpected";
             sheet.Cell(2, 2).Value = "F1";
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
@@ -134,7 +134,7 @@ public sealed class FacultyPreferenceWorkbookTests
             await using var db = new AppDbContext(ProjectDatabase.CreateOptions(path));
             var invalid = FacultyPreferenceWorkbook.Validate(db, stream);
             Assert.False(invalid.CanImport);
-            Assert.Contains(invalid.Errors, error => error.Contains("exactly 6 columns", StringComparison.Ordinal));
+            Assert.Contains(invalid.Errors, error => error.Contains("no more than 8 columns", StringComparison.Ordinal));
         }
         finally { DeleteDatabase(path); }
     }

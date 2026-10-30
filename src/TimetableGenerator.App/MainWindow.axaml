@@ -1,11 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:TimetableGenerator.App" x:Class="TimetableGenerator.App.MainWindow" Width="1180" Height="760" MinWidth="900" MinHeight="600" WindowState="Maximized" Title="Master Timetable Generator">
-  <Grid RowDefinitions="Auto,*" Margin="28">
-    <Border Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" CornerRadius="10" Padding="20"><Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="5"><TextBlock Text="Master Timetable Generator" FontSize="28" FontWeight="SemiBold" /><TextBlock Text="One timetable for every class and room. Assign faculty after generation." Opacity="0.8" /></StackPanel><Button Grid.Column="1" Content="Generate master timetable" Command="{Binding GenerateCommand}" Padding="18,10" VerticalAlignment="Center" /></Grid></Border>
-    <TabControl x:Name="MainTabs" Grid.Row="1" Margin="0,22,0,0" SelectedIndex="0" SelectionChanged="OnTabSelectionChanged">
+  <Grid RowDefinitions="Auto,*" Margin="12">
+    <Border Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" CornerRadius="10" Padding="16"><Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="5"><TextBlock Text="Master Timetable Generator" FontSize="28" FontWeight="SemiBold" /><TextBlock Text="One timetable for every class and room. Assign faculty after generation." Opacity="0.8" /></StackPanel><Button Grid.Column="1" Content="Generate master timetable" Command="{Binding GenerateCommand}" Padding="18,10" VerticalAlignment="Center" /></Grid></Border>
+    <TabControl x:Name="MainTabs" Grid.Row="1" Margin="0,10,0,0" SelectedIndex="0" SelectionChanged="OnTabSelectionChanged">
       <TabItem Header="Dashboard"><local:DashboardView x:Name="DashboardTabView" /></TabItem>
       <TabItem Header="Master timetable">
         <Grid RowDefinitions="Auto,*" Margin="12">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">
               <TextBlock Text="{Binding Status}" FontSize="18" FontWeight="SemiBold" />
               <TextBlock Text="{Binding Summary}" Opacity="0.8" TextWrapping="Wrap" />
@@ -18,6 +18,7 @@
             </StackPanel>
             <Button Grid.Column="2" Content="{Binding TimetableEditModeButtonText}" Click="OnToggleTimetableEditMode" Padding="14,8" VerticalAlignment="Center" />
             <Button Grid.Column="3" Content="Export Excel" Click="OnExportMasterTimetableClick" Padding="14,8" VerticalAlignment="Center" />
+            <Button Grid.Column="4" Content="Refresh" Click="OnRefreshMasterTimetableClick" Padding="14,8" VerticalAlignment="Center" />
           </Grid>
           <Border Grid.Row="1" Margin="0,14,0,0" Padding="20" IsVisible="{Binding IsTimetableEmpty}" Background="#EEF3F8" BorderBrush="#C7D2E0" BorderThickness="1" CornerRadius="6">
             <StackPanel Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -40,7 +41,64 @@
           </ScrollViewer>
         </Grid>
       </TabItem>
-      <TabItem Header="Time Slot">
+      <TabItem Header="Timetable Views">
+        <Grid Margin="4">
+          <TabControl>
+          <TabItem Header="Class timetable">
+            <Grid RowDefinitions="Auto,Auto,*" Margin="8" RowSpacing="6">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="Class" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding ClassTimetableOptions}" SelectedItem="{Binding SelectedClassTimetableOption}" PlaceholderText="Select a class" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="2" Content="Refresh from master" Command="{Binding RefreshClassTimetableCommand}" Padding="12,7" />
+                <Button Grid.Column="3" Content="Back to top" Tag="ClassTimetableScrollViewer" Click="OnTimetableViewTopClick" Padding="12,7" />
+                <Button Grid.Column="4" Content="Export all views" Click="OnExportTimetableViewsClick" Padding="12,7" />
+              </Grid>
+              <TextBlock Grid.Row="1" Text="{Binding ClassTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
+              <ScrollViewer x:Name="ClassTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ContentControl x:Name="ClassTimetableGridHost" />
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Lab timetable">
+            <Grid RowDefinitions="Auto,Auto,*" Margin="8" RowSpacing="6">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="Lab room" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding LabTimetableOptions}" SelectedItem="{Binding SelectedLabTimetableOption}" PlaceholderText="Select a lab room" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="2" Content="Refresh from master" Command="{Binding RefreshLabTimetableCommand}" Padding="12,7" />
+                <Button Grid.Column="3" Content="Back to top" Tag="LabTimetableScrollViewer" Click="OnTimetableViewTopClick" Padding="12,7" />
+                <Button Grid.Column="4" Content="Export all views" Click="OnExportTimetableViewsClick" Padding="12,7" />
+              </Grid>
+              <TextBlock Grid.Row="1" Text="{Binding LabTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
+              <ScrollViewer x:Name="LabTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ContentControl x:Name="LabTimetableGridHost" />
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Faculty timetable">
+            <Grid RowDefinitions="Auto,Auto,*" Margin="8" RowSpacing="6">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="Faculty" VerticalAlignment="Center" FontWeight="SemiBold" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding FacultyTimetableOptions}" SelectedItem="{Binding SelectedFacultyTimetableOption}" PlaceholderText="Select a faculty member" HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="2" Content="Refresh from master" Command="{Binding RefreshFacultyTimetableCommand}" Padding="12,7" />
+                <Button Grid.Column="3" Content="Back to top" Tag="FacultyTimetableScrollViewer" Click="OnTimetableViewTopClick" Padding="12,7" />
+                <Button Grid.Column="4" Content="Export all views" Click="OnExportTimetableViewsClick" Padding="12,7" />
+              </Grid>
+              <TextBlock Grid.Row="1" Text="{Binding FacultyTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
+              <ScrollViewer x:Name="FacultyTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ContentControl x:Name="FacultyTimetableGridHost" />
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+          </TabControl>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Time Slots">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="18" Spacing="14">
             <StackPanel Spacing="4">
@@ -174,6 +232,8 @@
                 <DataGridTextColumn Header="Preference 1 — Subject" Binding="{Binding Preference1}" Width="210" />
                 <DataGridTextColumn Header="Preference 2 — Subject" Binding="{Binding Preference2}" Width="210" />
                 <DataGridTextColumn Header="Preference 3 — Subject" Binding="{Binding Preference3}" Width="210" />
+                <DataGridTextColumn Header="Preference 4 — Subject" Binding="{Binding Preference4}" Width="210" />
+                <DataGridTextColumn Header="Preference 5 — Subject" Binding="{Binding Preference5}" Width="210" />
                 <DataGridTextColumn Header="Min hours" Binding="{Binding MinimumWeeklyHours}" Width="90" />
                 <DataGridTextColumn Header="Target hours" Binding="{Binding TargetWeeklyHours}" Width="95" />
                 <DataGridTextColumn Header="Max hours" Binding="{Binding MaximumWeeklyHours}" Width="90" />
@@ -184,13 +244,41 @@
           </Grid>
         </Grid>
       </TabItem>
-      <TabItem Header="Academic Structure"><local:AcademicStructureView x:Name="AcademicStructureTabView" /></TabItem>
+      <TabItem Header="Faculty Load">
+        <Grid RowDefinitions="Auto,Auto,*" Margin="18" RowSpacing="12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="4">
+              <TextBlock Text="Faculty load" FontSize="24" FontWeight="SemiBold" />
+              <TextBlock Text="Weekly hours from the saved master timetable, including lecture, lab, and tutorial sessions." Opacity="0.75" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Content="Refresh load" Command="{Binding RefreshFacultyLoadCommand}" Padding="12,7" />
+              <Button Content="Export preferences + load" Command="{Binding ExportFacultyReportCommand}" Padding="12,7" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Grid.Row="1" Text="{Binding FacultyLoadMessage}" TextWrapping="Wrap" Opacity="0.8" />
+          <DataGrid Grid.Row="2" ItemsSource="{Binding FacultyLoadRows}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" HorizontalAlignment="Stretch">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Faculty ID" Binding="{Binding EmployeeCode}" Width="110" />
+              <DataGridTextColumn Header="Faculty name" Binding="{Binding FacultyName}" Width="180" />
+              <DataGridTextColumn Header="Lecture hours" Binding="{Binding LectureHours}" Width="105" />
+              <DataGridTextColumn Header="Lab hours" Binding="{Binding LabHours}" Width="90" />
+              <DataGridTextColumn Header="Tutorial hours" Binding="{Binding TutorialHours}" Width="110" />
+              <DataGridTextColumn Header="Total load" Binding="{Binding TotalHours}" Width="95" />
+              <DataGridTextColumn Header="Target" Binding="{Binding TargetWeeklyHours}" Width="90" />
+              <DataGridTextColumn Header="Maximum" Binding="{Binding MaximumWeeklyHours}" Width="95" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Structure"><local:AcademicStructureView x:Name="AcademicStructureTabView" /></TabItem>
       <TabItem Header="Subjects"><local:SubjectMasterView /></TabItem>
       <TabItem Header="Curriculum"><local:ProgramSemesterSubjectView /></TabItem>
-      <TabItem Header="Course Assignments"><local:CourseAssignmentsView x:Name="CourseAssignmentsTabView" /></TabItem>
-      <TabItem Header="Rooms / Labs"><local:RoomLabsView x:Name="RoomsLabsTabView" /></TabItem>
-      <TabItem Header="Room Allocation"><local:RoomAllocationPreferencesView /></TabItem>
-      <TabItem Header="What do I enter?"><ScrollViewer Margin="18"><StackPanel Spacing="16" MaxWidth="850"><TextBlock Text="Fill these items in this order" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="You do not create a timetable separately for each faculty member. You enter all college data once; the generator creates one master timetable and prevents clashes between everyone." TextWrapping="Wrap" /><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="1. Faculty (teachers)" FontWeight="SemiBold" /><TextBlock Text="Employee code: a short unique ID, e.g. F-101. Name: teacher’s name. Minimum/Target/Maximum hours: weekly teaching limits. If unsure, start with minimum 0, target 12–18, maximum 18–24." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="2. Sections (student groups)" FontWeight="SemiBold" /><TextBlock Text="A section is one class group, such as CSE-A, CSE-B, BCA-1. Capacity is the number of students; it helps choose a large enough room." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="3. Rooms and labs" FontWeight="SemiBold" /><TextBlock Text="Enter room name, capacity, and type. Mark computer/electronics rooms as labs. A lab course will only be placed in a matching lab." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="4. Subjects and course offerings" FontWeight="SemiBold" /><TextBlock Text="A subject is Data Structures or Mathematics. A course offering connects one subject + one section + one teacher. Lecture hours are normal weekly classes; lab hours are practical classes. Example: CS301 + CSE-A + Dr Ada + 3 lecture hours + 2 lab hours." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="5. Working periods and availability" FontWeight="SemiBold" /><TextBlock Text="Create Monday–Friday and each daily teaching period, e.g. P1 09:00–10:00. Mark a teacher, room, or section unavailable only when it really cannot be used." TextWrapping="Wrap" /></StackPanel></Border></StackPanel></ScrollViewer></TabItem>
+      <TabItem Header="Assignments"><local:CourseAssignmentsView x:Name="CourseAssignmentsTabView" /></TabItem>
+      <TabItem Header="Rooms &amp; Labs"><local:RoomLabsView x:Name="RoomsLabsTabView" /></TabItem>
+      <TabItem Header="Room Map"><local:RoomAllocationPreferencesView /></TabItem>
+      <TabItem Header="Help"><ScrollViewer Margin="18"><StackPanel Spacing="16" MaxWidth="850"><TextBlock Text="Fill these items in this order" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="You do not create a timetable separately for each faculty member. You enter all college data once; the generator creates one master timetable and prevents clashes between everyone." TextWrapping="Wrap" /><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="1. Faculty (teachers)" FontWeight="SemiBold" /><TextBlock Text="Employee code: a short unique ID, e.g. F-101. Name: teacher’s name. Minimum/Target/Maximum hours: weekly teaching limits. If unsure, start with minimum 0, target 12–18, maximum 18–24." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="2. Sections (student groups)" FontWeight="SemiBold" /><TextBlock Text="A section is one class group, such as CSE-A, CSE-B, BCA-1. " TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="3. Rooms and labs" FontWeight="SemiBold" /><TextBlock Text="Enter room name and type. Enter capacity only for faculty cabins. Mark computer/electronics rooms as labs. A lab course will only be placed in a matching lab." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="4. Subjects and course offerings" FontWeight="SemiBold" /><TextBlock Text="A subject is Data Structures or Mathematics. A course offering connects one subject + one section + one teacher. Lecture hours are normal weekly classes; lab hours are practical classes. Example: CS301 + CSE-A + Dr Ada + 3 lecture hours + 2 lab hours." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="5. Working periods and availability" FontWeight="SemiBold" /><TextBlock Text="Create Monday–Friday and each daily teaching period, e.g. P1 09:00–10:00. Mark a teacher, room, or section unavailable only when it really cannot be used." TextWrapping="Wrap" /></StackPanel></Border></StackPanel></ScrollViewer></TabItem>
     </TabControl>
   </Grid>
 </Window>

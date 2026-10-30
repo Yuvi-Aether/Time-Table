@@ -18,11 +18,6 @@ public sealed class SolutionValidator
             var occupied = OccupiedPeriodIds(entry, problem.Periods).ToList();
             if (occupied.Count != entry.Duration)
                 result.Error("duration", $"{entry.Subject.Code} does not occupy {entry.Duration} consecutive usable periods.");
-            var requiredCapacity = entry.AttendingBatches.Count > 0
-                ? entry.AttendingBatches.Sum(x => x.Capacity)
-                : entry.CoveredOfferings.Select(x => x.Section).DistinctBy(x => x.Id).Sum(x => x.Capacity);
-            if (entry.Room.Capacity < requiredCapacity)
-                result.Error("capacity", $"{entry.Room.Name} is too small for the combined class.");
             foreach (var batch in entry.AttendingBatches.Where(x => entry.CoveredOfferings.All(o => o.Section.Id != x.SectionId)))
                 result.Error("batch-section", $"Batch {batch.Name} does not belong to the scheduled section.");
             if (!IsCompatible(entry))
@@ -80,45 +75,49 @@ public sealed class SolutionValidator
 
     private static void CheckFacultyAvailability(ValidationResult result, TimetableProblem problem, IEnumerable<TimetableEntry> entries)
     {
-        foreach (var entry in entries.Where(x => x.Faculty is not null))
+        foreach (var entry in entries)
         {
             var occupied = OccupiedPeriodIds(entry, problem.Periods).ToHashSet();
-            var unavailable = problem.FacultyAvailability.Where(x => x.ResourceId == entry.Faculty!.Id && x.Type == AvailabilityType.Unavailable)
-                .Select(x => x.TimePeriodId).ToHashSet();
-            if (occupied.Overlaps(unavailable))
-                result.Error("faculty-availability", $"{entry.Subject.Code} is scheduled during an unavailable faculty period for {entry.Faculty!.Name}.");
+            foreach (var faculty in entry.FacultyMembers)
+            {
+                var unavailable = problem.FacultyAvailability.Where(x => x.ResourceId == faculty.Id && x.Type == AvailabilityType.Unavailable)
+                    .Select(x => x.TimePeriodId).ToHashSet();
+                if (occupied.Overlaps(unavailable))
+                    result.Error("faculty-availability", $"{entry.Subject.Code} is scheduled during an unavailable faculty period for {faculty.Name}.");
+            }
         }
     }
 
     private static void CheckFacultyQualifications(ValidationResult result, TimetableProblem problem, IEnumerable<TimetableEntry> entries)
     {
         var facultyById = problem.Faculty.ToDictionary(x => x.Id);
-        foreach (var entry in entries.Where(x => x.Faculty is not null))
+        foreach (var entry in entries)
+        foreach (var offering in entry.CoveredOfferings)
         {
-            var faculty = entry.Faculty!;
+            var faculty = entry.FacultyFor(offering);
+            if (faculty is null) continue;
             if (!facultyById.TryGetValue(faculty.Id, out var configuredFaculty) || !configuredFaculty.IsActive)
             {
                 result.Error("faculty-inactive", $"{entry.Subject.Code} is assigned to inactive or unconfigured faculty {faculty.Name}.");
                 continue;
             }
 
-            var eligibleForAllOfferings = entry.CoveredOfferings.All(offering =>
-                problem.FacultyOfferingEligibilities.Any(x => x.FacultyId == faculty.Id && x.CourseOfferingId == offering.Id) ||
+            var eligibleForOffering = problem.FacultyOfferingEligibilities.Any(x => x.FacultyId == faculty.Id && x.CourseOfferingId == offering.Id) ||
                 (!problem.EnforceFacultyQualifications &&
-                    (offering.Faculty?.Id == faculty.Id || offering.CoFaculty?.Id == faculty.Id)));
+                    (offering.Faculty?.Id == faculty.Id || offering.CoFaculty?.Id == faculty.Id));
             var explicitlyAssigned = problem.TimeSlotRules.Any(rule => rule.IsLocked && rule.FacultyId == faculty.Id &&
                 rule.TimePeriodId == entry.StartPeriod.Id && rule.SubjectId == entry.Subject.Id &&
-                entry.CoveredOfferings.Any(offering => offering.Section.Id == rule.SectionId));
-            if (!eligibleForAllOfferings && !explicitlyAssigned)
-                result.Error("faculty-qualification", $"{faculty.Name} is not qualified for {entry.Subject.Code}.");
+                offering.Section.Id == rule.SectionId);
+            if (!eligibleForOffering && !explicitlyAssigned)
+                result.Error("faculty-qualification", $"{faculty.Name} is not qualified for {entry.Subject.Code} in {offering.Section.Name}.");
         }
     }
 
     private static void CheckFacultyMaximumHours(ValidationResult result, TimetableProblem problem, IEnumerable<TimetableEntry> entries)
     {
-        var assignedHours = entries.Where(x => x.Faculty is not null)
-            .GroupBy(x => x.Faculty!.Id)
-            .ToDictionary(x => x.Key, x => x.Sum(entry => entry.Duration));
+        var assignedHours = entries.SelectMany(entry => entry.FacultyMembers.Select(faculty => (faculty.Id, entry.Duration)))
+            .GroupBy(x => x.Id)
+            .ToDictionary(x => x.Key, x => x.Sum(assignment => assignment.Duration));
         foreach (var faculty in problem.Faculty.Where(x => assignedHours.ContainsKey(x.Id)))
             if (assignedHours[faculty.Id] > faculty.MaximumWeeklyHours)
                 result.Error("faculty-maximum-hours", $"{faculty.Name} is assigned {assignedHours[faculty.Id]} weekly hours, above the maximum of {faculty.MaximumWeeklyHours}.");
