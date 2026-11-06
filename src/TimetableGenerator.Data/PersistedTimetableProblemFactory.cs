@@ -105,7 +105,7 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
         var availability = context.Availability.AsNoTracking().ToList();
         var activeOfferingSubjectIds = offeringEntities.Select(x => x.SubjectId).ToHashSet();
         var slotRules = context.TimeSlotRules.AsNoTracking().Where(x => !x.IsNoTeaching && x.IsLocked &&
-                x.BranchId.HasValue && x.SemesterId.HasValue && x.SubjectId.HasValue &&
+                x.SubjectId.HasValue &&
                 activeOfferingSubjectIds.Contains(x.SubjectId.Value) && x.SectionId.HasValue)
             .Select(x => new TimeSlotRule(x.TimePeriodId, x.SubjectId!.Value, x.SectionId!.Value, x.FacultyId, x.IsLocked)).ToList();
         var lockedEntries = context.TimetableEntries.AsNoTracking()

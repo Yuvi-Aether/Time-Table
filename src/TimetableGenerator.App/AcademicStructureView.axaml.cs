@@ -15,6 +15,11 @@ public partial class AcademicStructureView : UserControl
     private async void DeleteDivisionClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not AcademicStructureViewModel vm) return;
+        await DeleteSelectedDivisionAsync(vm);
+    }
+
+    private async Task DeleteSelectedDivisionAsync(AcademicStructureViewModel vm)
+    {
         var count = vm.SelectedStructureDivisions.Count > 0 ? vm.SelectedStructureDivisions.Count : vm.SelectedStructureDivision is null ? 0 : 1;
         if (count == 0) return;
         var description = count == 1 && vm.SelectedStructureDivision is not null
@@ -27,6 +32,11 @@ public partial class AcademicStructureView : UserControl
     private async void DeleteBatchClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not AcademicStructureViewModel vm) return;
+        await DeleteSelectedBatchAsync(vm);
+    }
+
+    private async Task DeleteSelectedBatchAsync(AcademicStructureViewModel vm)
+    {
         var count = vm.SelectedStructureBatches.Count > 0 ? vm.SelectedStructureBatches.Count : vm.SelectedStructureBatch is null ? 0 : 1;
         if (count == 0) return;
         var description = count == 1 && vm.SelectedStructureBatch is not null
@@ -39,12 +49,52 @@ public partial class AcademicStructureView : UserControl
     private async void DeleteSemestersClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not AcademicStructureViewModel vm) return;
+        await DeleteSelectedSemestersAsync(vm);
+    }
+
+    private async Task DeleteSelectedSemestersAsync(AcademicStructureViewModel vm)
+    {
         var count = vm.SelectedSemesters.Count > 0 ? vm.SelectedSemesters.Count : vm.SelectedSemester is null ? 0 : 1;
         if (count == 0) return;
         var description = count == 1 && vm.SelectedSemester is not null
-            ? $"Delete semester '{vm.SelectedSemester.Name}'? This cannot be undone."
-            : $"Delete {count} selected semesters? This cannot be undone.";
+            ? $"Delete semester '{vm.SelectedSemester.Name}' and its divisions, batches, curriculum links, course assignments, saved timetable entries, and room preferences? This cannot be undone."
+            : $"Delete {count} selected semesters and their divisions, batches, curriculum links, course assignments, saved timetable entries, and room preferences? This cannot be undone.";
         if (await ConfirmDelete(description)) vm.DeleteSelectedSemestersCommand.Execute(null);
+    }
+
+    public async Task<bool> TryDeleteFromShortcutAsync(string? gridName)
+    {
+        if (DataContext is not AcademicStructureViewModel vm) return false;
+        switch (gridName)
+        {
+            case "AcademicYearsGrid": vm.DeleteAcademicYearCommand.Execute(null); return true;
+            case "DepartmentsGrid": vm.DeleteDepartmentCommand.Execute(null); return true;
+            case "BranchesGrid": vm.DeleteBranchCommand.Execute(null); return true;
+            case "SemestersGrid": await DeleteSelectedSemestersAsync(vm); return true;
+            case "DivisionsGrid": await DeleteSelectedDivisionAsync(vm); return true;
+            case "BatchesGrid": await DeleteSelectedBatchAsync(vm); return true;
+            default: return false;
+        }
+    }
+
+    public bool TrySaveFromShortcut(string? focusedControlName)
+    {
+        if (DataContext is not AcademicStructureViewModel vm) return false;
+        var command = focusedControlName switch
+        {
+            "AcademicYearNameInput" => vm.AddAcademicYearCommand,
+            "DepartmentNameInput" or "DepartmentCodeInput" => vm.AddDepartmentCommand,
+            "BranchNameInput" or "BranchCodeInput" => vm.AddBranchCommand,
+            "SemesterNameInput" or "SemesterNumberInput" => vm.AddSemesterCommand,
+            "NewDivisionNameInput" => vm.AddAcademicDivisionCommand,
+            "RenameDivisionInput" => vm.SaveAcademicDivisionNameCommand,
+            "NewBatchNameInput" => vm.AddAcademicBatchCommand,
+            "RenameBatchInput" => vm.SaveAcademicBatchNameCommand,
+            _ => null
+        };
+        if (command is null) return false;
+        command.Execute(null);
+        return true;
     }
 
     private void SemestersSelectionChanged(object? sender, SelectionChangedEventArgs e)

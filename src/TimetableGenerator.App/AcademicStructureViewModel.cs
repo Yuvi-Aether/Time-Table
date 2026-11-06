@@ -604,15 +604,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var year = db.AcademicYears.FirstOrDefault(x => x.Id == SelectedAcademicYear.Id);
-        if (year != null)
-        {
-            year.IsActive = !year.IsActive;
-            db.SaveChanges();
-            RefreshAllLists();
-            AcademicYearMessage = year.IsActive ? "Activated." : "Deactivated.";
-        }
+        SetAcademicYearActive(SelectedAcademicYear, !SelectedAcademicYear.IsActive);
     }
 
     public void SetAcademicYearActive(AcademicYearEntity yearRow, bool isActive)
@@ -627,10 +619,14 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
                 return;
             }
             year.IsActive = isActive;
+            SetSemesterDescendantsActive(db, db.Semesters.Where(x => x.AcademicYearId == year.Id).ToList(), isActive);
             db.SaveChanges();
+            RefreshAllLists();
             yearRow.IsActive = isActive;
             if (SelectedAcademicYear?.Id == year.Id) SelectedAcademicYear.IsActive = isActive;
-            AcademicYearMessage = isActive ? "Activated." : "Deactivated.";
+            AcademicYearMessage = isActive
+                ? "Activated with all semesters, divisions, and batches."
+                : "Deactivated with all semesters, divisions, and batches.";
         }
         catch (Exception exception)
         {
@@ -762,14 +758,33 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var branch = db.Branches.FirstOrDefault(x => x.Id == SelectedProgram.Id);
-        if (branch != null)
+        SetBranchActive(SelectedProgram, !SelectedProgram.IsActive);
+    }
+
+    private void SetBranchActive(BranchEntity branchRow, bool isActive)
+    {
+        try
         {
-            branch.IsActive = !branch.IsActive;
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var branch = db.Branches.FirstOrDefault(x => x.Id == branchRow.Id);
+            if (branch == null)
+            {
+                ProgramMessage = "This branch is no longer available.";
+                return;
+            }
+            branch.IsActive = isActive;
+            SetSemesterDescendantsActive(db, db.Semesters.Where(x => x.BranchId == branch.Id).ToList(), isActive);
             db.SaveChanges();
             RefreshAllLists();
-            ProgramMessage = branch.IsActive ? "Activated." : "Deactivated.";
+            branchRow.IsActive = isActive;
+            if (SelectedProgram?.Id == branch.Id) SelectedProgram.IsActive = isActive;
+            ProgramMessage = isActive
+                ? "Activated with all semesters, divisions, and batches."
+                : "Deactivated with all semesters, divisions, and batches.";
+        }
+        catch (Exception exception)
+        {
+            ProgramMessage = $"Could not update branch status: {exception.GetBaseException().Message}";
         }
     }
 
@@ -845,15 +860,7 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var sem = db.Semesters.FirstOrDefault(x => x.Id == SelectedSemester.Id);
-        if (sem != null)
-        {
-            sem.IsActive = !sem.IsActive;
-            db.SaveChanges();
-            RefreshAllLists();
-            SemesterMessage = sem.IsActive ? "Activated." : "Deactivated.";
-        }
+        SetSemesterActive(SelectedSemester, !SelectedSemester.IsActive);
     }
 
     private void SetSelectedSemestersActive(bool isActive)
@@ -866,12 +873,15 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var semesters = db.Semesters.Where(x => selected.Contains(x.Id)).ToList();
+        var selectedIds = selected.ToHashSet();
+        var semesters = db.Semesters.ToList().Where(x => selectedIds.Contains(x.Id)).ToList();
         if (semesters.Count != selected.Length) { SemesterMessage = "One or more selected semesters no longer exist."; return; }
-        foreach (var semester in semesters) semester.IsActive = isActive;
+        SetSemesterDescendantsActive(db, semesters, isActive);
         db.SaveChanges();
         RefreshAllLists();
-        SemesterMessage = $"{(isActive ? "Activated" : "Deactivated")} {semesters.Count} semester(s).";
+        SemesterMessage = isActive
+            ? $"Activated {semesters.Count} semester(s) and their divisions and batches."
+            : $"Deactivated {semesters.Count} semester(s) and their divisions and batches.";
     }
 
     public void SetSemesterActive(SemesterEntity semesterRow, bool isActive)
@@ -885,12 +895,18 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
                 SemesterMessage = "This semester is no longer available.";
                 return;
             }
-            semester.IsActive = isActive;
+            SetSemesterDescendantsActive(db, [semester], isActive);
             db.SaveChanges();
             semesterRow.IsActive = isActive;
             if (SelectedSemester?.Id == semester.Id) SelectedSemester.IsActive = isActive;
             foreach (var selected in SelectedSemesters.Where(x => x.Id == semester.Id)) selected.IsActive = isActive;
-            SemesterMessage = isActive ? $"Activated {semester.Name}." : $"Deactivated {semester.Name}.";
+            var sections = Sections.Where(x => x.SemesterId == semester.Id).ToArray();
+            var sectionIds = sections.Select(x => x.Id).ToHashSet();
+            foreach (var section in sections.Concat(StructureDivisions.Where(x => sectionIds.Contains(x.Id)))) section.IsActive = isActive;
+            foreach (var batch in LabBatches.Concat(StructureBatches).Where(x => sectionIds.Contains(x.SectionId))) batch.IsActive = isActive;
+            SemesterMessage = isActive
+                ? $"Activated {semester.Name} with its divisions and batches."
+                : $"Deactivated {semester.Name} and its divisions and batches.";
         }
         catch (Exception exception)
         {
@@ -898,21 +914,82 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         }
     }
 
+    private static void SetSemesterDescendantsActive(AppDbContext db, List<SemesterEntity> semesters, bool isActive)
+    {
+        foreach (var semester in semesters) semester.IsActive = isActive;
+        if (semesters.Count == 0) return;
+
+        var semesterIds = semesters.Select(x => x.Id).ToHashSet();
+        var sections = db.Sections.ToList().Where(x => semesterIds.Contains(x.SemesterId)).ToList();
+        foreach (var section in sections) section.IsActive = isActive;
+
+        var sectionIds = sections.Select(x => x.Id).ToHashSet();
+        if (sectionIds.Count == 0) return;
+        foreach (var batch in db.LabBatches.ToList().Where(x => sectionIds.Contains(x.SectionId)))
+            batch.IsActive = isActive;
+    }
+
     private void DeleteSelectedSemesters()
     {
         var selected = SelectedSemesters.Select(x => x.Id).Distinct().ToArray();
         if (selected.Length == 0 && SelectedSemester is not null) selected = [SelectedSemester.Id];
         if (selected.Length == 0) { SemesterMessage = "Select one or more semesters to delete."; return; }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var semesters = db.Semesters.Where(x => selected.Contains(x.Id)).ToList();
-        if (semesters.Count != selected.Length) { SemesterMessage = "One or more selected semesters no longer exist."; return; }
-        if (db.Sections.Any(x => selected.Contains(x.SemesterId)) || db.SectionLectureRoomPreferences.Any(x => selected.Contains(x.SemesterId)))
-        { SemesterMessage = "Cannot delete selected semesters that are referenced by divisions or timetable setup."; return; }
-        db.Semesters.RemoveRange(semesters);
-        db.SaveChanges();
-        SelectedSemesters.Clear();
-        RefreshAllLists();
-        SemesterMessage = $"Deleted {semesters.Count} semester(s).";
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var selectedIds = selected.ToHashSet();
+            var semesters = db.Semesters.ToList().Where(x => selectedIds.Contains(x.Id)).ToList();
+            if (semesters.Count != selected.Length)
+            {
+                SemesterMessage = "One or more selected semesters no longer exist.";
+                return;
+            }
+
+            var sections = db.Sections.ToList().Where(x => selectedIds.Contains(x.SemesterId)).ToList();
+            var sectionIds = sections.Select(x => x.Id).ToHashSet();
+            var batches = db.LabBatches.ToList().Where(x => sectionIds.Contains(x.SectionId)).ToList();
+            var roomPreferences = db.SectionLectureRoomPreferences.ToList()
+                .Where(x => selectedIds.Contains(x.SemesterId) || sectionIds.Contains(x.SectionId)).ToList();
+            var curriculumSubjects = db.ProgramSemesterSubjects.ToList()
+                .Where(x => selectedIds.Contains(x.SemesterId)).ToList();
+            var offerings = db.CourseOfferings.ToList().Where(x => sectionIds.Contains(x.SectionId)).ToList();
+            var offeringIds = offerings.Select(x => x.Id).ToHashSet();
+            var timetableEntries = db.TimetableEntries.ToList()
+                .Where(x => offeringIds.Contains(x.CourseOfferingId)).ToList();
+            var timeSlotRules = db.TimeSlotRules.ToList()
+                .Where(x => x.SemesterId is Guid semesterId && selectedIds.Contains(semesterId)
+                    || x.SectionId is Guid sectionId && sectionIds.Contains(sectionId)).ToList();
+
+            using var transaction = db.Database.BeginTransaction();
+            foreach (var rule in timeSlotRules)
+            {
+                if (rule.SemesterId is Guid semesterId && selectedIds.Contains(semesterId)) rule.SemesterId = null;
+                if (rule.SectionId is Guid sectionId && sectionIds.Contains(sectionId)) rule.SectionId = null;
+            }
+            db.SaveChanges();
+
+            db.TimetableEntries.RemoveRange(timetableEntries);
+            db.SectionLectureRoomPreferences.RemoveRange(roomPreferences);
+            db.ProgramSemesterSubjects.RemoveRange(curriculumSubjects);
+            db.SaveChanges();
+
+            db.CourseOfferings.RemoveRange(offerings);
+            db.LabBatches.RemoveRange(batches);
+            db.SaveChanges();
+
+            db.Sections.RemoveRange(sections);
+            db.Semesters.RemoveRange(semesters);
+            db.SaveChanges();
+            transaction.Commit();
+
+            SelectedSemesters.Clear();
+            RefreshAllLists();
+            SemesterMessage = $"Deleted {semesters.Count} semester(s), {sections.Count} division(s), {batches.Count} batch(es), and their curriculum and timetable records.";
+        }
+        catch (Exception exception)
+        {
+            SemesterMessage = $"Could not delete selected semesters: {exception.GetBaseException().Message}";
+        }
     }
 
     // Section Methods
@@ -958,14 +1035,31 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var section = db.Sections.FirstOrDefault(x => x.Id == SelectedSection.Id);
-        if (section != null)
+        SetSectionActive(SelectedSection, !SelectedSection.IsActive);
+    }
+
+    private void SetSectionActive(SectionEntity sectionRow, bool isActive)
+    {
+        try
         {
-            section.IsActive = !section.IsActive;
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var section = db.Sections.FirstOrDefault(x => x.Id == sectionRow.Id);
+            if (section == null)
+            {
+                SectionMessage = "This division is no longer available.";
+                return;
+            }
+            section.IsActive = isActive;
+            foreach (var batch in db.LabBatches.Where(x => x.SectionId == section.Id)) batch.IsActive = isActive;
             db.SaveChanges();
             RefreshAllLists();
-            SectionMessage = section.IsActive ? "Activated." : "Deactivated.";
+            sectionRow.IsActive = isActive;
+            if (SelectedSection?.Id == section.Id) SelectedSection.IsActive = isActive;
+            SectionMessage = isActive ? "Activated with all its batches." : "Deactivated with all its batches.";
+        }
+        catch (Exception exception)
+        {
+            SectionMessage = $"Could not update division status: {exception.GetBaseException().Message}";
         }
     }
 

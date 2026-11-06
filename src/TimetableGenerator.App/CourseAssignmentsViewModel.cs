@@ -113,7 +113,10 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
         SectionCount = Sections.Count;
         if (SectionCount == 0)
         {
-            Message = "No active sections exist for this semester. Add a section under Academic Structure first.";
+            var hasInactiveSections = db.Sections.AsNoTracking().Any(x => x.SemesterId == SelectedSemester.Id);
+            Message = hasInactiveSections
+                ? "Sections exist but are inactive. Activate this semester or its academic year to restore its divisions and batches."
+                : "No sections exist for this semester. Add a section under Academic Structure first.";
             return;
         }
         LoadAssignments();

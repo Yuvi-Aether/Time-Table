@@ -132,6 +132,18 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         foreach (var subject in subjects.DistinctBy(x => x.Id)) SelectedSubjects.Add(subject);
     }
 
+    public IReadOnlyList<SubjectEntity> GetSubjectsUsedInCurriculum(IEnumerable<SubjectEntity> subjects)
+    {
+        var activeSubjects = subjects.Where(x => x.IsActive).DistinctBy(x => x.Id).ToArray();
+        if (activeSubjects.Length == 0) return [];
+
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var assignedIds = db.ProgramSemesterSubjects.AsNoTracking()
+            .Select(x => x.SubjectId)
+            .ToHashSet();
+        return activeSubjects.Where(x => assignedIds.Contains(x.Id)).ToArray();
+    }
+
     public void SetSubjectActive(SubjectEntity subjectRow, bool isActive)
     {
         try

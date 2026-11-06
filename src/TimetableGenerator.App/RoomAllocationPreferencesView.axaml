@@ -8,7 +8,7 @@
 
       <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
         <Grid ColumnDefinitions="290,*" ColumnSpacing="22">
-          <StackPanel Spacing="8">
+          <StackPanel x:Name="LecturePreferenceForm" Spacing="8">
             <TextBlock Text="Lecture Room Preference" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="Department" />
             <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedLectureDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
@@ -23,7 +23,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Section Lecture Room Preferences" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="280" ItemsSource="{Binding LecturePreferences}" SelectedItem="{Binding SelectedLecturePreference}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Semester.Name}" Width="*" /><DataGridTextColumn Header="Section" Binding="{Binding Section.Name}" Width="*" /><DataGridTextColumn Header="Preferred Classroom" Binding="{Binding Room.Name}" Width="*" /></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="LecturePreferencesGrid" Height="280" ItemsSource="{Binding LecturePreferences}" SelectedItem="{Binding SelectedLecturePreference}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Semester.Name}" Width="*" /><DataGridTextColumn Header="Section" Binding="{Binding Section.Name}" Width="*" /><DataGridTextColumn Header="Preferred Classroom" Binding="{Binding Room.Name}" Width="*" /></DataGrid.Columns></DataGrid>
             <Button Content="Delete selected lecture preference" Command="{Binding DeleteLecturePreferenceCommand}" HorizontalAlignment="Left" />
           </StackPanel>
         </Grid>
@@ -31,7 +31,7 @@
 
       <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
         <Grid ColumnDefinitions="290,*" ColumnSpacing="22">
-          <StackPanel Spacing="8">
+          <StackPanel x:Name="LabZonePreferenceForm" Spacing="8">
             <TextBlock Text="Lab Zone Preference" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="Department" />
             <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedLabZoneDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
@@ -42,7 +42,7 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Department Lab Zone Preferences" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="190" ItemsSource="{Binding LabZonePreferences}" SelectedItem="{Binding SelectedLabZonePreference}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Zone Prefix" Binding="{Binding ZonePrefix}" Width="*" /></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="LabZonePreferencesGrid" Height="190" ItemsSource="{Binding LabZonePreferences}" SelectedItem="{Binding SelectedLabZonePreference}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Zone Prefix" Binding="{Binding ZonePrefix}" Width="*" /></DataGrid.Columns></DataGrid>
             <Button Content="Delete selected lab zone" Command="{Binding DeleteLabZonePreferenceCommand}" HorizontalAlignment="Left" />
           </StackPanel>
         </Grid>

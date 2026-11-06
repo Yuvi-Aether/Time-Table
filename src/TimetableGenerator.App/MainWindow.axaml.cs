@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
@@ -51,12 +52,174 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnMainWindowKeyDown(object? sender, KeyEventArgs e)
+    private async void OnMainWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Y || !e.KeyModifiers.HasFlag(KeyModifiers.Control) || MainTabs.SelectedIndex != 1 ||
-            DataContext is not MainWindowViewModel viewModel) return;
-        viewModel.ToggleTimetableEditMode();
-        e.Handled = true;
+        var controlPressed = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (e.Key == Key.Y && controlPressed && MainTabs.SelectedIndex == 1 && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ToggleTimetableEditMode();
+            e.Handled = true;
+            return;
+        }
+
+        if (controlPressed && e.Key is Key.PageUp or Key.PageDown)
+        {
+            var tabCount = MainTabs.Items.Count;
+            if (tabCount > 0)
+                MainTabs.SelectedIndex = (MainTabs.SelectedIndex + (e.Key == Key.PageDown ? 1 : -1) + tabCount) % tabCount;
+            e.Handled = true;
+            return;
+        }
+
+        if (controlPressed && e.Key == Key.S)
+        {
+            e.Handled = TryHandleSaveShortcut(e.Source);
+            return;
+        }
+
+        if (e.Key == Key.Delete && FindFocusedDataGrid(e.Source) is { } grid && CanDeleteFromTab(grid))
+        {
+            e.Handled = true;
+            await DeleteFromTabAsync(grid);
+        }
+    }
+
+    private bool TryHandleSaveShortcut(object? source)
+    {
+        var header = (MainTabs.SelectedItem as TabItem)?.Header?.ToString();
+        switch (header)
+        {
+            case "Structure":
+                return GetSelectedTabControl<AcademicStructureView>()?.TrySaveFromShortcut(GetNearestNamedControlName(source)) == true;
+            case "Subjects":
+                return ExecuteViewCommand<SubjectMasterView, SubjectMasterViewModel>(view => view.SaveCommand);
+            case "Curriculum":
+                if (!IsWithinNamedControl(source, "AvailableSubjectsGrid")) return false;
+                return ExecuteViewCommand<ProgramSemesterSubjectView, ProgramSemesterSubjectViewModel>(view => view.AddCommand);
+            case "Assignments":
+                return ExecuteViewCommand<CourseAssignmentsView, CourseAssignmentsViewModel>(view => view.SaveCommand);
+            case "Rooms & Labs":
+                return ExecuteViewCommand<RoomLabsView, RoomLabsViewModel>(view => view.SaveCommand);
+            case "Room Map":
+                if (IsWithinNamedControl(source, "LecturePreferenceForm"))
+                    return ExecuteViewCommand<RoomAllocationPreferencesView, RoomAllocationPreferencesViewModel>(view => view.SaveLecturePreferenceCommand);
+                if (IsWithinNamedControl(source, "LabZonePreferenceForm"))
+                    return ExecuteViewCommand<RoomAllocationPreferencesView, RoomAllocationPreferencesViewModel>(view => view.SaveLabZonePreferenceCommand);
+                return false;
+            case "Faculty":
+                if (DataContext is MainWindowViewModel facultyViewModel)
+                {
+                    facultyViewModel.SaveFacultyCommand.Execute(null);
+                    return true;
+                }
+                return false;
+            case "Time Slots":
+                if (DataContext is not MainWindowViewModel timeSlotViewModel || !timeSlotViewModel.CanEditTimeSlots) return false;
+                if (IsWithinNamedControl(source, "SlotFacultyAssignmentForm") || IsWithinNamedControl(source, "SaveSlotFacultyAssignmentButton"))
+                    timeSlotViewModel.SaveSlotFacultyAssignmentCommand.Execute(null);
+                else if (IsWithinNamedControl(source, "TimeSlotsGrid") || IsWithinNamedControl(source, "SaveTimeSlotsButton"))
+                    timeSlotViewModel.SaveTimeSlotsCommand.Execute(null);
+                else if (IsWithinNamedControl(source, "SlotRuleForm") || IsWithinNamedControl(source, "SaveSlotRuleButton"))
+                    timeSlotViewModel.SaveSlotRuleCommand.Execute(null);
+                else
+                    return false;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool CanDeleteFromTab(DataGrid grid)
+    {
+        var header = (MainTabs.SelectedItem as TabItem)?.Header?.ToString();
+        return header switch
+        {
+            "Structure" => GetSelectedTabControl<AcademicStructureView>() is not null,
+            "Subjects" => grid.Name == "SubjectsGrid",
+            "Curriculum" => grid.Name == "AssignedSubjectsGrid",
+            "Faculty" => grid.Name == "FacultyDirectoryGrid",
+            "Rooms & Labs" => grid.Name == "RoomsGrid",
+            "Room Map" => grid.Name is "LecturePreferencesGrid" or "LabZonePreferencesGrid",
+            "Time Slots" => DataContext is MainWindowViewModel vm && vm.CanEditTimeSlots &&
+                (grid.Name is "TimeSlotsGrid" or "SavedSlotRulesGrid"),
+            _ => false
+        };
+    }
+
+    private async Task DeleteFromTabAsync(DataGrid grid)
+    {
+        var header = (MainTabs.SelectedItem as TabItem)?.Header?.ToString();
+        switch (header)
+        {
+            case "Structure":
+                if (GetSelectedTabControl<AcademicStructureView>() is { } structureView)
+                    await structureView.TryDeleteFromShortcutAsync(grid.Name);
+                break;
+            case "Subjects":
+                ExecuteViewCommand<SubjectMasterView, SubjectMasterViewModel>(view => view.DeleteCommand);
+                break;
+            case "Curriculum":
+                ExecuteViewCommand<ProgramSemesterSubjectView, ProgramSemesterSubjectViewModel>(view => view.RemoveCommand);
+                break;
+            case "Faculty":
+                if (DataContext is MainWindowViewModel facultyViewModel)
+                    facultyViewModel.DeleteFacultyCommand.Execute(null);
+                break;
+            case "Rooms & Labs":
+                ExecuteViewCommand<RoomLabsView, RoomLabsViewModel>(view => view.DeleteCommand);
+                break;
+            case "Room Map":
+                if (grid.Name == "LecturePreferencesGrid")
+                    ExecuteViewCommand<RoomAllocationPreferencesView, RoomAllocationPreferencesViewModel>(view => view.DeleteLecturePreferenceCommand);
+                else if (grid.Name == "LabZonePreferencesGrid")
+                    ExecuteViewCommand<RoomAllocationPreferencesView, RoomAllocationPreferencesViewModel>(view => view.DeleteLabZonePreferenceCommand);
+                break;
+            case "Time Slots":
+                if (DataContext is MainWindowViewModel timeSlotViewModel)
+                {
+                    var command = grid.Name == "TimeSlotsGrid"
+                        ? timeSlotViewModel.RemoveTimeSlotCommand
+                        : timeSlotViewModel.DeleteSlotRuleCommand;
+                    command.Execute(null);
+                }
+                break;
+        }
+    }
+
+    private bool ExecuteViewCommand<TView, TViewModel>(Func<TViewModel, System.Windows.Input.ICommand> commandSelector)
+        where TView : Control
+        where TViewModel : class
+    {
+        if (GetSelectedTabControl<TView>()?.DataContext is not TViewModel viewModel) return false;
+        commandSelector(viewModel).Execute(null);
+        return true;
+    }
+
+    private T? GetSelectedTabControl<T>() where T : Control
+    {
+        if (MainTabs.SelectedItem is not TabItem { Content: Control content }) return null;
+        return content as T ?? content.GetVisualDescendants().OfType<T>().FirstOrDefault();
+    }
+
+    private static DataGrid? FindFocusedDataGrid(object? source)
+    {
+        if (source is not Visual visual) return null;
+        return visual as DataGrid ?? visual.GetVisualAncestors().OfType<DataGrid>().FirstOrDefault();
+    }
+
+    private static bool IsWithinNamedControl(object? source, string name)
+    {
+        if (source is not Visual visual) return false;
+        return (visual is Control control && control.Name == name) ||
+            visual.GetVisualAncestors().OfType<Control>().Any(control => control.Name == name);
+    }
+
+    private static string? GetNearestNamedControlName(object? source)
+    {
+        if (source is not Visual visual) return null;
+        return (visual is Control control && !string.IsNullOrWhiteSpace(control.Name) ? control.Name : null) ??
+            visual.GetVisualAncestors().OfType<Control>().Select(control => control.Name)
+                .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
     }
 
     private void OnToggleTimetableEditMode(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -768,7 +931,8 @@ public partial class MainWindow : Window
 
     private static TextBlock CreateLabSessionText(MasterTimetableSession session)
     {
-        var parts = new List<(string Text, bool IsFaculty)>(4);
+        var parts = new List<(string Text, bool IsFaculty)>(5);
+        if (session.DisplayAcademicContext) parts.Add((session.AcademicContextDisplay, false));
         if (!string.IsNullOrWhiteSpace(session.LabBatchDisplay)) parts.Add((session.LabBatchDisplay, false));
         if (!string.IsNullOrWhiteSpace(session.LabSubjectDisplay)) parts.Add((session.LabSubjectDisplay, false));
         if (!string.IsNullOrWhiteSpace(session.LabFacultyDisplay)) parts.Add((session.LabFacultyDisplay, session.HasFaculty));
@@ -782,11 +946,12 @@ public partial class MainWindow : Window
             ? session.SubjectCode
             : $"{session.SubjectName} ({session.SubjectCode})";
         var facultyDisplay = string.IsNullOrWhiteSpace(session.FacultyName) ? "Unassigned" : session.FacultyName;
-        return CreateHighlightedSessionText([
-            (subjectDisplay, false),
-            (facultyDisplay, session.HasFaculty),
-            (session.RoomName, false)
-        ]);
+        var parts = new List<(string Text, bool IsFaculty)>(4);
+        if (session.DisplayAcademicContext) parts.Add((session.AcademicContextDisplay, false));
+        parts.Add((subjectDisplay, false));
+        if (session.DisplayFacultyName) parts.Add((facultyDisplay, session.HasFaculty));
+        parts.Add((session.RoomName, false));
+        return CreateHighlightedSessionText(parts);
     }
 
     private static TextBlock CreateHighlightedSessionText(IEnumerable<(string Text, bool IsFaculty)> sourceParts)

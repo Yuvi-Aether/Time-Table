@@ -23,6 +23,7 @@ public sealed partial class MainWindowViewModel
     public ObservableCollection<MasterTimetableLine> ClassTimetableRows { get; } = [];
     public ObservableCollection<MasterTimetableLine> LabTimetableRows { get; } = [];
     public ObservableCollection<MasterTimetableLine> FacultyTimetableRows { get; } = [];
+    public ObservableCollection<FacultyTimetableWorkloadRow> FacultyTimetableWorkloadRows { get; } = [];
 
     public ICommand RefreshClassTimetableCommand { get; private set; } = null!;
     public ICommand RefreshLabTimetableCommand { get; private set; } = null!;
@@ -236,20 +237,52 @@ public sealed partial class MainWindowViewModel
                 ? []
                 : entries.Where(x => x.FacultyOverrideId == SelectedFacultyTimetableOption.Id).ToList();
             ReplaceRows(FacultyTimetableRows, BuildTimetableRows(filtered, SelectedFacultyTimetableOption?.Label ?? "Faculty",
-                periods, facultyConflicts, roomConflicts));
+                periods, facultyConflicts, roomConflicts, facultyTimetableView: true));
+            RefreshFacultyTimetableWorkload(filtered);
             FacultyTimetableMessage = SelectedFacultyTimetableOption is null
                 ? "No faculty members are available."
                 : filtered.Count == 0
-                    ? $"No sessions are assigned to {SelectedFacultyTimetableOption.Label} in the saved master timetable."
-                    : $"Showing {filtered.Count} saved session(s) for {SelectedFacultyTimetableOption.Label}.";
+                    ? "No sessions are assigned in the saved master timetable."
+                    : $"Showing {filtered.Count} saved session(s).";
             IndividualTimetablesChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception exception)
         {
             FacultyTimetableRows.Clear();
+            FacultyTimetableWorkloadRows.Clear();
             FacultyTimetableMessage = $"Could not refresh the faculty timetable: {exception.GetBaseException().Message}";
             IndividualTimetablesChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private void RefreshFacultyTimetableWorkload(IEnumerable<TimetableEntryEntity> source)
+    {
+        var uniqueEntries = source
+            .GroupBy(x => new FacultyTimetableWorkloadDeduplicationKey(
+                x.RoomId,
+                x.StartTimePeriodId,
+                x.Duration,
+                x.CourseOffering.SubjectId,
+                x.SessionType == SessionType.Lab && x.Room.AllowCombinedLab ? null : x.Id))
+            .Select(group => group.First())
+            .ToList();
+        var rows = uniqueEntries
+            .GroupBy(x => x.CourseOffering.SubjectId)
+            .OrderBy(group => group.First().CourseOffering.Subject.Code, StringComparer.CurrentCultureIgnoreCase)
+            .Select(group => new FacultyTimetableWorkloadRow(
+                $"{group.First().CourseOffering.Subject.Code} · {group.First().CourseOffering.Subject.Name}",
+                group.Where(x => x.SessionType == SessionType.Lecture).Sum(x => x.Duration),
+                group.Where(x => x.SessionType == SessionType.Lab).Sum(x => x.Duration),
+                group.Where(x => x.SessionType == SessionType.Tutorial).Sum(x => x.Duration)))
+            .ToList();
+
+        FacultyTimetableWorkloadRows.Clear();
+        foreach (var row in rows) FacultyTimetableWorkloadRows.Add(row);
+        FacultyTimetableWorkloadRows.Add(new FacultyTimetableWorkloadRow(
+            "Total",
+            rows.Sum(x => x.LectureHours),
+            rows.Sum(x => x.LabHours),
+            rows.Sum(x => x.TutorialHours)));
     }
 
     private static List<TimetableEntryEntity> LoadActiveTimetableEntries(AppDbContext db) => db.TimetableEntries.AsNoTracking()
@@ -268,7 +301,8 @@ public sealed partial class MainWindowViewModel
         .ToList();
 
     private static List<MasterTimetableLine> BuildTimetableRows(IEnumerable<TimetableEntryEntity> source, string columnLabel,
-        List<TimePeriodEntity> allPeriods, IReadOnlySet<Guid> facultyConflicts, IReadOnlySet<Guid> roomConflicts)
+        List<TimePeriodEntity> allPeriods, IReadOnlySet<Guid> facultyConflicts, IReadOnlySet<Guid> roomConflicts,
+        bool facultyTimetableView = false)
     {
         var teachingPeriods = allPeriods.Where(x => !x.IsBreak).ToList();
         var displayPeriodNumberById = teachingPeriods.GroupBy(x => x.Day)
@@ -308,7 +342,10 @@ public sealed partial class MainWindowViewModel
                 BatchNames: ReadBatchNames(entry.BatchNamesJson),
                 FacultyShortName: entry.FacultyOverride?.ShortName)
             {
-                IsRoomConflict = roomConflicts.Contains(entry.Id)
+                IsRoomConflict = roomConflicts.Contains(entry.Id),
+                DivisionName = section.DisplayName,
+                DisplayFacultyName = !facultyTimetableView,
+                DisplayAcademicContext = facultyTimetableView
             };
 
             for (var offset = 0; offset < entry.Duration; offset++)
@@ -346,3 +383,11 @@ public sealed partial class MainWindowViewModel
 }
 
 public sealed record TimetableViewOption(Guid Id, string Label);
+
+public sealed record FacultyTimetableWorkloadRow(string Subject, int LectureHours, int LabHours, int TutorialHours)
+{
+    public int TotalHours => LectureHours + LabHours + TutorialHours;
+}
+
+internal readonly record struct FacultyTimetableWorkloadDeduplicationKey(Guid RoomId, Guid StartTimePeriodId,
+    int Duration, Guid SubjectId, Guid? EntryId);

@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:TimetableGenerator.App" x:Class="TimetableGenerator.App.MainWindow" Width="1180" Height="760" MinWidth="900" MinHeight="600" WindowState="Maximized" Title="Master Timetable Generator">
   <Grid RowDefinitions="Auto,*" Margin="12">
-    <Border Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" CornerRadius="10" Padding="16"><Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="5"><TextBlock Text="Master Timetable Generator" FontSize="28" FontWeight="SemiBold" /><TextBlock Text="One timetable for every class and room. Assign faculty after generation." Opacity="0.8" /></StackPanel><Button Grid.Column="1" Content="Generate master timetable" Command="{Binding GenerateCommand}" Padding="18,10" VerticalAlignment="Center" /></Grid></Border>
+    <Border Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" CornerRadius="10" Padding="16"><Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="5"><TextBlock Text="Master Timetable Generator" FontSize="28" FontWeight="SemiBold" /><TextBlock Text="One timetable for every class and room. Assign faculty after generation." Opacity="0.8" /><TextBlock Text="Shortcuts: Ctrl+S save · Delete selected item · Ctrl+PageUp/PageDown switch tabs (save/delete where available)" Opacity="0.75" FontSize="12" /></StackPanel><Button Grid.Column="1" Content="Generate master timetable" Command="{Binding GenerateCommand}" Padding="18,10" VerticalAlignment="Center" /></Grid></Border>
     <TabControl x:Name="MainTabs" Grid.Row="1" Margin="0,10,0,0" SelectedIndex="0" SelectionChanged="OnTabSelectionChanged">
       <TabItem Header="Dashboard"><local:DashboardView x:Name="DashboardTabView" /></TabItem>
       <TabItem Header="Master timetable">
@@ -91,7 +91,21 @@
               </Grid>
               <TextBlock Grid.Row="1" Text="{Binding FacultyTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
               <ScrollViewer x:Name="FacultyTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                <ContentControl x:Name="FacultyTimetableGridHost" />
+                <StackPanel Spacing="14">
+                  <ContentControl x:Name="FacultyTimetableGridHost" />
+                  <StackPanel Spacing="7" Margin="0,8,0,0">
+                    <TextBlock Text="Workload by subject" FontSize="18" FontWeight="SemiBold" />
+                    <DataGrid Height="220" ItemsSource="{Binding FacultyTimetableWorkloadRows}" IsReadOnly="True" CanUserSortColumns="False" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" HorizontalAlignment="Stretch">
+                      <DataGrid.Columns>
+                        <DataGridTextColumn Header="Subject" Binding="{Binding Subject}" Width="400" />
+                        <DataGridTextColumn Header="Lecture hours" Binding="{Binding LectureHours}" Width="200" />
+                        <DataGridTextColumn Header="Lab hours" Binding="{Binding LabHours}" Width="200" />
+                        <DataGridTextColumn Header="Tutorial hours" Binding="{Binding TutorialHours}" Width="200" />
+                        <DataGridTextColumn Header="Total hours" Binding="{Binding TotalHours}" Width="200" />
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </StackPanel>
+                </StackPanel>
               </ScrollViewer>
             </Grid>
           </TabItem>
@@ -121,15 +135,15 @@
               <StackPanel Grid.Column="1" Spacing="5" IsVisible="{Binding ShowRuleFaculty}">
                 <TextBlock Text="Faculty member" FontWeight="SemiBold" />
                 <ComboBox ItemsSource="{Binding RuleFacultyMembers}" SelectedItem="{Binding SelectedRuleFaculty}" PlaceholderText="Select faculty">
-                  <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                  <ComboBox.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{Binding EmployeeCode}" FontWeight="SemiBold" /><TextBlock Text="{Binding Name}" /></StackPanel></DataTemplate></ComboBox.ItemTemplate>
                 </ComboBox>
               </StackPanel>
               <TextBlock Grid.Column="1" Text="Main schedule is read-only." VerticalAlignment="Bottom" IsVisible="{Binding IsMainRuleScope}" />
             </Grid>
             <Border Padding="12" CornerRadius="10" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
-              <StackPanel Spacing="10">
+              <StackPanel x:Name="SlotRuleForm" Spacing="10">
                 <TextBlock Text="{Binding RuleContextLabel}" FontSize="18" FontWeight="SemiBold" />
-                <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="10" IsVisible="{Binding CanEditTimeSlots}">
+                <Grid ColumnDefinitions="*,*,2*,*,*" ColumnSpacing="10" IsVisible="{Binding CanEditTimeSlots}">
                   <StackPanel Spacing="5">
                     <TextBlock Text="Rule type" FontWeight="SemiBold" />
                     <ComboBox ItemsSource="{Binding RuleKinds}" SelectedItem="{Binding SelectedRuleKind}" />
@@ -143,13 +157,13 @@
                   <StackPanel Grid.Column="2" Spacing="5" IsVisible="{Binding ShowRuleSection}">
                     <TextBlock Text="Class / section" FontWeight="SemiBold" />
                     <ComboBox ItemsSource="{Binding RuleSections}" SelectedItem="{Binding SelectedRuleSection}" PlaceholderText="Select section">
-                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate></ComboBox.ItemTemplate>
                     </ComboBox>
                   </StackPanel>
                   <StackPanel Grid.Column="3" Spacing="5" IsVisible="{Binding ShowRuleTeacher}">
                     <TextBlock Text="{Binding RuleTeacherLabel}" FontWeight="SemiBold" />
                     <ComboBox ItemsSource="{Binding RuleFacultyMembers}" SelectedItem="{Binding SelectedRuleTeacher}" PlaceholderText="Select faculty">
-                      <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                      <ComboBox.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{Binding EmployeeCode}" FontWeight="SemiBold" /><TextBlock Text="{Binding Name}" /></StackPanel></DataTemplate></ComboBox.ItemTemplate>
                     </ComboBox>
                   </StackPanel>
                   <StackPanel Grid.Column="4" Spacing="5"><TextBlock Text="Selected slot" FontWeight="SemiBold" /><TextBlock Text="{Binding SelectedSlotDescription}" VerticalAlignment="Center" /></StackPanel>
@@ -158,14 +172,14 @@
                   <TextBlock Text="Select a day cell in the matrix, choose the rule details, then save." VerticalAlignment="Center" Opacity="0.75" />
                 </Grid>
                 <Border BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><DataGrid MinWidth="1320" ItemsSource="{Binding TimeSlots}" SelectedItem="{Binding SelectedTimeSlot}" AutoGenerateColumns="False" IsReadOnly="{Binding IsMainRuleScope}" CanUserSortColumns="False" GridLinesVisibility="All" HorizontalAlignment="Stretch" RowHeight="72" Height="650"><DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding TimeRange}" IsReadOnly="True" Width="145" /><DataGridTemplateColumn Header="Monday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Monday}" Tag="Monday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding MondayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Tuesday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Tuesday}" Tag="Tuesday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding TuesdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Wednesday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Wednesday}" Tag="Wednesday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding WednesdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Thursday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Thursday}" Tag="Thursday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding ThursdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Friday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Friday}" Tag="Friday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding FridayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Saturday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Saturday}" Tag="Saturday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding SaturdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTextColumn Header="Period name" Binding="{Binding Name}" Width="155" /><DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="100" /><DataGridTextColumn Header="Start time" Binding="{Binding StartTime, StringFormat='hh:mm tt'}" Width="150" /><DataGridTextColumn Header="End time" Binding="{Binding EndTime, StringFormat='hh:mm tt'}" Width="150" /></DataGrid.Columns></DataGrid></ScrollViewer>
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><DataGrid x:Name="TimeSlotsGrid" MinWidth="1320" ItemsSource="{Binding TimeSlots}" SelectedItem="{Binding SelectedTimeSlot}" AutoGenerateColumns="False" IsReadOnly="{Binding IsMainRuleScope}" CanUserSortColumns="False" GridLinesVisibility="All" HorizontalAlignment="Stretch" RowHeight="72" Height="650"><DataGrid.Columns><DataGridTextColumn Header="Time" Binding="{Binding TimeRange}" IsReadOnly="True" Width="145" /><DataGridTemplateColumn Header="Monday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Monday}" Tag="Monday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding MondayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Tuesday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Tuesday}" Tag="Tuesday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding TuesdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Wednesday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Wednesday}" Tag="Wednesday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding WednesdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Thursday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Thursday}" Tag="Thursday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding ThursdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Friday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Friday}" Tag="Friday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding FridayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTemplateColumn Header="Saturday" Width="180"><DataGridTemplateColumn.CellTemplate><DataTemplate><ToggleButton IsChecked="{Binding Saturday}" Tag="Saturday" PointerPressed="OnTimeSlotCellPointerPressed" IsEnabled="{Binding CanEditSlot}" Content="{Binding SaturdayCellText}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" MinHeight="68" TextBlock.TextWrapping="Wrap" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn><DataGridTextColumn Header="Period name" Binding="{Binding Name}" Width="155" /><DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="100" /><DataGridTextColumn Header="Start time" Binding="{Binding StartTime, StringFormat='hh:mm tt'}" Width="150" /><DataGridTextColumn Header="End time" Binding="{Binding EndTime, StringFormat='hh:mm tt'}" Width="150" /></DataGrid.Columns></DataGrid></ScrollViewer>
                 </Border>
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Button Content="Save rule" Command="{Binding SaveSlotRuleCommand}" Padding="14,8" IsVisible="{Binding CanEditTimeSlots}" />
-                  <Button Content="Save time slots" Command="{Binding SaveTimeSlotsCommand}" Padding="14,8" IsEnabled="{Binding CanEditTimeSlots}" />
+                  <Button x:Name="SaveSlotRuleButton" Content="Save rule" Command="{Binding SaveSlotRuleCommand}" Padding="14,8" IsVisible="{Binding CanEditTimeSlots}" />
+                  <Button x:Name="SaveTimeSlotsButton" Content="Save time slots" Command="{Binding SaveTimeSlotsCommand}" Padding="14,8" IsEnabled="{Binding CanEditTimeSlots}" />
                   <TextBlock Text="{Binding TimeSlotMessage}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </StackPanel>
-                <StackPanel Spacing="7">
+                  <StackPanel x:Name="SlotFacultyAssignmentForm" Spacing="7">
                   <TextBlock Text="Faculty assignment for a scheduled slot" FontWeight="SemiBold" />
                   <TextBlock Text="Select a branch or faculty context, then a day and time cell above. Choose the scheduled class and faculty member, then save without running the solver again." Opacity="0.8" TextWrapping="Wrap" />
                   <Grid ColumnDefinitions="2*,2*,Auto,Auto" ColumnSpacing="8">
@@ -175,20 +189,20 @@
                     <ComboBox Grid.Column="1" ItemsSource="{Binding SlotAssignmentFacultyOptions}" SelectedItem="{Binding SelectedSlotAssignmentFaculty}" PlaceholderText="Select eligible faculty">
                       <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate></ComboBox.ItemTemplate>
                     </ComboBox>
-                    <Button Grid.Column="2" Content="Save faculty" Command="{Binding SaveSlotFacultyAssignmentCommand}" IsEnabled="{Binding CanSaveSlotFacultyAssignment}" Padding="12,7" />
+                    <Button x:Name="SaveSlotFacultyAssignmentButton" Grid.Column="2" Content="Save faculty" Command="{Binding SaveSlotFacultyAssignmentCommand}" IsEnabled="{Binding CanSaveSlotFacultyAssignment}" Padding="12,7" />
                     <Button Grid.Column="3" Content="Remove faculty" Command="{Binding RemoveSlotFacultyAssignmentCommand}" IsEnabled="{Binding CanRemoveSlotFacultyAssignment}" Padding="12,7" />
                   </Grid>
                   <TextBlock Text="{Binding SlotAssignmentMessage}" TextWrapping="Wrap" Opacity="0.8" />
                 </StackPanel>
                 <StackPanel Spacing="6">
                   <TextBlock Text="Saved rules and locks" FontWeight="SemiBold" />
-                  <DataGrid MinHeight="100" MaxHeight="260" ItemsSource="{Binding SavedSlotRules}" SelectedItem="{Binding SelectedSavedSlotRule}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
+                  <DataGrid x:Name="SavedSlotRulesGrid" MinHeight="100" MaxHeight="260" ItemsSource="{Binding SavedSlotRules}" SelectedItem="{Binding SelectedSavedSlotRule}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
                     <DataGrid.Columns>
                       <DataGridTextColumn Header="Day" Binding="{Binding Day}" Width="100" />
                       <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="130" />
                       <DataGridTextColumn Header="Rule" Binding="{Binding RuleType}" Width="90" />
                       <DataGridTextColumn Header="Subject / action" Binding="{Binding Subject}" Width="160" />
-                      <DataGridTextColumn Header="Class" Binding="{Binding Section}" Width="130" />
+                      <DataGridTextColumn Header="Branch / semester / division" Binding="{Binding Section}" Width="320" />
                       <DataGridTextColumn Header="Faculty" Binding="{Binding Faculty}" Width="*" />
                     </DataGrid.Columns>
                   </DataGrid>

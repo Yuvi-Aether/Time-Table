@@ -487,6 +487,9 @@ public sealed record MasterTimetableSession(
     IReadOnlyList<string>? BatchNames = null,
     string? FacultyShortName = null)
 {
+    public bool DisplayFacultyName { get; init; } = true;
+    public string DivisionName { get; init; } = string.Empty;
+    public bool DisplayAcademicContext { get; init; }
     private static readonly HashSet<string> FacultyTitles = new(StringComparer.OrdinalIgnoreCase)
     {
         "Dr", "Prof", "Mr", "Mrs", "Ms", "Miss", "Shri", "Smt"
@@ -499,11 +502,12 @@ public sealed record MasterTimetableSession(
     public bool HasConflict => IsConflict || IsRoomConflict;
     public bool HasLabBatchNames => SessionType == SessionType.Lab && LabBatchNames.Count > 0;
     public string BatchLabel => HasLabBatchNames ? $"Batch: {LabBatchDisplay}" : string.Empty;
-    public bool HasFaculty => !string.IsNullOrWhiteSpace(FacultyName);
-    public string FacultyDisplay => HasFaculty ? $"Faculty: {FacultyName}" : string.Empty;
+    public bool HasFaculty => DisplayFacultyName && !string.IsNullOrWhiteSpace(FacultyName);
+    public string FacultyDisplay => !DisplayFacultyName ? string.Empty : HasFaculty ? $"Faculty: {FacultyName}" : string.Empty;
     public string LabBatchDisplay => string.Join(", ", LabBatchNames.Select(StripBatchPrefix));
     public string LabSubjectDisplay => string.IsNullOrWhiteSpace(SubjectName) ? SubjectCode : $"{SubjectName} ({SubjectCode})";
-    public string FacultyInitials => !HasFaculty
+    public string AcademicContextDisplay => $"{Branch} · Sem {Semester} · {DivisionName}";
+    public string FacultyInitials => !DisplayFacultyName ? string.Empty : !HasFaculty
         ? (IsLab ? "N.A." : "Unassigned")
         : !string.IsNullOrWhiteSpace(FacultyShortName) ? FacultyShortName.Trim() : CreateFacultyInitials(FacultyName!);
     public string LabFacultyDisplay => FacultyInitials;

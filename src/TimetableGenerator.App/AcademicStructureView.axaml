@@ -10,13 +10,13 @@
         <Grid ColumnDefinitions="280,*" ColumnSpacing="20">
           <StackPanel Spacing="8">
             <TextBlock Text="Academic Years" FontSize="18" FontWeight="SemiBold" />
-            <TextBox Watermark="e.g. 2025-26" Text="{Binding AcademicYearName}" />
+            <TextBox x:Name="AcademicYearNameInput" Watermark="e.g. 2025-26" Text="{Binding AcademicYearName}" />
             <Button Content="Save academic year" Command="{Binding AddAcademicYearCommand}" />
             <TextBlock Text="{Binding AcademicYearMessage}" TextWrapping="Wrap" Opacity="0.8" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Saved academic years" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="150" ItemsSource="{Binding AcademicYears}" SelectedItem="{Binding SelectedAcademicYear}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Academic Year" Binding="{Binding Name}" Width="*" /><DataGridTemplateColumn Header="Active" Width="90"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnAcademicYearActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="AcademicYearsGrid" Height="150" ItemsSource="{Binding AcademicYears}" SelectedItem="{Binding SelectedAcademicYear}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Academic Year" Binding="{Binding Name}" Width="*" /><DataGridTemplateColumn Header="Active" Width="90"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnAcademicYearActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Toggle Active" Command="{Binding ToggleAcademicYearActiveCommand}" /><Button Content="Delete" Command="{Binding DeleteAcademicYearCommand}" /></StackPanel>
           </StackPanel>
         </Grid>
@@ -26,14 +26,14 @@
         <Grid ColumnDefinitions="280,*" ColumnSpacing="20">
           <StackPanel Spacing="8">
             <TextBlock Text="Departments" FontSize="18" FontWeight="SemiBold" />
-            <TextBox Watermark="Department name" Text="{Binding DepartmentName}" />
-            <TextBox Watermark="Department code" Text="{Binding DepartmentCode}" />
+            <TextBox x:Name="DepartmentNameInput" Watermark="Department name" Text="{Binding DepartmentName}" />
+            <TextBox x:Name="DepartmentCodeInput" Watermark="Department code" Text="{Binding DepartmentCode}" />
             <Button Content="Save department" Command="{Binding AddDepartmentCommand}" />
             <TextBlock Text="{Binding DepartmentMessage}" TextWrapping="Wrap" Opacity="0.8" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Saved departments" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="150" ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedDepartment}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="120" /><DataGridTextColumn Header="Department" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="DepartmentsGrid" Height="150" ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedDepartment}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="120" /><DataGridTextColumn Header="Department" Binding="{Binding Name}" Width="*" /></DataGrid.Columns></DataGrid>
             <Button Content="Delete" Command="{Binding DeleteDepartmentCommand}" HorizontalAlignment="Left" />
           </StackPanel>
         </Grid>
@@ -44,12 +44,12 @@
           <StackPanel Spacing="8">
             <TextBlock Text="Branches" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="Department" /><ComboBox ItemsSource="{Binding BranchDepartmentList}" SelectedItem="{Binding SelectedBranchDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-            <TextBox Watermark="Branch name" Text="{Binding BranchName}" /><TextBox Watermark="Branch code" Text="{Binding BranchCode}" />
+            <TextBox x:Name="BranchNameInput" Watermark="Branch name" Text="{Binding BranchName}" /><TextBox x:Name="BranchCodeInput" Watermark="Branch code" Text="{Binding BranchCode}" />
             <Button Content="Save branch" Command="{Binding AddBranchCommand}" /><TextBlock Text="{Binding BranchMessage}" TextWrapping="Wrap" Opacity="0.8" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Saved branches" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="150" ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Branch" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="120" /></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="BranchesGrid" Height="150" ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Department.Name}" Width="*" /><DataGridTextColumn Header="Branch" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="120" /></DataGrid.Columns></DataGrid>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Toggle Active" Command="{Binding ToggleBranchActiveCommand}" /><Button Content="Delete" Command="{Binding DeleteBranchCommand}" /></StackPanel>
           </StackPanel>
         </Grid>
@@ -62,12 +62,12 @@
             <TextBlock Text="Department" /><ComboBox ItemsSource="{Binding SemesterDepartmentList}" SelectedItem="{Binding SelectedSemesterDepartment}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
             <TextBlock Text="Branch" /><ComboBox ItemsSource="{Binding SemesterBranchList}" SelectedItem="{Binding SelectedSemesterBranch}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
             <TextBlock Text="Academic year" /><ComboBox ItemsSource="{Binding SemesterYearList}" SelectedItem="{Binding SelectedSemesterYear}"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-            <TextBox Watermark="Semester name (e.g. Semester 1)" Text="{Binding SemesterName}" /><NumericUpDown Minimum="1" Value="{Binding SemesterNumber}" />
+            <TextBox x:Name="SemesterNameInput" Watermark="Semester name (e.g. Semester 1)" Text="{Binding SemesterName}" /><NumericUpDown x:Name="SemesterNumberInput" Minimum="1" Value="{Binding SemesterNumber}" />
             <Button Content="Save semester" Command="{Binding AddSemesterCommand}" /><TextBlock Text="{Binding SemesterMessage}" TextWrapping="Wrap" Opacity="0.8" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="8">
             <TextBlock Text="Saved semesters" FontSize="18" FontWeight="SemiBold" />
-            <DataGrid Height="190" ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}" SelectionMode="Extended" SelectionChanged="SemestersSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Branch.Department.Name}" Width="*" /><DataGridTextColumn Header="Branch" Binding="{Binding Branch.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Academic Year" Binding="{Binding AcademicYear.Name}" Width="*" /><DataGridTemplateColumn Header="Active" Width="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnSemesterActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
+            <DataGrid x:Name="SemestersGrid" Height="190" ItemsSource="{Binding Semesters}" SelectedItem="{Binding SelectedSemester}" SelectionMode="Extended" SelectionChanged="SemestersSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Department" Binding="{Binding Branch.Department.Name}" Width="*" /><DataGridTextColumn Header="Branch" Binding="{Binding Branch.Name}" Width="*" /><DataGridTextColumn Header="Semester" Binding="{Binding Name}" Width="*" /><DataGridTextColumn Header="Academic Year" Binding="{Binding AcademicYear.Name}" Width="*" /><DataGridTemplateColumn Header="Active" Width="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnSemesterActiveClick" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns></DataGrid>
             <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Activate selected" Command="{Binding ActivateSemesterCommand}" /><Button Content="Deactivate selected" Command="{Binding DeactivateSemesterCommand}" /><Button Content="Delete selected" Click="DeleteSemestersClick" /></StackPanel>
           </StackPanel>
         </Grid>
@@ -94,15 +94,15 @@
           <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
             <StackPanel Spacing="8">
               <TextBlock Text="Divisions in this semester" FontWeight="SemiBold" />
-              <DataGrid Height="200" ItemsSource="{Binding StructureDivisions}" SelectedItem="{Binding SelectedStructureDivision}" SelectionMode="Extended" SelectionChanged="DivisionsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Division" Binding="{Binding DisplayName}" Width="*" /></DataGrid.Columns></DataGrid>
-              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="New division name" Text="{Binding StructureNewDivisionName}" /><Button Content="Add division" Command="{Binding AddAcademicDivisionCommand}" /></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="Rename selected division" Text="{Binding DivisionEditName}" /><Button Content="Save name" Command="{Binding SaveAcademicDivisionNameCommand}" /><Button Content="Delete" Click="DeleteDivisionClick" /></StackPanel>
+              <DataGrid x:Name="DivisionsGrid" Height="200" ItemsSource="{Binding StructureDivisions}" SelectedItem="{Binding SelectedStructureDivision}" SelectionMode="Extended" SelectionChanged="DivisionsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Division" Binding="{Binding DisplayName}" Width="*" /></DataGrid.Columns></DataGrid>
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox x:Name="NewDivisionNameInput" Width="220" Watermark="New division name" Text="{Binding StructureNewDivisionName}" /><Button Content="Add division" Command="{Binding AddAcademicDivisionCommand}" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox x:Name="RenameDivisionInput" Width="220" Watermark="Rename selected division" Text="{Binding DivisionEditName}" /><Button Content="Save name" Command="{Binding SaveAcademicDivisionNameCommand}" /><Button Content="Delete" Click="DeleteDivisionClick" /></StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="8">
               <TextBlock Text="{Binding SelectedDivisionBatchSummary}" FontWeight="SemiBold" />
-              <DataGrid Height="200" ItemsSource="{Binding StructureBatches}" SelectedItem="{Binding SelectedStructureBatch}" SelectionMode="Extended" SelectionChanged="BatchesSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Batch" Binding="{Binding DisplayName}" Width="*" /></DataGrid.Columns></DataGrid>
-              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="New batch name" Text="{Binding StructureNewBatchName}" /><Button Content="Add batch" Command="{Binding AddAcademicBatchCommand}" /></StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Width="220" Watermark="Rename selected batch" Text="{Binding BatchEditName}" /><Button Content="Save name" Command="{Binding SaveAcademicBatchNameCommand}" /><Button Content="Delete" Click="DeleteBatchClick" /></StackPanel>
+              <DataGrid x:Name="BatchesGrid" Height="200" ItemsSource="{Binding StructureBatches}" SelectedItem="{Binding SelectedStructureBatch}" SelectionMode="Extended" SelectionChanged="BatchesSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True"><DataGrid.Columns><DataGridTextColumn Header="Batch" Binding="{Binding DisplayName}" Width="*" /></DataGrid.Columns></DataGrid>
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox x:Name="NewBatchNameInput" Width="220" Watermark="New batch name" Text="{Binding StructureNewBatchName}" /><Button Content="Add batch" Command="{Binding AddAcademicBatchCommand}" /></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBox x:Name="RenameBatchInput" Width="220" Watermark="Rename selected batch" Text="{Binding BatchEditName}" /><Button Content="Save name" Command="{Binding SaveAcademicBatchNameCommand}" /><Button Content="Delete" Click="DeleteBatchClick" /></StackPanel>
             </StackPanel>
           </Grid>
           <TextBlock Text="{Binding AcademicStructureMessage}" TextWrapping="Wrap" Opacity="0.85" />

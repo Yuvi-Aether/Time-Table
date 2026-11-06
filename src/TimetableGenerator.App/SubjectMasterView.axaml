@@ -44,7 +44,7 @@
             </DataGrid>
           </Border>
           <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-            <Button Content="Deactivate selected" Command="{Binding DeactivateSelectedCommand}" Padding="12,6" />
+            <Button Content="Deactivate selected" Click="DeactivateSelectedClick" Padding="12,6" />
             <Button Content="Activate selected" Command="{Binding ActivateSelectedCommand}" Padding="12,6" />
             <Button Content="Delete" Command="{Binding DeleteCommand}" Padding="12,6" />
           </StackPanel>
