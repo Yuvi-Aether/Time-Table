@@ -100,6 +100,7 @@ public sealed partial class MainWindowViewModel
                     entry.IsLocked,
                     isConflict,
                     SubjectName: entry.CourseOffering.Subject.Name,
+                    SubjectShortForm: entry.CourseOffering.Subject.ShortForm,
                     SessionType: entry.SessionType,
                     BatchNames: ReadBatchNames(entry.BatchNamesJson),
                     FacultyShortName: entry.FacultyOverride?.ShortName)
@@ -485,7 +486,8 @@ public sealed record MasterTimetableSession(
     string SubjectName = "",
     SessionType SessionType = TimetableGenerator.Core.SessionType.Lecture,
     IReadOnlyList<string>? BatchNames = null,
-    string? FacultyShortName = null)
+    string? FacultyShortName = null,
+    string SubjectShortForm = "")
 {
     public bool DisplayFacultyName { get; init; } = true;
     public string DivisionName { get; init; } = string.Empty;
@@ -505,7 +507,11 @@ public sealed record MasterTimetableSession(
     public bool HasFaculty => DisplayFacultyName && !string.IsNullOrWhiteSpace(FacultyName);
     public string FacultyDisplay => !DisplayFacultyName ? string.Empty : HasFaculty ? $"Faculty: {FacultyName}" : string.Empty;
     public string LabBatchDisplay => string.Join(", ", LabBatchNames.Select(StripBatchPrefix));
-    public string LabSubjectDisplay => string.IsNullOrWhiteSpace(SubjectName) ? SubjectCode : $"{SubjectName} ({SubjectCode})";
+    public string SubjectDisplay => string.IsNullOrWhiteSpace(SubjectShortForm)
+        ? string.IsNullOrWhiteSpace(SubjectName) ? SubjectCode : $"{SubjectName} ({SubjectCode})"
+        : $"{SubjectShortForm.Trim()} ({SubjectCode})";
+    public string LabSubjectDisplay => SubjectDisplay;
+    public string LectureSubjectDisplay => SubjectDisplay;
     public string AcademicContextDisplay => $"{Branch} · Sem {Semester} · {DivisionName}";
     public string FacultyInitials => !DisplayFacultyName ? string.Empty : !HasFaculty
         ? (IsLab ? "N.A." : "Unassigned")
@@ -513,6 +519,13 @@ public sealed record MasterTimetableSession(
     public string LabFacultyDisplay => FacultyInitials;
     public string LabDisplay => string.Join(" - ", new[] { LabBatchDisplay, LabSubjectDisplay, LabFacultyDisplay, RoomName }
         .Where(value => !string.IsNullOrWhiteSpace(value)));
+    public string LectureDisplay => string.Join(" - ", new[]
+    {
+        DisplayAcademicContext ? AcademicContextDisplay : string.Empty,
+        LectureSubjectDisplay,
+        DisplayFacultyName ? FacultyInitials : string.Empty,
+        RoomName
+    }.Where(value => !string.IsNullOrWhiteSpace(value)));
     public string AssignmentContext => $"{Division} · {SubjectCode} — {SubjectName} · {Day} {MasterTimetableLayout.FormatTimeRange(StartTime, EndTime)} · {RoomName}" +
         (IsConflict ? " · Faculty conflict" : string.Empty) + (IsRoomConflict ? " · Room conflict" : string.Empty);
     public string CellNote => IsContinuation ? "Continued" : IsLocked ? "Locked placement" : string.Empty;

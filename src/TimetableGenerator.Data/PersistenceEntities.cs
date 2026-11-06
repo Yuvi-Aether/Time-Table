@@ -71,6 +71,7 @@ public sealed class SubjectEntity
     public Guid Id { get; set; } = Guid.NewGuid();
     public required string Code { get; set; }
     public required string Name { get; set; }
+    public string ShortForm { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
     public Guid? DepartmentId { get; set; }
     public DepartmentEntity? Department { get; set; }
@@ -126,6 +127,8 @@ public sealed class SemesterEntity
     public BranchEntity Branch { get; set; } = null!;
     public Guid AcademicYearId { get; set; }
     public AcademicYearEntity AcademicYear { get; set; } = null!;
+    public DateTime? TermStartDate { get; set; }
+    public DateTime? TermEndDate { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

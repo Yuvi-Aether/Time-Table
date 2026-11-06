@@ -13,12 +13,15 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
     private readonly string _databasePath;
     private string _code = string.Empty;
     private string _name = string.Empty;
+    private string _shortForm = string.Empty;
     private string _officialSemesterNumber = string.Empty;
     private string _lectureHoursPerWeek = "0";
     private string _tutorialHoursPerWeek = "0";
     private string _labHoursPerWeek = "0";
     private string _message = string.Empty;
     private SubjectEntity? _selectedSubject;
+    private bool _updatingShortForm;
+    private bool _shortFormManuallyEdited;
 
     public ObservableCollection<SubjectEntity> Subjects { get; } = [];
     public ObservableCollection<SubjectEntity> SelectedSubjects { get; } = [];
@@ -28,7 +31,26 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
     public ICommand DeleteCommand { get; }
 
     public string Code { get => _code; set => Set(ref _code, value); }
-    public string Name { get => _name; set => Set(ref _name, value); }
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            Set(ref _name, value);
+            if (!_shortFormManuallyEdited && !_updatingShortForm)
+                SetSuggestedShortForm(value);
+        }
+    }
+    public string ShortForm
+    {
+        get => _shortForm;
+        set
+        {
+            Set(ref _shortForm, value);
+            if (!_updatingShortForm)
+                _shortFormManuallyEdited = true;
+        }
+    }
     public string OfficialSemesterNumber { get => _officialSemesterNumber; set => Set(ref _officialSemesterNumber, value); }
     public string LectureHoursPerWeek { get => _lectureHoursPerWeek; set => Set(ref _lectureHoursPerWeek, value); }
     public string TutorialHoursPerWeek { get => _tutorialHoursPerWeek; set => Set(ref _tutorialHoursPerWeek, value); }
@@ -42,8 +64,12 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             Set(ref _selectedSubject, value);
             if (value != null)
             {
+                _updatingShortForm = true;
                 Code = value.Code;
                 Name = value.Name;
+                ShortForm = string.IsNullOrWhiteSpace(value.ShortForm) ? GenerateShortForm(value.Name) : value.ShortForm;
+                _updatingShortForm = false;
+                _shortFormManuallyEdited = !string.IsNullOrWhiteSpace(value.ShortForm);
                 OfficialSemesterNumber = value.OfficialSemesterNumber?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
                 LectureHoursPerWeek = value.LectureHoursPerWeek.ToString(CultureInfo.InvariantCulture);
                 TutorialHoursPerWeek = value.TutorialHoursPerWeek.ToString(CultureInfo.InvariantCulture);
@@ -67,8 +93,16 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
     private void Refresh()
     {
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var subjects = db.Subjects.OrderBy(x => x.Code).ToList();
+        var updatedShortForms = false;
+        foreach (var subject in subjects.Where(x => string.IsNullOrWhiteSpace(x.ShortForm)))
+        {
+            subject.ShortForm = GenerateShortForm(subject.Name);
+            updatedShortForms = true;
+        }
+        if (updatedShortForms) db.SaveChanges();
         Subjects.Clear();
-        foreach (var subject in db.Subjects.AsNoTracking().OrderBy(x => x.Code)) Subjects.Add(subject);
+        foreach (var subject in subjects) Subjects.Add(subject);
     }
 
     private void Save()
@@ -90,6 +124,7 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             return;
         }
         if (int.TryParse(OfficialSemesterNumber, NumberStyles.Integer, CultureInfo.InvariantCulture, out var semesterValue)) semester = semesterValue;
+        var shortForm = string.IsNullOrWhiteSpace(ShortForm) ? GenerateShortForm(Name) : ShortForm.Trim();
 
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var duplicate = db.Subjects.Any(x => x.Code == Code.Trim() && (SelectedSubject == null || x.Id != SelectedSubject.Id));
@@ -99,7 +134,7 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         {
             db.Subjects.Add(new SubjectEntity
             {
-                Code = Code.Trim(), Name = Name.Trim(), IsActive = true,
+                Code = Code.Trim(), Name = Name.Trim(), ShortForm = shortForm, IsActive = true,
                 OfficialSemesterNumber = semester,
                 LectureHoursPerWeek = lectureHours,
                 TutorialHoursPerWeek = tutorialHours,
@@ -112,6 +147,7 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             var subject = db.Subjects.First(x => x.Id == SelectedSubject.Id);
             subject.Code = Code.Trim();
             subject.Name = Name.Trim();
+            subject.ShortForm = shortForm;
             subject.OfficialSemesterNumber = semester;
             subject.LectureHoursPerWeek = lectureHours;
             subject.TutorialHoursPerWeek = tutorialHours;
@@ -119,9 +155,12 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             Message = $"Updated '{Name.Trim()}'.";
         }
         db.SaveChanges();
-        Code = Name = OfficialSemesterNumber = string.Empty;
-        LectureHoursPerWeek = TutorialHoursPerWeek = LabHoursPerWeek = "0";
         SelectedSubject = null;
+        _updatingShortForm = true;
+        _shortFormManuallyEdited = false;
+        Code = Name = ShortForm = OfficialSemesterNumber = string.Empty;
+        _updatingShortForm = false;
+        LectureHoursPerWeek = TutorialHoursPerWeek = LabHoursPerWeek = "0";
         SelectedSubjects.Clear();
         Refresh();
     }
@@ -142,6 +181,39 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             .Select(x => x.SubjectId)
             .ToHashSet();
         return activeSubjects.Where(x => assignedIds.Contains(x.Id)).ToArray();
+    }
+
+    private void SetSuggestedShortForm(string name)
+    {
+        _updatingShortForm = true;
+        ShortForm = GenerateShortForm(name);
+        _updatingShortForm = false;
+    }
+
+    private static string GenerateShortForm(string name)
+    {
+        var ignoredWords = new HashSet<string>(["AND", "FOR", "OF", "THE", "TO"], StringComparer.OrdinalIgnoreCase);
+        var tokens = new List<string>();
+        var token = new System.Text.StringBuilder();
+        foreach (var character in name)
+        {
+            if (char.IsLetterOrDigit(character))
+            {
+                token.Append(character);
+                continue;
+            }
+
+            if (token.Length > 0)
+            {
+                tokens.Add(token.ToString());
+                token.Clear();
+            }
+        }
+        if (token.Length > 0) tokens.Add(token.ToString());
+
+        return string.Concat(tokens
+            .Where(word => !ignoredWords.Contains(word))
+            .Select(word => char.ToUpperInvariant(word[0])));
     }
 
     public void SetSubjectActive(SubjectEntity subjectRow, bool isActive)

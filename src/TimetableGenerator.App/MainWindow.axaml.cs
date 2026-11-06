@@ -17,12 +17,14 @@ public partial class MainWindow : Window
         _current = this;
         var viewModel = new MainWindowViewModel();
         DataContext = viewModel;
+        Opened += OnMainWindowOpened;
         KeyDown += OnMainWindowKeyDown;
         viewModel.DownloadFacultyPreferenceTemplateRequested += async (_, _) => await DownloadFacultyPreferenceTemplateAsync(viewModel);
         viewModel.ImportFacultyPreferencesRequested += async (_, _) => await ImportFacultyPreferencesAsync(viewModel);
         viewModel.ExportFacultyReportRequested += async (_, _) => await ExportFacultyReportAsync(viewModel);
         viewModel.ExportMasterTimetableRequested += async (_, _) => await ExportMasterTimetableAsync(viewModel);
         viewModel.TimetableViewsExportRequested += async (_, _) => await ExportTimetableViewsAsync(viewModel);
+        viewModel.FacultyTimetableExportRequested += async (_, _) => await ExportFacultyTimetableAsync(viewModel);
         viewModel.MasterTimetableChanged += (_, _) => Dispatcher.UIThread.Post(() => PopulateMasterTimetableGrid(viewModel));
         viewModel.IndividualTimetablesChanged += (_, _) => Dispatcher.UIThread.Post(() => PopulateIndividualTimetableGrids(viewModel));
         PopulateMasterTimetableGrid(viewModel);
@@ -33,6 +35,31 @@ public partial class MainWindow : Window
                 viewModel.RefreshFacultyCabinData();
                 viewModel.RefreshMasterTimetable();
             };
+    }
+
+    private async void OnMainWindowOpened(object? sender, EventArgs e)
+    {
+        Opened -= OnMainWindowOpened;
+        try
+        {
+            await EnsureInstituteNameAsync();
+        }
+        catch (Exception exception)
+        {
+            if (DataContext is MainWindowViewModel viewModel)
+                viewModel.ReportFacultyTimetableExportError($"Could not save the institute name: {exception.GetBaseException().Message}");
+        }
+    }
+
+    private async Task<string?> EnsureInstituteNameAsync()
+    {
+        var instituteName = InstituteNameSettings.Load();
+        if (!string.IsNullOrWhiteSpace(instituteName)) return instituteName;
+
+        instituteName = await new InstituteNameSetupDialog().ShowDialog<string?>(this);
+        if (string.IsNullOrWhiteSpace(instituteName)) return null;
+        InstituteNameSettings.Save(instituteName);
+        return instituteName.Trim();
     }
 
     private void OnTimeSlotCellPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -942,14 +969,10 @@ public partial class MainWindow : Window
 
     private static TextBlock CreateLectureSessionText(MasterTimetableSession session)
     {
-        var subjectDisplay = string.IsNullOrWhiteSpace(session.SubjectName)
-            ? session.SubjectCode
-            : $"{session.SubjectName} ({session.SubjectCode})";
-        var facultyDisplay = string.IsNullOrWhiteSpace(session.FacultyName) ? "Unassigned" : session.FacultyName;
         var parts = new List<(string Text, bool IsFaculty)>(4);
         if (session.DisplayAcademicContext) parts.Add((session.AcademicContextDisplay, false));
-        parts.Add((subjectDisplay, false));
-        if (session.DisplayFacultyName) parts.Add((facultyDisplay, session.HasFaculty));
+        parts.Add((session.LectureSubjectDisplay, false));
+        if (session.DisplayFacultyName) parts.Add((session.FacultyInitials, session.HasFaculty));
         parts.Add((session.RoomName, false));
         return CreateHighlightedSessionText(parts);
     }
@@ -1027,18 +1050,42 @@ public partial class MainWindow : Window
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Export class, lab, and faculty timetable views",
-                SuggestedFileName = "Timetable-Views.xlsx",
+                Title = "Export class and lab timetables",
+                SuggestedFileName = "Class-and-Lab-Timetables.xlsx",
                 DefaultExtension = "xlsx",
                 FileTypeChoices = [new FilePickerFileType("Excel workbook") { Patterns = ["*.xlsx"] }]
             });
             if (file == null) return;
             await using var stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(viewModel.CreateTimetableViewsWorkbook());
+            await stream.WriteAsync(viewModel.CreateClassAndLabTimetableWorkbook());
         }
         catch (Exception exception)
         {
-            viewModel.ReportTimetableViewsExportError($"Could not export timetable views: {exception.GetBaseException().Message}");
+            viewModel.ReportTimetableViewsExportError($"Could not export class and lab timetables: {exception.GetBaseException().Message}");
+        }
+    }
+
+    private async Task ExportFacultyTimetableAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            var instituteName = await EnsureInstituteNameAsync();
+            if (string.IsNullOrWhiteSpace(instituteName)) return;
+
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export faculty timetables",
+                SuggestedFileName = "Faculty-Timetables.xlsx",
+                DefaultExtension = "xlsx",
+                FileTypeChoices = [new FilePickerFileType("Excel workbook") { Patterns = ["*.xlsx"] }]
+            });
+            if (file == null) return;
+            await using var stream = await file.OpenWriteAsync();
+            await stream.WriteAsync(viewModel.CreateFacultyTimetableWorkbook(instituteName));
+        }
+        catch (Exception exception)
+        {
+            viewModel.ReportFacultyTimetableExportError($"Could not export faculty timetables: {exception.GetBaseException().Message}");
         }
     }
 
@@ -1050,6 +1097,11 @@ public partial class MainWindow : Window
     private void OnExportTimetableViewsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel) viewModel.RequestTimetableViewsExport();
+    }
+
+    private void OnExportFacultyTimetableClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel) viewModel.RequestFacultyTimetableExport();
     }
 
     public static void OpenRecord(string tabHeader, string controlName, object? record)

@@ -45,6 +45,8 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
     // Semesters
     private string _semesterName = string.Empty;
     private int _semesterNumber = 1;
+    private DateTimeOffset? _semesterStartDate;
+    private DateTimeOffset? _semesterEndDate;
     private string _semesterMessage = string.Empty;
     private BranchEntity? _selectedSemesterBranch;
     private DepartmentEntity? _selectedSemesterDepartment;
@@ -146,11 +148,50 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
 
     public string SemesterName { get => _semesterName; set => Set(ref _semesterName, value); }
     public int SemesterNumber { get => _semesterNumber; set => Set(ref _semesterNumber, value); }
+    public DateTimeOffset? SemesterStartDate { get => _semesterStartDate; set => Set(ref _semesterStartDate, value); }
+    public DateTimeOffset? SemesterEndDate { get => _semesterEndDate; set => Set(ref _semesterEndDate, value); }
     public string SemesterMessage { get => _semesterMessage; set => Set(ref _semesterMessage, value); }
+    public bool IsEditingSemester => SelectedSemester is not null;
+    public string SemesterSaveButtonText => IsEditingSemester ? "Update selected semester" : "Save semester";
     public DepartmentEntity? SelectedSemesterDepartment { get => _selectedSemesterDepartment; set { Set(ref _selectedSemesterDepartment, value); LoadBranchesForDepartment(SemesterBranchList, value); SelectedSemesterBranch = null; } }
     public BranchEntity? SelectedSemesterBranch { get => _selectedSemesterBranch; set => Set(ref _selectedSemesterBranch, value); }
     public AcademicYearEntity? SelectedSemesterYear { get => _selectedSemesterYear; set => Set(ref _selectedSemesterYear, value); }
-    public SemesterEntity? SelectedSemester { get => _selectedSemester; set => Set(ref _selectedSemester, value); }
+    public SemesterEntity? SelectedSemester
+    {
+        get => _selectedSemester;
+        set
+        {
+            Set(ref _selectedSemester, value);
+            Notify(nameof(IsEditingSemester));
+            Notify(nameof(SemesterSaveButtonText));
+            if (value is null)
+            {
+                SemesterName = string.Empty;
+                SemesterNumber = 1;
+                SemesterStartDate = null;
+                SemesterEndDate = null;
+                SelectedSemesterDepartment = null;
+                SelectedSemesterBranch = null;
+                SelectedSemesterYear = null;
+                return;
+            }
+
+            SemesterName = value.Name;
+            SemesterNumber = value.Number;
+            SelectedSemesterDepartment = value.Branch.Department;
+            SelectedSemesterBranch = SemesterBranchList.FirstOrDefault(x => x.Id == value.BranchId);
+            SelectedSemesterYear = SemesterYearList.FirstOrDefault(x => x.Id == value.AcademicYearId);
+            SemesterStartDate = value.TermStartDate is { } start
+                ? new DateTimeOffset(DateTime.SpecifyKind(start, DateTimeKind.Unspecified))
+                : null;
+            SemesterEndDate = value.TermEndDate is { } end
+                ? new DateTimeOffset(DateTime.SpecifyKind(end, DateTimeKind.Unspecified))
+                : null;
+            SemesterMessage = value.TermStartDate is null || value.TermEndDate is null
+                ? $"Editing '{value.Name}'. Enter both term dates, then update this semester."
+                : $"Editing '{value.Name}'. Make changes and update this semester.";
+        }
+    }
 
     public string SectionName { get => _sectionName; set => Set(ref _sectionName, value); }
     public string SectionMessage { get => _sectionMessage; set => Set(ref _sectionMessage, value); }
@@ -305,7 +346,9 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
         Semesters.Clear();
         foreach (var sem in db.Semesters.AsNoTracking().Include(x => x.Branch).ThenInclude(x => x.Department).Include(x => x.AcademicYear).OrderBy(x => x.Name))
             Semesters.Add(sem);
-        if (selectedSemesterId.HasValue) SelectedSemester = Semesters.FirstOrDefault(x => x.Id == selectedSemesterId.Value);
+        SelectedSemester = selectedSemesterId.HasValue
+            ? Semesters.FirstOrDefault(x => x.Id == selectedSemesterId.Value)
+            : null;
 
         SectionSemesterList.Clear();
 
@@ -828,28 +871,77 @@ public sealed class AcademicStructureViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (SelectedSemesterBranch == null || SelectedSemesterYear == null)
+        if (SelectedSemesterDepartment == null || SelectedSemesterBranch == null || SelectedSemesterYear == null)
         {
             SemesterMessage = "Select a department, branch, and academic year for the semester.";
             return;
         }
 
+        if (SemesterStartDate is null || SemesterEndDate is null)
+        {
+            SemesterMessage = "Term start and end dates are required.";
+            return;
+        }
+
+        if (SemesterStartDate.Value.Date > SemesterEndDate.Value.Date)
+        {
+            SemesterMessage = "Term end date must be on or after the start date.";
+            return;
+        }
+
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        if (SelectedSemester is not null)
+        {
+            var semester = db.Semesters.FirstOrDefault(x => x.Id == SelectedSemester.Id);
+            if (semester is null)
+            {
+                SemesterMessage = "The selected semester is no longer available.";
+                ClearSemesterEdit();
+                RefreshAllLists();
+                return;
+            }
+
+            semester.Name = SemesterName.Trim();
+            semester.Number = SemesterNumber;
+            semester.BranchId = SelectedSemesterBranch.Id;
+            semester.AcademicYearId = SelectedSemesterYear.Id;
+            semester.TermStartDate = SemesterStartDate.Value.Date;
+            semester.TermEndDate = SemesterEndDate.Value.Date;
+            db.SaveChanges();
+            var updatedId = semester.Id;
+            RefreshAllLists();
+            SelectedSemester = Semesters.FirstOrDefault(x => x.Id == updatedId);
+            SemesterMessage = $"Updated '{SemesterName}'.";
+            return;
+        }
+
+        var newName = SemesterName.Trim();
         db.Semesters.Add(new SemesterEntity
         {
-            Name = SemesterName.Trim(),
+            Name = newName,
             Number = SemesterNumber,
             BranchId = SelectedSemesterBranch.Id,
             AcademicYearId = SelectedSemesterYear.Id,
+            TermStartDate = SemesterStartDate.Value.Date,
+            TermEndDate = SemesterEndDate.Value.Date,
             IsActive = true
         });
         db.SaveChanges();
-        SemesterMessage = $"Added '{SemesterName}'.";
-        SemesterName = string.Empty;
-        SemesterNumber = 1;
-        SelectedSemesterBranch = null;
-        SelectedSemesterYear = null;
+        ClearSemesterEdit();
         RefreshAllLists();
+        SemesterMessage = $"Added '{newName}'.";
+    }
+
+    public void SelectSemesterForEditing(SemesterEntity? semester)
+    {
+        SelectedSemester = semester;
+    }
+
+    public void ClearSemesterEdit()
+    {
+        SelectedSemester = null;
+        SelectedSemesters.Clear();
+        SemesterMessage = "Ready to add a semester.";
     }
 
     private void ToggleSemesterActive()

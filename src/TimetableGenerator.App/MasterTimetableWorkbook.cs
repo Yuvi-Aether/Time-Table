@@ -66,7 +66,7 @@ public static class MasterTimetableWorkbook
                 var endRow = rowNumber + span - 1;
                 var cellRange = sheet.Range(rowNumber, column, endRow, column);
                 var sessions = cell.Sessions
-                    .DistinctBy(x => (x.SessionType, x.SubjectCode, x.SubjectName, x.RoomName, x.FacultyName, x.FacultyShortName, x.IsContinuation, x.BatchLabel))
+                    .DistinctBy(x => (x.SessionType, x.SubjectCode, x.SubjectName, x.SubjectShortForm, x.RoomName, x.FacultyName, x.FacultyShortName, x.IsContinuation, x.BatchLabel))
                     .Select(FormatSession);
                 sheet.Cell(rowNumber, column).Value = string.Join("\n\n", sessions);
                 if (cell.HasConflict) cellRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#FDE2E2");
@@ -82,7 +82,7 @@ public static class MasterTimetableWorkbook
             var contentLines = line.Cells.Select(cell =>
             {
                 var cellSessions = cell.Sessions
-                    .DistinctBy(x => (x.SessionType, x.SubjectCode, x.SubjectName, x.RoomName, x.FacultyName, x.FacultyShortName, x.IsContinuation, x.BatchLabel))
+                    .DistinctBy(x => (x.SessionType, x.SubjectCode, x.SubjectName, x.SubjectShortForm, x.RoomName, x.FacultyName, x.FacultyShortName, x.IsContinuation, x.BatchLabel))
                     .ToList();
                 return cellSessions.Sum(x => 1 + (string.IsNullOrWhiteSpace(x.SubjectName) ? 0 : 1) + 1 + (x.HasFaculty ? 1 : 0) + (x.HasLabBatchNames ? 1 : 0))
                     + Math.Max(0, cellSessions.Count - 1);
@@ -156,12 +156,6 @@ public static class MasterTimetableWorkbook
         if (session.IsLab)
             return $"{session.LabDisplay}{(session.IsContinuation ? " (continued)" : string.Empty)}";
 
-        return string.Join("\n", new[]
-        {
-            $"{session.SubjectCode}{(session.IsContinuation ? " (continued)" : string.Empty)}",
-            session.SubjectName,
-            session.RoomName,
-            session.FacultyDisplay
-        }.Where(value => !string.IsNullOrWhiteSpace(value)));
+        return $"{session.LectureDisplay}{(session.IsContinuation ? " (continued)" : string.Empty)}";
     }
 }

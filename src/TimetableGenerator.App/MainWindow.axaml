@@ -53,7 +53,7 @@
                 </ComboBox>
                 <Button Grid.Column="2" Content="Refresh from master" Command="{Binding RefreshClassTimetableCommand}" Padding="12,7" />
                 <Button Grid.Column="3" Content="Back to top" Tag="ClassTimetableScrollViewer" Click="OnTimetableViewTopClick" Padding="12,7" />
-                <Button Grid.Column="4" Content="Export all views" Click="OnExportTimetableViewsClick" Padding="12,7" />
+                <Button Grid.Column="4" Content="Export class &amp; lab workbook" Click="OnExportTimetableViewsClick" Padding="12,7" />
               </Grid>
               <TextBlock Grid.Row="1" Text="{Binding ClassTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
               <ScrollViewer x:Name="ClassTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -70,7 +70,7 @@
                 </ComboBox>
                 <Button Grid.Column="2" Content="Refresh from master" Command="{Binding RefreshLabTimetableCommand}" Padding="12,7" />
                 <Button Grid.Column="3" Content="Back to top" Tag="LabTimetableScrollViewer" Click="OnTimetableViewTopClick" Padding="12,7" />
-                <Button Grid.Column="4" Content="Export all views" Click="OnExportTimetableViewsClick" Padding="12,7" />
+                <Button Grid.Column="4" Content="Export class &amp; lab workbook" Click="OnExportTimetableViewsClick" Padding="12,7" />
               </Grid>
               <TextBlock Grid.Row="1" Text="{Binding LabTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
               <ScrollViewer x:Name="LabTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -87,7 +87,7 @@
                 </ComboBox>
                 <Button Grid.Column="2" Content="Refresh from master" Command="{Binding RefreshFacultyTimetableCommand}" Padding="12,7" />
                 <Button Grid.Column="3" Content="Back to top" Tag="FacultyTimetableScrollViewer" Click="OnTimetableViewTopClick" Padding="12,7" />
-                <Button Grid.Column="4" Content="Export all views" Click="OnExportTimetableViewsClick" Padding="12,7" />
+                <Button Grid.Column="4" Content="Export faculty workbook" Click="OnExportFacultyTimetableClick" Padding="12,7" />
               </Grid>
               <TextBlock Grid.Row="1" Text="{Binding FacultyTimetableMessage}" Opacity="0.8" TextWrapping="Wrap" />
               <ScrollViewer x:Name="FacultyTimetableScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">

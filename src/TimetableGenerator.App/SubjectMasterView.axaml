@@ -10,13 +10,15 @@
           <TextBox Text="{Binding Code}" Watermark="e.g. BE03000081" MinWidth="220" />
           <TextBlock Text="Subject name" />
           <TextBox Text="{Binding Name}" Watermark="e.g. Data Structures" MinWidth="220" />
+          <TextBlock Text="Subject short form" />
+          <TextBox Text="{Binding ShortForm}" Watermark="Auto initials; edit if needed" MinWidth="220" />
           <TextBlock Text="Official semester" />
           <TextBox Text="{Binding OfficialSemesterNumber}" Watermark="e.g. 3 (leave blank if unknown)" MinWidth="220" />
-          <TextBlock Text="Weekly lecture / tutorial / practical hours" />
+          <TextBlock Text="Weekly hours per subject" />
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-            <TextBox Text="{Binding LectureHoursPerWeek}" Watermark="L" />
-            <TextBox Grid.Column="1" Text="{Binding TutorialHoursPerWeek}" Watermark="T" />
-            <TextBox Grid.Column="2" Text="{Binding LabHoursPerWeek}" Watermark="P" />
+            <TextBox Text="{Binding LectureHoursPerWeek}" Watermark="Lecture" />
+            <TextBox Grid.Column="1" Text="{Binding TutorialHoursPerWeek}" Watermark="Tutorial" />
+            <TextBox Grid.Column="2" Text="{Binding LabHoursPerWeek}" Watermark="Practical" />
           </Grid>
           <Button Content="Save subject" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8" Foreground="{DynamicResource SystemAccentColor}" />
@@ -31,10 +33,11 @@
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="160" />
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
-                <DataGridTextColumn Header="Sem" Binding="{Binding OfficialSemesterNumber}" Width="60" />
-                <DataGridTextColumn Header="L" Binding="{Binding LectureHoursPerWeek}" Width="45" />
-                <DataGridTextColumn Header="T" Binding="{Binding TutorialHoursPerWeek}" Width="45" />
-                <DataGridTextColumn Header="P" Binding="{Binding LabHoursPerWeek}" Width="45" />
+                <DataGridTextColumn Header="Short form" Binding="{Binding ShortForm}" Width="105" />
+                <DataGridTextColumn Header="Semester" Binding="{Binding OfficialSemesterNumber}" Width="76" />
+                <DataGridTextColumn Header="Lecture / wk" Binding="{Binding LectureHoursPerWeek}" Width="92" />
+                <DataGridTextColumn Header="Tutorial / wk" Binding="{Binding TutorialHoursPerWeek}" Width="98" />
+                <DataGridTextColumn Header="Practical / wk" Binding="{Binding LabHoursPerWeek}" Width="102" />
                 <DataGridTemplateColumn Header="Active" Width="80">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate><CheckBox IsChecked="{Binding IsActive, Mode=OneWay}" HorizontalAlignment="Center" Click="OnSubjectActiveClick" /></DataTemplate>

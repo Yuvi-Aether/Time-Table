@@ -85,7 +85,7 @@ public partial class AcademicStructureView : UserControl
             "AcademicYearNameInput" => vm.AddAcademicYearCommand,
             "DepartmentNameInput" or "DepartmentCodeInput" => vm.AddDepartmentCommand,
             "BranchNameInput" or "BranchCodeInput" => vm.AddBranchCommand,
-            "SemesterNameInput" or "SemesterNumberInput" => vm.AddSemesterCommand,
+            "SemesterNameInput" or "SemesterNumberInput" or "SemesterDepartmentInput" or "SemesterBranchInput" or "SemesterYearInput" or "SemesterStartDateInput" or "SemesterEndDateInput" => vm.AddSemesterCommand,
             "NewDivisionNameInput" => vm.AddAcademicDivisionCommand,
             "RenameDivisionInput" => vm.SaveAcademicDivisionNameCommand,
             "NewBatchNameInput" => vm.AddAcademicBatchCommand,
@@ -100,7 +100,21 @@ public partial class AcademicStructureView : UserControl
     private void SemestersSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (sender is DataGrid grid && DataContext is AcademicStructureViewModel vm)
+        {
             vm.SetSelectedSemesters(grid.SelectedItems.OfType<TimetableGenerator.Data.SemesterEntity>());
+            vm.SelectSemesterForEditing(grid.SelectedItem as TimetableGenerator.Data.SemesterEntity);
+        }
+    }
+
+    private void NewSemesterClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not AcademicStructureViewModel vm) return;
+        if (this.FindControl<DataGrid>("SemestersGrid") is { } grid)
+        {
+            grid.SelectedItems.Clear();
+            grid.SelectedItem = null;
+        }
+        vm.ClearSemesterEdit();
     }
 
     private void OnAcademicYearActiveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
