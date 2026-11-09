@@ -1,4 +1,4 @@
-# Master Timetable Generator
+# Time Table
 
 An offline cross-platform desktop MVP for building conflict-free college timetables. It uses Avalonia for the desktop shell and Google OR-Tools CP-SAT for scheduling.
 

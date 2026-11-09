@@ -5,9 +5,12 @@
 TestResults/
 **/TestResults/
 
-# Repository-local build and verification artifacts
+# Generated build and release outputs
 /artifacts/
 **/artifacts/
+
+# Local installer build tools
+/packaging/windows/
 coverage/
 **/coverage/
 *.coverage
