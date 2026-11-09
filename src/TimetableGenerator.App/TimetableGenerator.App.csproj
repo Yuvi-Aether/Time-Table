@@ -9,19 +9,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="Resources\FacultyTimetableTemplate.xlsx">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
     <PackageReference Include="ClosedXML" Version="0.105.0" />
     <ProjectReference Include="..\TimetableGenerator.Core\TimetableGenerator.Core.csproj" />
     <ProjectReference Include="..\TimetableGenerator.Solver\TimetableGenerator.Solver.csproj" />
     <ProjectReference Include="..\TimetableGenerator.Data\TimetableGenerator.Data.csproj" />
 
-    <PackageReference Include="Avalonia" Version="11.3.4" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.4" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.4" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.4" />
+    <PackageReference Include="Avalonia" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
   </ItemGroup>
 
 </Project>
