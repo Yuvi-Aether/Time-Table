@@ -292,7 +292,71 @@
       <TabItem Header="Assignments"><local:CourseAssignmentsView x:Name="CourseAssignmentsTabView" /></TabItem>
       <TabItem Header="Rooms &amp; Labs"><local:RoomLabsView x:Name="RoomsLabsTabView" /></TabItem>
       <TabItem Header="Room Map"><local:RoomAllocationPreferencesView /></TabItem>
-      <TabItem Header="Help"><ScrollViewer Margin="18"><StackPanel Spacing="16" MaxWidth="850"><TextBlock Text="Fill these items in this order" FontSize="24" FontWeight="SemiBold" /><TextBlock Text="You do not create a timetable separately for each faculty member. You enter all college data once; the generator creates one master timetable and prevents clashes between everyone." TextWrapping="Wrap" /><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="1. Faculty (teachers)" FontWeight="SemiBold" /><TextBlock Text="Employee code: a short unique ID, e.g. F-101. Name: teacher’s name. Minimum/Target/Maximum hours: weekly teaching limits. If unsure, start with minimum 0, target 12–18, maximum 18–24." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="2. Sections (student groups)" FontWeight="SemiBold" /><TextBlock Text="A section is one class group, such as CSE-A, CSE-B, BCA-1. " TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="3. Rooms and labs" FontWeight="SemiBold" /><TextBlock Text="Enter room name and type. Enter capacity only for faculty cabins. Mark computer/electronics rooms as labs. A lab course will only be placed in a matching lab." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="4. Subjects and course offerings" FontWeight="SemiBold" /><TextBlock Text="A subject is Data Structures or Mathematics. A course offering connects one subject + one section + one teacher. Lecture hours are normal weekly classes; lab hours are practical classes. Example: CS301 + CSE-A + Dr Ada + 3 lecture hours + 2 lab hours." TextWrapping="Wrap" /></StackPanel></Border><Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}"><StackPanel Spacing="4"><TextBlock Text="5. Working periods and availability" FontWeight="SemiBold" /><TextBlock Text="Create Monday–Friday and each daily teaching period, e.g. P1 09:00–10:00. Mark a teacher, room, or section unavailable only when it really cannot be used." TextWrapping="Wrap" /></StackPanel></Border></StackPanel></ScrollViewer></TabItem>
+      <TabItem Header="Help">
+        <ScrollViewer Margin="18" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14" MaxWidth="850">
+            <TextBlock Text="Create your first timetable" FontSize="26" FontWeight="SemiBold" />
+            <TextBlock Text="Set up your college once, then generate one timetable for all classes, rooms, and faculty. Use the tabs named in these steps." TextWrapping="Wrap" Opacity="0.8" />
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="1. Structure - create your classes" FontWeight="SemiBold" />
+                <TextBlock Text="Add an academic year, department, branch, and semester. In Divisions &amp; Student Batches, select them in order, then create divisions and batches. A division is a class group; batches split it for lab sessions." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="2. Rooms &amp; Labs - add teaching spaces" FontWeight="SemiBold" />
+                <TextBlock Text="Add your classrooms and labs. Add faculty cabins too, because each faculty member needs a cabin. Mark lab rooms as labs and choose a preferred department only if useful." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="3. Faculty - add instructors" FontWeight="SemiBold" />
+                <TextBlock Text="Enter each faculty ID and name, choose their cabin, and set minimum, target, and maximum weekly hours. Ranked subject preferences are optional; use Download Excel template and Upload Excel workbook to fill them in." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="4. Subjects - enter courses and weekly hours" FontWeight="SemiBold" />
+                <TextBlock Text="Create each subject once with its code, name, and weekly lecture, tutorial, and lab hours. These hours tell the scheduler how often the subject should meet." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="5. Curriculum - choose subjects for each semester" FontWeight="SemiBold" />
+                <TextBlock Text="Select a department, branch, and semester. Add the subjects that belong to that semester." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="6. Assignments - choose faculty for courses" FontWeight="SemiBold" />
+                <TextBlock Text="Select a branch and semester. Choose a main and alternate instructor for each subject, then save assignments. Subjects with zero weekly hours are informational and won’t appear in the timetable." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="14" CornerRadius="8" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="7. Time Slots - set the week" FontWeight="SemiBold" />
+                <TextBlock Text="Set your working days and teaching periods, then save. To keep a subject at a certain time or block a period, choose a branch or faculty, select a day cell, set the rule details, and save the rule. Rules are optional." TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Padding="16" CornerRadius="8" BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="1">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Ready? Generate and review" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="Choose Generate master timetable at the top of the window. Review the master schedule, then open Timetable Views for an individual class, lab, or faculty schedule. Faculty Load shows weekly teaching hours. Use the Export buttons to save Excel workbooks." TextWrapping="Wrap" />
+                <TextBlock Text="Tip: select a scheduled session to assign or clear faculty. Use edit mode or Ctrl+Y to change its day, time, or room. Red cells indicate a conflict to review." TextWrapping="Wrap" Opacity="0.8" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
     </TabControl>
   </Grid>
 </Window>

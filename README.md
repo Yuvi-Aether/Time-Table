@@ -1,22 +1,21 @@
 # Time Table
 
-An offline cross-platform desktop MVP for building conflict-free college timetables. It uses Avalonia for the desktop shell and Google OR-Tools CP-SAT for scheduling.
+A desktop application for building and managing college timetables. The app uses Avalonia for its interface, Google OR-Tools CP-SAT for scheduling, and SQLite for local project data.
 
-## What works now
+## Features
 
-- A runnable Windows/macOS Avalonia desktop app.
-- Deterministic demo timetable generation.
-- Subject, section, day, configured time-slot, and compatible-room allocation with section/room conflict checks, availability, room-type, and session-duration rules.
-- The solver assigns qualified faculty where availability and weekly workload allow; unassigned sessions remain schedulable, and faculty can still be changed or cleared from a timetable cell. Overlapping manual assignments highlight every affected cell.
-- A division-oriented master timetable with subject-and-room cells and Excel export based on the supplied reference layout.
-- Lab sessions use compatible labs and consecutive periods.
-- Soft preference/avoid period scoring.
-- Independent post-solve validator and xUnit tests.
-- SQLite/Entity Framework Core project-data layer with academic hierarchy, rooms, periods, course offerings, availability, and database integrity rules.
+- **Academic setup:** Manage academic years, departments, branches, semesters, divisions, batches, subjects, curriculum mappings, course assignments, rooms, labs, and faculty.
+- **Configurable schedules:** Set working days and teaching periods, then define subject, faculty, class, and no-teaching time-slot rules. Record availability for faculty, sections, and rooms.
+- **Timetable generation:** Generate a division-oriented master timetable with room and faculty allocations. The solver accounts for section and room conflicts, room compatibility, session duration, lab blocks and batches, faculty qualifications and preferences, availability, workload limits, and locked placements.
+- **Review and edit:** Inspect class, lab-room, and faculty timetables; review faculty workload by session type; edit a scheduled session's time and room; and assign or clear faculty in a timetable cell. Conflict highlighting helps identify overlapping assignments.
+- **Regeneration controls:** Lock timetable entries to preserve their subject, section, room, and time placement during generation. Faculty assignments may be updated during a new solve.
+- **Excel tools:** Export the master timetable, class and lab timetables, and faculty timetable or workload reports. Download a faculty-preference template and import ranked subject preferences from a workbook.
+- **Local data:** Store academic setup and timetable entries in a SQLite database in the user's application-data folder. Existing databases are backed up before supported schema upgrades.
+- **Validation:** Check generated schedules with an independent validator. The solution also includes xUnit tests for scheduling, persistence, and application workflows.
 
-## Run it
+## Getting started
 
-Install the .NET 10 SDK, then from this folder:
+Install the .NET 10 SDK. From the repository folder, run:
 
 ```powershell
 dotnet restore TimetableGenerator.sln
@@ -24,13 +23,20 @@ dotnet test TimetableGenerator.sln
 dotnet run --project src/TimetableGenerator.App
 ```
 
-Click **Generate master timetable**. The solver assigns faculty where possible. Select a scheduled cell to change or remove an assignment.
+On first launch, enter your institute name. Then use the setup tabs to add academic structure, faculty, subjects and curriculum, course assignments, rooms and labs, and working periods. Review availability and time-slot rules, then choose **Generate master timetable**. Use the **Timetable Views** and **Faculty Load** tabs to review the result and export workbooks.
 
-## Next implementation milestones
+## Keyboard shortcuts
 
-1. Replace the demo factory with CRUD-backed academic data screens.
-2. Add a first EF Core migration and migrate existing projects safely.
-3. Add locked-candidate restrictions and regenerate-remaining workflow.
-4. Add CSV import/export, reports, and project backup/restore.
+- `Ctrl+S` — save the selected item where saving is available
+- `Delete` — delete the selected item where deletion is available
+- `Ctrl+PageUp` / `Ctrl+PageDown` — switch tabs
+- `Ctrl+Y` — edit a selected timetable session's time and room
 
-See [architecture](docs/architecture.md) and [solver model](docs/solver.md) for the current design.
+## Project layout
+
+- `src/TimetableGenerator.Core` — timetable domain and independent validation
+- `src/TimetableGenerator.Solver` — CP-SAT scheduling model
+- `src/TimetableGenerator.Data` — SQLite persistence and timetable data services
+- `src/TimetableGenerator.App` — Avalonia desktop application and Excel workflows
+- `tests/TimetableGenerator.Solver.Tests` — solver, data, and workflow tests
+- `docs/architecture.md` and `docs/solver.md` — design notes and scheduling rules
