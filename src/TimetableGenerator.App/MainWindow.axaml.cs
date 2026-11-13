@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using System.ComponentModel;
 using TimetableGenerator.Data;
 
 namespace TimetableGenerator.App;
@@ -11,14 +12,21 @@ namespace TimetableGenerator.App;
 public partial class MainWindow : Window
 {
     private static MainWindow? _current;
+    private readonly DispatcherTimer _timetableDetailsTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private StackPanel? _masterTimetableDetails;
+
     public MainWindow()
     {
         InitializeComponent();
         _current = this;
+        _masterTimetableDetails = this.FindControl<StackPanel>("MasterTimetableDetails");
+        _timetableDetailsTimer.Tick += OnTimetableDetailsTimerTick;
         var viewModel = new MainWindowViewModel();
         DataContext = viewModel;
+        Closed += (_, _) => _timetableDetailsTimer.Stop();
         Opened += OnMainWindowOpened;
         KeyDown += OnMainWindowKeyDown;
+        viewModel.PropertyChanged += OnMainViewModelPropertyChanged;
         viewModel.DownloadFacultyPreferenceTemplateRequested += async (_, _) => await DownloadFacultyPreferenceTemplateAsync(viewModel);
         viewModel.ImportFacultyPreferencesRequested += async (_, _) => await ImportFacultyPreferencesAsync(viewModel);
         viewModel.ExportFacultyReportRequested += async (_, _) => await ExportFacultyReportAsync(viewModel);
@@ -49,6 +57,30 @@ public partial class MainWindow : Window
             if (DataContext is MainWindowViewModel viewModel)
                 viewModel.ReportFacultyTimetableExportError($"Could not save the institute name: {exception.GetBaseException().Message}");
         }
+
+        ShowTimetableDetailsBriefly();
+    }
+
+    private void OnMainViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainWindowViewModel.Status) or nameof(MainWindowViewModel.Summary))
+            Dispatcher.UIThread.Post(ShowTimetableDetailsBriefly);
+    }
+
+    private void OnTimetableDetailsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ShowTimetableDetailsBriefly();
+
+    private void ShowTimetableDetailsBriefly()
+    {
+        _masterTimetableDetails?.IsVisible = true;
+        _timetableDetailsTimer.Stop();
+        _timetableDetailsTimer.Start();
+    }
+
+    private void OnTimetableDetailsTimerTick(object? sender, EventArgs e)
+    {
+        _timetableDetailsTimer.Stop();
+        if (_masterTimetableDetails is not null)
+            _masterTimetableDetails.IsVisible = false;
     }
 
     private async Task<string?> EnsureInstituteNameAsync()
@@ -1072,6 +1104,7 @@ public partial class MainWindow : Window
             var instituteName = await EnsureInstituteNameAsync();
             if (string.IsNullOrWhiteSpace(instituteName)) return;
 
+            var workbookBytes = viewModel.CreateFacultyTimetableWorkbook(instituteName);
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = "Export faculty timetables",
@@ -1081,11 +1114,13 @@ public partial class MainWindow : Window
             });
             if (file == null) return;
             await using var stream = await file.OpenWriteAsync();
-            await stream.WriteAsync(viewModel.CreateFacultyTimetableWorkbook(instituteName));
+            await stream.WriteAsync(workbookBytes);
         }
         catch (Exception exception)
         {
-            viewModel.ReportFacultyTimetableExportError($"Could not export faculty timetables: {exception.GetBaseException().Message}");
+            var message = $"Could not export faculty timetables: {exception.GetBaseException().Message}";
+            viewModel.ReportFacultyTimetableExportError(message);
+            viewModel.ReportFacultyLoadExportError(message);
         }
     }
 
@@ -1220,17 +1255,25 @@ public partial class MainWindow : Window
         // the cabin ItemsSource during one of those child selection operations
         // invalidates Avalonia's in-flight selection model.
         if (sender is not TabControl tabs || !ReferenceEquals(e.Source, tabs)) return;
+        if (tabs.SelectedItem is not TabItem selectedTab) return;
 
-        if (tabs.SelectedItem is TabItem selectedTab
-            && string.Equals(selectedTab.Header?.ToString(), "Faculty", StringComparison.Ordinal)
+        var selectedHeader = selectedTab.Header switch
+        {
+            string header => header,
+            TextBlock headerText => headerText.Text,
+            _ => null
+        };
+
+        if (ReferenceEquals(tabs, MainTabs) && string.Equals(selectedHeader, "Master timetable", StringComparison.Ordinal))
+            ShowTimetableDetailsBriefly();
+
+        if (string.Equals(selectedHeader, "Faculty", StringComparison.Ordinal)
             && DataContext is MainWindowViewModel viewModel)
             viewModel.RefreshFacultyCabinData();
-        if (tabs.SelectedItem is TabItem dashboardTab
-            && string.Equals(dashboardTab.Header?.ToString(), "Dashboard", StringComparison.Ordinal)
+        if (string.Equals(selectedHeader, "Dashboard", StringComparison.Ordinal)
             && _current?.FindControl<DashboardView>("DashboardTabView")?.DataContext is DashboardViewModel dashboard)
             dashboard.Refresh();
-        if (tabs.SelectedItem is TabItem assignmentsTab
-            && string.Equals(assignmentsTab.Header?.ToString(), "Course Assignments", StringComparison.Ordinal)
+        if (string.Equals(selectedHeader, "Assignments", StringComparison.Ordinal)
             && _current?.FindControl<CourseAssignmentsView>("CourseAssignmentsTabView") is { } assignments)
             assignments.Refresh();
     }

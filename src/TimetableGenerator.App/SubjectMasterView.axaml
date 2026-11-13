@@ -28,7 +28,7 @@
             <TextBlock Text="Subjects" FontSize="22" FontWeight="SemiBold" />
             <TextBlock Text="Select one subject to edit or delete. Use Ctrl or Shift to select several subjects for activation changes." Opacity="0.75" TextWrapping="Wrap" />
           </StackPanel>
-          <Border Grid.Row="1" Height="360" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+          <Border Grid.Row="1" Height="500" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
             <DataGrid x:Name="SubjectsGrid" ItemsSource="{Binding Subjects}" SelectedItem="{Binding SelectedSubject}" SelectionMode="Extended" SelectionChanged="OnSubjectsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="All">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="160" />

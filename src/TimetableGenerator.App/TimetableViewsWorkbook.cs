@@ -12,10 +12,9 @@ public static class TimetableViewsWorkbook
         IReadOnlyList<FacultyTimetableReportSchedule> schedules)
     {
         var templatePath = Path.Combine(AppContext.BaseDirectory, "Resources", "FacultyTimetableTemplate.xlsx");
-        if (!File.Exists(templatePath))
-            throw new FileNotFoundException("The faculty timetable template could not be found.", templatePath);
-
-        using var workbook = new XLWorkbook(templatePath);
+        using var workbook = File.Exists(templatePath)
+            ? new XLWorkbook(templatePath)
+            : CreateFacultyTimetableTemplate();
         var usedSheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var templateSheet = workbook.Worksheets.First();
         var facultySheets = new List<IXLWorksheet>(schedules.Count);
@@ -38,11 +37,111 @@ public static class TimetableViewsWorkbook
             var sheet = facultySheets[index];
             var schedule = schedules[index];
             WriteFacultyTimetableSheet(sheet, instituteName, currentTerm, schedule);
+            ClearFacultyTimetableColors(sheet);
         }
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    private static XLWorkbook CreateFacultyTimetableTemplate()
+    {
+        var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Faculty Template");
+
+        sheet.Range("F5:M5").Merge();
+        sheet.Range("F6:M6").Merge();
+        sheet.Range("F7:M7").Merge();
+        sheet.Range("F8:G10").Merge();
+
+        sheet.Cell("F5").Value = "Institute Name";
+        sheet.Cell("F6").Value = "Department / Branch";
+        sheet.Cell("F7").Value = "Faculty Name";
+        sheet.Cell("F8").Value = "TERM";
+        sheet.Cell("G11").Value = "TIME";
+
+        var title = sheet.Range("F5:M5");
+        title.Style.Font.Bold = true;
+        title.Style.Font.FontSize = 16;
+        title.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        title.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        title.Style.Alignment.WrapText = true;
+        sheet.Row(5).Height = 32;
+
+        var metadata = sheet.Range("F6:M10");
+        metadata.Style.Font.Bold = true;
+        metadata.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        metadata.Style.Alignment.WrapText = true;
+        metadata.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        metadata.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+        sheet.Range("H8:M8").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        sheet.Range("H8:M8").Style.Font.Bold = true;
+        sheet.Range("H9:M9").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        sheet.Row(8).Height = 24;
+        sheet.Row(9).Height = 30;
+
+        var timetableHeader = sheet.Range("F11:M11");
+        timetableHeader.Style.Font.Bold = true;
+        timetableHeader.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        timetableHeader.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        timetableHeader.Style.Alignment.WrapText = true;
+        timetableHeader.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        timetableHeader.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        sheet.Row(11).Height = 24;
+
+        var timetable = sheet.Range("F12:M17");
+        timetable.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        timetable.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        timetable.Style.Alignment.WrapText = true;
+        timetable.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        timetable.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        for (var row = 12; row <= 17; row++)
+            sheet.Row(row).Height = 42;
+
+        sheet.Cell("G19").Value = "subject";
+        sheet.Cell("H19").Value = "theory Load";
+        sheet.Cell("I19").Value = "Practical Load";
+        sheet.Cell("J19").Value = "Tutorial Load";
+        sheet.Cell("K19").Value = "Total";
+        var workloadHeader = sheet.Range("F19:K19");
+        workloadHeader.Style.Font.Bold = true;
+        workloadHeader.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        workloadHeader.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        workloadHeader.Style.Alignment.WrapText = true;
+        workloadHeader.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        workloadHeader.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        sheet.Row(19).Height = 32;
+
+        var workload = sheet.Range("F20:K24");
+        workload.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        workload.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        workload.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        for (var row = 20; row <= 24; row++)
+            sheet.Row(row).Height = 22;
+        workload.Style.Alignment.WrapText = true;
+        sheet.Range("F24:K24").Style.Font.Bold = true;
+
+        sheet.Column(6).Width = 10;
+        sheet.Column(7).Width = 24;
+        for (var column = 8; column <= 13; column++)
+            sheet.Column(column).Width = 18;
+        sheet.PageSetup.PageOrientation = XLPageOrientation.Landscape;
+        sheet.PageSetup.FitToPages(1, 0);
+        sheet.PageSetup.PagesWide = 1;
+        sheet.PageSetup.PrintAreas.Add(5, 6, 24, 13);
+
+        return workbook;
+    }
+
+    private static void ClearFacultyTimetableColors(IXLWorksheet sheet)
+    {
+        var usedRange = sheet.RangeUsed();
+        if (usedRange is null) return;
+
+        usedRange.Style.Fill.PatternType = XLFillPatternValues.None;
+        usedRange.Style.Font.FontColor = XLColor.Black;
     }
 
     public static byte[] GenerateClassAndLabTimetables(

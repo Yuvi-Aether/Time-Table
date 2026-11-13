@@ -1,16 +1,53 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="using:TimetableGenerator.App" x:Class="TimetableGenerator.App.MainWindow" Width="1180" Height="760" MinWidth="900" MinHeight="600" WindowState="Maximized" Title="Time Table">
-  <Grid RowDefinitions="Auto,*" Margin="12">
-    <Border Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" CornerRadius="10" Padding="16"><Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="5"><TextBlock Text="Time Table" FontSize="28" FontWeight="SemiBold" /><TextBlock Text="One timetable for every class and room. Assign faculty after generation." Opacity="0.8" /><TextBlock Text="Shortcuts: Ctrl+S save · Delete selected item · Ctrl+PageUp/PageDown switch tabs (save/delete where available)" Opacity="0.75" FontSize="12" /></StackPanel><Button Grid.Column="1" Content="Generate master timetable" Command="{Binding GenerateCommand}" Padding="18,10" VerticalAlignment="Center" /></Grid></Border>
-    <TabControl x:Name="MainTabs" Grid.Row="1" Margin="0,10,0,0" SelectedIndex="0" SelectionChanged="OnTabSelectionChanged">
-      <TabItem Header="Dashboard"><local:DashboardView x:Name="DashboardTabView" /></TabItem>
-      <TabItem Header="Master timetable">
-        <Grid RowDefinitions="Auto,*" Margin="12">
+  <Window.Styles>
+    <Style Selector="TabControl#MainTabs &gt; TabItem">
+      <Setter Property="Padding" Value="8,4" />
+    </Style>
+  </Window.Styles>
+  <Grid Margin="8">
+    <TabControl x:Name="MainTabs" SelectedIndex="0" SelectionChanged="OnTabSelectionChanged">
+      <TabControl.Template>
+        <ControlTemplate>
+          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Background="{TemplateBinding Background}" HorizontalAlignment="{TemplateBinding HorizontalAlignment}" VerticalAlignment="{TemplateBinding VerticalAlignment}">
+            <DockPanel>
+              <Grid ColumnDefinitions="*,Auto" DockPanel.Dock="{TemplateBinding TabStripPlacement}">
+                <ItemsPresenter Name="PART_ItemsPresenter" Grid.Column="0" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                <Button Grid.Column="1" Content="Generate master timetable" Command="{Binding GenerateCommand}" Margin="12,0,8,2" Padding="14,7" VerticalAlignment="Center" />
+              </Grid>
+              <ContentPresenter Name="PART_SelectedContentHost" Margin="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Content="{TemplateBinding SelectedContent}" ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+            </DockPanel>
+          </Border>
+        </ControlTemplate>
+      </TabControl.Template>
+      <TabItem><TabItem.Header><TextBlock Text="Dashboard" FontSize="16" FontWeight="Bold"/></TabItem.Header><local:DashboardView x:Name="DashboardTabView" /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Master timetable" FontSize="16" FontWeight="Bold"/></TabItem.Header>
+        <Grid RowDefinitions="Auto,*" Margin="8">
           <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">
-              <TextBlock Text="{Binding Status}" FontSize="18" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding Summary}" Opacity="0.8" TextWrapping="Wrap" />
-              <TextBlock Text="Click a scheduled cell to assign faculty. Red cells mark faculty or room conflicts. Press Ctrl+Y to edit a session’s time and room." Opacity="0.8" TextWrapping="Wrap" />
-              <TextBlock Text="EDIT MODE: click a session to change its day, time, and room." Foreground="#7C3AED" FontWeight="SemiBold" IsVisible="{Binding IsTimetableEditMode}" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="{Binding Status}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Click="OnTimetableDetailsClick" Padding="5" MinWidth="30" MinHeight="30" Background="Transparent" BorderThickness="0" VerticalAlignment="Center">
+                  <ToolTip.Tip>
+                    <Border Background="#1E293B" CornerRadius="6" Padding="12" MaxWidth="480">
+                      <StackPanel Spacing="5">
+                        <TextBlock Text="{Binding Status}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Summary}" Foreground="White" TextWrapping="Wrap" />
+                        <TextBlock Text="Click a scheduled cell to assign faculty. Red cells mark faculty or room conflicts. Press Ctrl+Y to edit a session’s time and room." Foreground="#E2E8F0" TextWrapping="Wrap" />
+                        <TextBlock Text="EDIT MODE: click a session to change its day, time, and room." Foreground="#C4B5FD" FontWeight="SemiBold" IsVisible="{Binding IsTimetableEditMode}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border>
+                  </ToolTip.Tip>
+                  <Grid Width="20" Height="20">
+                    <Path Data="M12 4 C7 4 3.5 7.2 1.5 12 C3.5 16.8 7 20 12 20 C17 20 20.5 16.8 22.5 12 C20.5 7.2 17 4 12 4 Z" Fill="#CBD5E1" Stretch="Fill" />
+                    <Ellipse Width="7" Height="7" Fill="#1F4E78" />
+                  </Grid>
+                </Button>
+              </StackPanel>
+              <StackPanel x:Name="MasterTimetableDetails" Spacing="4">
+                <TextBlock Text="{Binding Summary}" Opacity="0.8" TextWrapping="Wrap" />
+                <TextBlock Text="Click a scheduled cell to assign faculty. Red cells mark faculty or room conflicts. Press Ctrl+Y to edit a session’s time and room." Opacity="0.8" TextWrapping="Wrap" />
+                <TextBlock Text="EDIT MODE: click a session to change its day, time, and room." Foreground="#7C3AED" FontWeight="SemiBold" IsVisible="{Binding IsTimetableEditMode}" />
+              </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
               <TextBlock Text="Solve limit (minutes)" FontSize="12" Opacity="0.8" />
@@ -26,7 +63,7 @@
               <TextBlock Text="Generate a timetable to fill this grid. If the solver reaches its time limit, choose a longer limit above or review the scheduling constraints." Foreground="#475569" TextWrapping="Wrap" MaxWidth="620" TextAlignment="Center" HorizontalAlignment="Center" />
             </StackPanel>
           </Border>
-          <ScrollViewer Grid.Row="1" IsVisible="{Binding HasScheduledSessions}" Margin="0,14,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <ScrollViewer Grid.Row="1" IsVisible="{Binding HasScheduledSessions}" Margin="0,8,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="0">
               <StackPanel Orientation="Horizontal">
                 <Border Width="100" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8"><TextBlock Text="DAY" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" /></Border>
@@ -41,7 +78,7 @@
           </ScrollViewer>
         </Grid>
       </TabItem>
-      <TabItem Header="Timetable Views">
+      <TabItem><TabItem.Header><TextBlock Text="Timetable Views" FontSize="16" FontWeight="Bold"/></TabItem.Header>
         <Grid Margin="4">
           <TabControl>
           <TabItem Header="Class timetable">
@@ -112,7 +149,7 @@
           </TabControl>
         </Grid>
       </TabItem>
-      <TabItem Header="Time Slots">
+      <TabItem><TabItem.Header><TextBlock Text="Time Slots" FontSize="16" FontWeight="Bold" /></TabItem.Header>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Margin="18" Spacing="14">
             <StackPanel Spacing="4">
@@ -213,7 +250,7 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-      <TabItem Header="Faculty">
+      <TabItem><TabItem.Header><TextBlock Text="Faculty" FontSize="16" FontWeight="Bold" /></TabItem.Header>
         <Grid Margin="18" ColumnDefinitions="340,*" ColumnSpacing="20">
           <Border Padding="18" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}" VerticalAlignment="Top">
             <StackPanel Spacing="9">
@@ -243,11 +280,11 @@
                 <DataGridTextColumn Header="Faculty name" Binding="{Binding Name}" Width="180" />
                 <DataGridTextColumn Header="Short name" Binding="{Binding ShortName}" Width="100" />
                 <DataGridTextColumn Header="Cabin" Binding="{Binding DesignatedCabin}" Width="90" />
-                <DataGridTextColumn Header="Preference 1 — Subject" Binding="{Binding Preference1}" Width="210" />
-                <DataGridTextColumn Header="Preference 2 — Subject" Binding="{Binding Preference2}" Width="210" />
-                <DataGridTextColumn Header="Preference 3 — Subject" Binding="{Binding Preference3}" Width="210" />
-                <DataGridTextColumn Header="Preference 4 — Subject" Binding="{Binding Preference4}" Width="210" />
-                <DataGridTextColumn Header="Preference 5 — Subject" Binding="{Binding Preference5}" Width="210" />
+                <DataGridTextColumn Header="Preference 1 - Subject" Binding="{Binding Preference1}" Width="210" />
+                <DataGridTextColumn Header="Preference 2 - Subject" Binding="{Binding Preference2}" Width="210" />
+                <DataGridTextColumn Header="Preference 3 - Subject" Binding="{Binding Preference3}" Width="210" />
+                <DataGridTextColumn Header="Preference 4 - Subject" Binding="{Binding Preference4}" Width="210" />
+                <DataGridTextColumn Header="Preference 5 - Subject" Binding="{Binding Preference5}" Width="210" />
                 <DataGridTextColumn Header="Min hours" Binding="{Binding MinimumWeeklyHours}" Width="90" />
                 <DataGridTextColumn Header="Target hours" Binding="{Binding TargetWeeklyHours}" Width="95" />
                 <DataGridTextColumn Header="Max hours" Binding="{Binding MaximumWeeklyHours}" Width="90" />
@@ -258,7 +295,7 @@
           </Grid>
         </Grid>
       </TabItem>
-      <TabItem Header="Faculty Load">
+      <TabItem><TabItem.Header><TextBlock Text="Faculty Load" FontSize="16" FontWeight="Bold" /></TabItem.Header>
         <Grid RowDefinitions="Auto,Auto,*" Margin="18" RowSpacing="12">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="4">
@@ -267,32 +304,32 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <Button Content="Refresh load" Command="{Binding RefreshFacultyLoadCommand}" Padding="12,7" />
-              <Button Content="Export preferences + load" Command="{Binding ExportFacultyReportCommand}" Padding="12,7" />
+              <Button Content="Export faculty timetables" Click="OnExportFacultyTimetableClick" Padding="12,7" />
             </StackPanel>
           </Grid>
           <TextBlock Grid.Row="1" Text="{Binding FacultyLoadMessage}" TextWrapping="Wrap" Opacity="0.8" />
           <DataGrid Grid.Row="2" ItemsSource="{Binding FacultyLoadRows}" IsReadOnly="True" AutoGenerateColumns="False" GridLinesVisibility="Horizontal" HorizontalAlignment="Stretch">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Faculty ID" Binding="{Binding EmployeeCode}" Width="110" />
-              <DataGridTextColumn Header="Faculty name" Binding="{Binding FacultyName}" Width="180" />
-              <DataGridTextColumn Header="Lecture hours" Binding="{Binding LectureHours}" Width="105" />
-              <DataGridTextColumn Header="Lab hours" Binding="{Binding LabHours}" Width="90" />
-              <DataGridTextColumn Header="Tutorial hours" Binding="{Binding TutorialHours}" Width="110" />
-              <DataGridTextColumn Header="Total load" Binding="{Binding TotalHours}" Width="95" />
-              <DataGridTextColumn Header="Target" Binding="{Binding TargetWeeklyHours}" Width="90" />
-              <DataGridTextColumn Header="Maximum" Binding="{Binding MaximumWeeklyHours}" Width="95" />
+              <DataGridTextColumn Header="Faculty name" Binding="{Binding FacultyName}" Width="*" />
+              <DataGridTextColumn Header="Lecture hours" Binding="{Binding LectureHours}" Width="150" />
+              <DataGridTextColumn Header="Lab hours" Binding="{Binding LabHours}" Width="150" />
+              <DataGridTextColumn Header="Tutorial hours" Binding="{Binding TutorialHours}" Width="160" />
+              <DataGridTextColumn Header="Total load" Binding="{Binding TotalHours}" Width="100" />
+              <DataGridTextColumn Header="Target" Binding="{Binding TargetWeeklyHours}" Width="120" />
+              <DataGridTextColumn Header="Maximum" Binding="{Binding MaximumWeeklyHours}" Width="120" />
               <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
             </DataGrid.Columns>
           </DataGrid>
         </Grid>
       </TabItem>
-      <TabItem Header="Structure"><local:AcademicStructureView x:Name="AcademicStructureTabView" /></TabItem>
-      <TabItem Header="Subjects"><local:SubjectMasterView /></TabItem>
-      <TabItem Header="Curriculum"><local:ProgramSemesterSubjectView /></TabItem>
-      <TabItem Header="Assignments"><local:CourseAssignmentsView x:Name="CourseAssignmentsTabView" /></TabItem>
-      <TabItem Header="Rooms &amp; Labs"><local:RoomLabsView x:Name="RoomsLabsTabView" /></TabItem>
-      <TabItem Header="Room Map"><local:RoomAllocationPreferencesView /></TabItem>
-      <TabItem Header="Help">
+      <TabItem><TabItem.Header><TextBlock Text="Structure" FontSize="16" FontWeight="Bold" /></TabItem.Header><local:AcademicStructureView x:Name="AcademicStructureTabView" /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Subjects" FontSize="16" FontWeight="Bold" /></TabItem.Header><local:SubjectMasterView /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Curriculum" FontSize="16" FontWeight="Bold" /></TabItem.Header><local:ProgramSemesterSubjectView /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Assignments" FontSize="16" FontWeight="Bold" /></TabItem.Header><local:CourseAssignmentsView x:Name="CourseAssignmentsTabView" /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Rooms &amp; Labs" FontSize="16" FontWeight="Bold" /></TabItem.Header><local:RoomLabsView x:Name="RoomsLabsTabView" /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Map" FontSize="16" FontWeight="Bold" /></TabItem.Header><local:RoomAllocationPreferencesView /></TabItem>
+      <TabItem><TabItem.Header><TextBlock Text="Help" FontSize="16" FontWeight="Bold" /></TabItem.Header>
         <ScrollViewer Margin="18" VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="14" MaxWidth="850">
             <TextBlock Text="Create your first timetable" FontSize="26" FontWeight="SemiBold" />
