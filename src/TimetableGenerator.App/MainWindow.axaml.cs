@@ -844,7 +844,7 @@ public partial class MainWindow : Window
     {
         var grid = new Grid { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
         for (var column = 0; column < dataColumnCount; column++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(dataColumnWidth) });
         var gridRowByDataRow = new int[rows.Count];
@@ -889,14 +889,15 @@ public partial class MainWindow : Window
 
         for (var row = 0; row < rows.Count; row++)
         {
+            var isBreakRow = !rows[row].TimeSlot.Contains(" · ", StringComparison.Ordinal);
             var timeSpan = timeRowSpans[row];
             if (timeSpan != 0)
             {
                 var timeBorder = new Border
                 {
                     MinHeight = 72,
-                    Background = ParseBrush("#EAF0F8"),
-                    BorderBrush = ParseBrush("#CBD5E1"),
+                    Background = ParseBrush(isBreakRow ? "#DCE8F8" : "#EAF0F8"),
+                    BorderBrush = ParseBrush(isBreakRow ? "#9BB7E2" : "#CBD5E1"),
                     BorderThickness = new Avalonia.Thickness(1),
                     Padding = new Avalonia.Thickness(8),
                     Child = new TextBlock
@@ -904,7 +905,8 @@ public partial class MainWindow : Window
                         Text = timeSpan > 1
                             ? MasterTimetableLayout.CombineTimeSlots(rows[row].TimeSlot, rows[row + timeSpan - 1].TimeSlot)
                             : rows[row].TimeSlot,
-                        Foreground = ParseBrush("#334155"),
+                        Foreground = ParseBrush(isBreakRow ? "#1F4E78" : "#334155"),
+                        FontWeight = isBreakRow ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.Normal,
                         FontSize = 12,
                         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap
@@ -928,8 +930,8 @@ public partial class MainWindow : Window
                 var cellBorder = new Border
                 {
                     MinHeight = 72,
-                    Background = cell.Background,
-                    BorderBrush = cell.BorderBrush,
+                    Background = isBreakRow ? ParseBrush("#DCE8F8") : cell.Background,
+                    BorderBrush = isBreakRow ? ParseBrush("#9BB7E2") : cell.BorderBrush,
                     BorderThickness = new Avalonia.Thickness(1),
                     Padding = new Avalonia.Thickness(4),
                     Child = sessionsPanel

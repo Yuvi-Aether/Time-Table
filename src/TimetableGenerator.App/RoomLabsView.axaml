@@ -25,7 +25,7 @@
           <TextBlock Text="Physical spaces" FontSize="22" FontWeight="SemiBold" />
         <TextBlock Text="Select a record to edit it, or toggle whether it is active." Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
         </StackPanel>
-        <Border Grid.Row="1" Height="360" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+        <Border Grid.Row="1" Height="600" Margin="0,12,0,0">
           <DataGrid x:Name="RoomsGrid" ItemsSource="{Binding Rooms}" SelectedItem="{Binding SelectedRoom}" SelectionMode="Single" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Room/Space No." Binding="{Binding Name}" Width="*" />

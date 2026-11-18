@@ -67,7 +67,7 @@
             <StackPanel Spacing="0">
               <StackPanel Orientation="Horizontal">
                 <Border Width="100" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8"><TextBlock Text="DAY" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" /></Border>
-                <Border Width="145" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8"><TextBlock Text="TIME" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" /></Border>
+                <Border Width="130" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8"><TextBlock Text="TIME" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" /></Border>
                 <ItemsControl ItemsSource="{Binding DivisionHeaders}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate><DataTemplate><Border Width="145" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="6"><TextBlock Text="{Binding}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" /></Border></DataTemplate></ItemsControl.ItemTemplate>
