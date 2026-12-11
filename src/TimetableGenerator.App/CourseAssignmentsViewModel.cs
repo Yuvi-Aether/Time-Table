@@ -157,7 +157,8 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
         var sectionIds = Sections.Select(x => x.Id).ToHashSet();
         var subjectIds = subjects.Select(x => x.Id).ToHashSet();
         var offerings = db.CourseOfferings.AsNoTracking()
-            .Where(x => sectionIds.Contains(x.SectionId) && subjectIds.Contains(x.SubjectId))
+            .Where(x => x.AcademicYearId == SelectedSemester.AcademicYearId &&
+                sectionIds.Contains(x.SectionId) && subjectIds.Contains(x.SubjectId))
             .ToList()
             .GroupBy(x => x.SubjectId)
             .ToDictionary(x => x.Key, x => x.ToList());
@@ -225,6 +226,7 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
         try
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            using var transaction = db.Database.BeginTransaction();
             var toSave = Assignments.Where(x => x.TotalHours > 0).ToList();
             if (toSave.Count == 0) { Message = "There are no subjects with scheduled weekly hours in this semester."; return; }
             var subjectIds = toSave.Select(x => x.SubjectId).ToHashSet();
@@ -235,9 +237,19 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
                 LoadAssignments();
                 return;
             }
+            var mappedSubjectIds = db.ProgramSemesterSubjects
+                .Where(mapping => mapping.BranchId == SelectedBranch.Id && mapping.SemesterId == SelectedSemester.Id)
+                .Select(mapping => mapping.SubjectId).ToHashSet();
+            if (subjectIds.Any(id => !mappedSubjectIds.Contains(id)))
+            {
+                LoadAssignments();
+                Message = "Curriculum subjects changed. Review the reloaded assignments before saving.";
+                return;
+            }
             var sectionIds = Sections.Select(x => x.Id).ToHashSet();
             var existing = db.CourseOfferings
-                .Where(x => sectionIds.Contains(x.SectionId) && subjectIds.Contains(x.SubjectId))
+                .Where(x => x.AcademicYearId == SelectedSemester.AcademicYearId &&
+                    sectionIds.Contains(x.SectionId) && subjectIds.Contains(x.SubjectId))
                 .ToList()
                 .GroupBy(x => (x.SubjectId, x.SectionId))
                 .ToDictionary(x => x.Key, x => x.ToList());
@@ -295,6 +307,7 @@ public sealed class CourseAssignmentsViewModel : INotifyPropertyChanged
             }
 
             db.SaveChanges();
+            transaction.Commit();
             LoadAssignments();
             Message = $"Saved {toSave.Count * Sections.Count} co-taught course offering(s) across all {Sections.Count} section(s) in {SelectedSemester.Name}. Both faculty members will teach every session." +
                       (ActiveRoomCount == 0 ? " Add active classrooms/labs before generating the timetable." : string.Empty);

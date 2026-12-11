@@ -19,9 +19,11 @@ public sealed class MasterTimetableWorkbookTests
             SubjectName: "Database Systems Lab", SessionType: TimetableGenerator.Core.SessionType.Lab,
             BatchNames: ["A1"], FacultyShortName: "NDG");
         var mondayFirst = new MasterTimetableLine("Monday", "1 · 09:00–10:00", [new MasterTimetableCell("CE1A", [session])]);
-        var mondaySecond = new MasterTimetableLine("Monday", "2 · 10:00–11:00", [new MasterTimetableCell("CE1A", [labSession])]);
+        var mondaySecond = new MasterTimetableLine("Monday", "2 · 11:00–12:00", [new MasterTimetableCell("CE1A", [labSession])]);
 
-        using var stream = new MemoryStream(MasterTimetableWorkbook.Generate(["CE1A"], [mondayFirst, mondaySecond]));
+        using var stream = new MemoryStream(MasterTimetableWorkbook.Generate(["CE1A"], [mondayFirst, mondaySecond],
+            [new FacultyLoadRow("F1", "Prof. Patel", 1, 0, 0, 18, 24, true),
+             new FacultyLoadRow("F2", "Nisha Desai Gohil", 0, 1, 0, 18, 24, true)]));
         using var workbook = new XLWorkbook(stream);
         var sheet = workbook.Worksheet("Master");
 
@@ -33,10 +35,14 @@ public sealed class MasterTimetableWorkbookTests
         Assert.Contains("DBMS", sheet.Cell(5, 3).GetString());
         Assert.Contains("Database Systems", sheet.Cell(5, 3).GetString());
         Assert.Contains("Room 201", sheet.Cell(5, 3).GetString());
-        Assert.Contains("Faculty: Prof. Patel", sheet.Cell(5, 3).GetString());
+        Assert.Contains("Database Systems (DBMS) - P - Room 201", sheet.Cell(5, 3).GetString());
         Assert.Contains("A1 - Database Systems Lab (DBMSL) - NDG - Lab 1", sheet.Cell(6, 3).GetString());
         Assert.DoesNotContain("Nisha Desai Gohil", sheet.Cell(6, 3).GetString());
-        Assert.Contains("Prof. Patel", string.Join(" ", sheet.CellsUsed().Select(x => x.GetString())));
+        var facultyLoad = workbook.Worksheet("Faculty Load");
+        Assert.Equal("Prof. Patel", facultyLoad.Cell(2, 2).GetString());
+        Assert.Equal("Nisha Desai Gohil", facultyLoad.Cell(3, 2).GetString());
+        Assert.Equal(1, facultyLoad.Cell(2, 3).GetValue<int>());
+        Assert.Equal(1, facultyLoad.Cell(3, 4).GetValue<int>());
         Assert.Contains(sheet.MergedRanges, x => x.RangeAddress.FirstAddress.RowNumber == 1 && x.RangeAddress.FirstAddress.ColumnNumber == 1 && x.RangeAddress.LastAddress.ColumnNumber == 3);
         Assert.Contains(sheet.MergedRanges, x => x.RangeAddress.FirstAddress.RowNumber == 5 && x.RangeAddress.LastAddress.RowNumber == 6);
         Assert.Equal(XLPageOrientation.Landscape, sheet.PageSetup.PageOrientation);

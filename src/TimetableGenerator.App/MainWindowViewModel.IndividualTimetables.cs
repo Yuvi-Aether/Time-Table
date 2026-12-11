@@ -72,14 +72,18 @@ public sealed partial class MainWindowViewModel
     public byte[] CreateClassAndLabTimetableWorkbook()
     {
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var entries = LoadActiveTimetableEntries(db);
+        var entries = LoadIndividualTimetableEntries(db);
         var periods = LoadPeriods(db);
-        var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
-        var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
+        var (facultyConflicts, roomConflicts) = LoadIndividualTimetableConflicts(db);
+        var archived = SelectedTimetableAcademicYear?.IsActive == false;
 
-        var classOptions = db.CourseOfferings.AsNoTracking()
-            .Where(x => x.IsActive && x.Subject.IsActive && x.Section.IsActive &&
-                        x.Section.Semester.IsActive && x.Section.Semester.Branch.IsActive)
+        var offerings = TimetableOfferings(db);
+        if (archived)
+        {
+            var savedSections = entries.Select(x => x.CourseOffering.SectionId).Distinct().ToArray();
+            offerings = offerings.Where(x => savedSections.Contains(x.SectionId));
+        }
+        var classOptions = offerings
             .Select(x => new
             {
                 x.SectionId,
@@ -105,8 +109,15 @@ public sealed partial class MainWindowViewModel
                 periods, facultyConflicts, roomConflicts))).ToList();
 
         var labEntries = entries.Where(x => x.SessionType == SessionType.Lab).ToList();
-        var labRooms = db.Rooms.AsNoTracking().Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Lab)
-            .Include(x => x.Building).ToList()
+        var rooms = db.Rooms.AsNoTracking();
+        if (archived)
+        {
+            var savedLabs = labEntries.Select(x => x.RoomId).Distinct().ToArray();
+            rooms = rooms.Where(x => savedLabs.Contains(x.Id));
+        }
+        else
+            rooms = rooms.Where(x => x.IsActive && x.SpaceType == PhysicalSpaceType.Lab);
+        var labRooms = rooms.Include(x => x.Building).ToList()
             .OrderBy(x => x.Building.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -123,24 +134,25 @@ public sealed partial class MainWindowViewModel
 
     public byte[] CreateFacultyTimetableWorkbook(string instituteName)
     {
+        var year = SelectedTimetableAcademicYear
+            ?? throw new InvalidOperationException("Select an academic year before exporting faculty timetables.");
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var entries = LoadActiveTimetableEntries(db);
+        var entries = LoadIndividualTimetableEntries(db);
         var periods = LoadPeriods(db);
-        var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
-        var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
-        var activeTerms = db.AcademicYears.AsNoTracking().Where(x => x.IsActive)
-            .OrderBy(x => x.Name).Select(x => x.Name).ToList();
-        if (activeTerms.Count == 0)
-            throw new InvalidOperationException("Set an academic year as active in Structure before exporting faculty timetables.");
-
-        var activeSemesters = db.Semesters.AsNoTracking()
-            .Where(x => x.IsActive && x.AcademicYear.IsActive && x.Branch.IsActive)
+        var (facultyConflicts, roomConflicts) = LoadIndividualTimetableConflicts(db);
+        var semesters = db.Semesters.AsNoTracking().Where(x => x.AcademicYearId == year.Id);
+        if (year.IsActive)
+            semesters = semesters.Where(x => x.IsActive && x.Branch.IsActive);
+        else
+        {
+            var savedSemesters = entries.Select(x => x.CourseOffering.Section.SemesterId).Distinct().ToArray();
+            semesters = semesters.Where(x => savedSemesters.Contains(x.Id));
+        }
+        var reportSemesters = semesters
             .Include(x => x.Branch)
-            .Include(x => x.AcademicYear)
             .ToList()
             .OrderBy(x => x.Branch.Code, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(x => x.Number)
-            .ThenBy(x => x.AcademicYear.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(x => new FacultyTimetableSemester(
                 x.Branch.Code,
                 x.Name,
@@ -149,17 +161,19 @@ public sealed partial class MainWindowViewModel
                 x.TermEndDate))
             .ToList();
 
-        var faculty = db.Faculty.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.EmployeeCode).ToList();
+        var facultyQuery = IndividualTimetableFaculty(db, entries);
+        if (year.IsActive) facultyQuery = facultyQuery.Where(x => x.IsActive);
+        var faculty = facultyQuery.OrderBy(x => x.EmployeeCode).ToList();
         if (faculty.Count == 0)
-            throw new InvalidOperationException("There are no active faculty members to export.");
+            throw new InvalidOperationException(year.IsActive
+                ? "There are no active faculty members to export."
+                : "There are no saved faculty assignments for this academic year.");
 
         var reportPeriods = periods.Where(x => !x.IsBreak)
-            .GroupBy(x => x.Day, StringComparer.OrdinalIgnoreCase)
-            .SelectMany(day => day.OrderBy(x => x.PeriodNumber)
-                .Select((period, index) => new FacultyTimetableTimePeriod(index + 1, period.StartTime, period.EndTime)))
-            .GroupBy(x => x.Number)
-            .Select(group => group.First())
-            .OrderBy(x => x.Number)
+            .Select(period => (period.StartTime, period.EndTime))
+            .Distinct()
+            .OrderBy(period => period.StartTime).ThenBy(period => period.EndTime)
+            .Select((period, index) => new FacultyTimetableTimePeriod(index + 1, period.StartTime, period.EndTime))
             .ToList();
 
         var schedules = faculty.Select(member =>
@@ -180,7 +194,7 @@ public sealed partial class MainWindowViewModel
             return new FacultyTimetableReportSchedule(
                 member.Name,
                 string.Join(", ", departmentsAndBranches),
-                activeSemesters,
+                reportSemesters,
                 reportPeriods,
                 BuildTimetableRows(assigned, member.Name, periods, facultyConflicts, roomConflicts, facultyTimetableView: true),
                 BuildFacultyTimetableWorkload(assigned));
@@ -188,7 +202,7 @@ public sealed partial class MainWindowViewModel
 
         return TimetableViewsWorkbook.GenerateFacultyTimetable(
             instituteName,
-            string.Join(", ", activeTerms),
+            year.Name,
             schedules);
     }
 
@@ -210,7 +224,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            var entries = LoadActiveTimetableEntries(db);
+            var entries = LoadIndividualTimetableEntries(db);
             var selectedId = SelectedClassTimetableOption?.Id;
             ClassTimetableOptions.Clear();
             foreach (var group in entries.GroupBy(x => x.CourseOffering.SectionId)
@@ -226,8 +240,7 @@ public sealed partial class MainWindowViewModel
             }
             SelectedClassTimetableOption = ClassTimetableOptions.FirstOrDefault(x => x.Id == selectedId) ?? ClassTimetableOptions.FirstOrDefault();
             var periods = LoadPeriods(db);
-            var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
-            var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
+            var (facultyConflicts, roomConflicts) = LoadIndividualTimetableConflicts(db);
             var filtered = SelectedClassTimetableOption is null
                 ? []
                 : entries.Where(x => x.CourseOffering.SectionId == SelectedClassTimetableOption.Id).ToList();
@@ -251,7 +264,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            var entries = LoadActiveTimetableEntries(db).Where(x => x.SessionType == SessionType.Lab).ToList();
+            var entries = LoadIndividualTimetableEntries(db).Where(x => x.SessionType == SessionType.Lab).ToList();
             var selectedId = SelectedLabTimetableOption?.Id;
             LabTimetableOptions.Clear();
             foreach (var group in entries.GroupBy(x => x.RoomId).OrderBy(x => x.First().Room.Building.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -262,8 +275,7 @@ public sealed partial class MainWindowViewModel
             }
             SelectedLabTimetableOption = LabTimetableOptions.FirstOrDefault(x => x.Id == selectedId) ?? LabTimetableOptions.FirstOrDefault();
             var periods = LoadPeriods(db);
-            var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
-            var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
+            var (facultyConflicts, roomConflicts) = LoadIndividualTimetableConflicts(db);
             var filtered = SelectedLabTimetableOption is null
                 ? []
                 : entries.Where(x => x.RoomId == SelectedLabTimetableOption.Id).ToList();
@@ -287,15 +299,14 @@ public sealed partial class MainWindowViewModel
         try
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            var entries = LoadActiveTimetableEntries(db);
+            var entries = LoadIndividualTimetableEntries(db);
             var selectedId = SelectedFacultyTimetableOption?.Id;
             FacultyTimetableOptions.Clear();
-            foreach (var faculty in db.Faculty.AsNoTracking().OrderBy(x => x.EmployeeCode).ToList())
+            foreach (var faculty in IndividualTimetableFaculty(db, entries).OrderBy(x => x.EmployeeCode).ToList())
                 FacultyTimetableOptions.Add(new TimetableViewOption(faculty.Id, $"{faculty.EmployeeCode} · {faculty.Name}"));
             SelectedFacultyTimetableOption = FacultyTimetableOptions.FirstOrDefault(x => x.Id == selectedId) ?? FacultyTimetableOptions.FirstOrDefault();
             var periods = LoadPeriods(db);
-            var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
-            var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
+            var (facultyConflicts, roomConflicts) = LoadIndividualTimetableConflicts(db);
             var filtered = SelectedFacultyTimetableOption is null
                 ? []
                 : entries.Where(x => x.FacultyOverrideId == SelectedFacultyTimetableOption.Id).ToList();
@@ -359,17 +370,34 @@ public sealed partial class MainWindowViewModel
         return rows;
     }
 
-    private static List<TimetableEntryEntity> LoadActiveTimetableEntries(AppDbContext db) => db.TimetableEntries.AsNoTracking()
-        .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive &&
-                    x.CourseOffering.Section.Semester.IsActive && x.CourseOffering.Section.Semester.AcademicYear.IsActive &&
-                    x.CourseOffering.Section.Semester.Branch.IsActive)
+    private List<TimetableEntryEntity> LoadIndividualTimetableEntries(AppDbContext db) => TimetableEntriesForSelectedYear(db)
         .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
-        .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.AcademicYear)
         .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch).ThenInclude(x => x.Department)
         .Include(x => x.Room).ThenInclude(x => x.Building)
         .Include(x => x.StartTimePeriod)
         .Include(x => x.FacultyOverride)
         .ToList();
+
+    private IQueryable<FacultyEntity> IndividualTimetableFaculty(AppDbContext db, IReadOnlyList<TimetableEntryEntity> entries)
+    {
+        var faculty = db.Faculty.AsNoTracking();
+        if (SelectedTimetableAcademicYear?.IsActive != false) return faculty;
+
+        var savedFaculty = entries.Select(x => x.FacultyOverrideId).OfType<Guid>().Distinct().ToArray();
+        return faculty.Where(x => savedFaculty.Contains(x.Id));
+    }
+
+    private (IReadOnlySet<Guid> Faculty, IReadOnlySet<Guid> Room) LoadIndividualTimetableConflicts(AppDbContext db)
+    {
+        if (SelectedTimetableAcademicYear is not { } year)
+        {
+            var empty = new HashSet<Guid>();
+            return (empty, empty);
+        }
+
+        return (new FacultyAssignmentService(db).GetConflictingEntryIds(year.Id, includeInactive: !year.IsActive),
+            new RoomConflictService(db).GetConflictingEntryIds(year.Id, includeInactive: !year.IsActive));
+    }
 
     private static List<TimePeriodEntity> LoadPeriods(AppDbContext db) => db.TimePeriods.AsNoTracking().ToList()
         .OrderBy(x => IndividualTimetableDayOrder.Contains(x.Day) ? Array.IndexOf(IndividualTimetableDayOrder, x.Day) : int.MaxValue)

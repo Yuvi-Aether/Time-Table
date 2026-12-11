@@ -14,7 +14,7 @@ public sealed class FacultyAssignmentServiceTests
         try
         {
             await ProjectDatabase.InitializeAsync(path);
-            Guid dbmsEntryId, osEntryId;
+            Guid academicYearId, dbmsEntryId, osEntryId;
             Guid patelId, shahId, mehtaId, unrankedId;
             TimetableEntry dbmsDomainEntry, osDomainEntry;
             await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(path)))
@@ -58,6 +58,7 @@ public sealed class FacultyAssignmentServiceTests
                     new FacultyPreferenceEntity { FacultyId = mehta.Id, Preference2SubjectId = dbms.Id });
                 await setup.SaveChangesAsync();
 
+                academicYearId = year.Id;
                 dbmsEntryId = Guid.NewGuid();
                 osEntryId = Guid.NewGuid();
                 setup.TimetableEntries.AddRange(
@@ -100,7 +101,7 @@ public sealed class FacultyAssignmentServiceTests
                 Assert.Null(await db.TimetableEntries.Where(x => x.Id == osEntryId).Select(x => x.FacultyOverrideId).SingleAsync());
 
                 service.AssignFaculty(osEntryId, patelId);
-                await new TimetableEntryService(db).ReplaceAllEntriesAsync([dbmsDomainEntry, osDomainEntry]);
+                await new TimetableEntryService(db).ReplaceEntriesForAcademicYearAsync(academicYearId, [dbmsDomainEntry, osDomainEntry]);
                 Assert.All(await db.TimetableEntries.ToListAsync(), entry => Assert.Null(entry.FacultyOverrideId));
                 Assert.Empty(service.GetConflictingEntryIds());
             }

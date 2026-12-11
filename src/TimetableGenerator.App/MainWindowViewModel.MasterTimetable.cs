@@ -38,8 +38,7 @@ public sealed partial class MainWindowViewModel
         try
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            var divisions = db.CourseOfferings.AsNoTracking()
-                .Where(x => x.IsActive && x.Subject.IsActive && x.Section.IsActive && x.Section.Semester.IsActive && x.Section.Semester.Branch.IsActive)
+            var divisions = TimetableOfferings(db)
                 .Select(x => new MasterDivision(x.SectionId, x.Section.Name, x.Section.Semester.Branch.Code,
                     x.Section.Semester.Number, x.Section.Semester.Branch.Department != null
                         ? x.Section.Semester.Branch.Department.Code
@@ -64,16 +63,17 @@ public sealed partial class MainWindowViewModel
             var displayPeriodNumberById = teachingPeriods.GroupBy(x => x.Day)
                 .SelectMany(day => day.Select((period, index) => (period.Id, Number: index + 1)))
                 .ToDictionary(x => x.Id, x => x.Number);
-            var entries = db.TimetableEntries.AsNoTracking()
-                .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive)
+            var entries = TimetableEntriesForSelectedYear(db)
                 .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
                 .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch).ThenInclude(x => x.Department)
                 .Include(x => x.Room)
                 .Include(x => x.StartTimePeriod)
                 .Include(x => x.FacultyOverride)
                 .ToList();
-            var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds();
-            var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds();
+            var yearId = SelectedTimetableAcademicYear?.Id;
+            var includeInactive = SelectedTimetableAcademicYear?.IsActive == false;
+            var facultyConflicts = new FacultyAssignmentService(db).GetConflictingEntryIds(yearId, includeInactive);
+            var roomConflicts = new RoomConflictService(db).GetConflictingEntryIds(yearId, includeInactive);
             var sessionsByCell = new Dictionary<(Guid SectionId, Guid PeriodId), List<MasterTimetableSession>>();
             var periodsByDay = allPeriods.Where(x => !x.IsBreak).GroupBy(x => x.Day).ToDictionary(x => x.Key, x => x.OrderBy(p => p.PeriodNumber).ToList());
 

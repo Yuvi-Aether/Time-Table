@@ -291,13 +291,22 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
     private void Delete()
     {
         if (SelectedRoom == null) { Message = "Select a room, lab, or cabin to delete."; return; }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var room = db.Rooms.FirstOrDefault(x => x.Id == SelectedRoom.Id);
-        if (room == null) return;
-        if (db.TimetableEntries.Any(x => x.RoomId == room.Id)) { Message = "Cannot delete a space used by timetable entries."; return; }
-        if (db.Faculty.Any(x => x.CabinRoomId == room.Id)) { Message = "Cannot delete a space assigned as a faculty cabin."; return; }
-        db.Rooms.Remove(room);
-        db.SaveChanges();
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var room = db.Rooms.FirstOrDefault(x => x.Id == SelectedRoom.Id);
+            if (room == null) return;
+            if (db.TimetableEntries.Any(x => x.RoomId == room.Id)) { Message = "Cannot delete a space used by timetable entries."; return; }
+            if (db.Faculty.Any(x => x.CabinRoomId == room.Id)) { Message = "Cannot delete a space assigned as a faculty cabin."; return; }
+            if (db.SectionLectureRoomPreferences.Any(x => x.RoomId == room.Id)) { Message = "Cannot delete a space used by a lecture room preference."; return; }
+            db.Rooms.Remove(room);
+            db.SaveChanges();
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException)
+        {
+            Message = $"Could not delete space: {exception.GetBaseException().Message}";
+            return;
+        }
         RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
         Message = "Deleted.";
         ClearForm();

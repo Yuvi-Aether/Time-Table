@@ -34,6 +34,7 @@ public sealed partial class MainWindowViewModel
         var entry = db.TimetableEntries.AsNoTracking()
             .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Section)
+            .Include(x => x.CourseOffering).ThenInclude(x => x.AcademicYear)
             .SingleOrDefault(x => x.Id == entryId)
             ?? throw new InvalidOperationException("This timetable session is no longer available.");
 
@@ -47,7 +48,8 @@ public sealed partial class MainWindowViewModel
             .ToDictionary(x => x.Key, x => x.OrderBy(period => period.PeriodNumber).ToList(), StringComparer.OrdinalIgnoreCase);
         var sectionEntries = db.TimetableEntries.AsNoTracking()
             .Where(x => x.CourseOffering.SectionId == entry.CourseOffering.SectionId &&
-                        x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive)
+                        x.CourseOffering.AcademicYearId == entry.CourseOffering.AcademicYearId &&
+                        (!entry.CourseOffering.AcademicYear.IsActive || x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive))
             .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
             .Include(x => x.StartTimePeriod)
             .ToList();
@@ -152,9 +154,11 @@ public sealed partial class MainWindowViewModel
         try
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            using var transaction = db.Database.BeginTransaction();
             var entry = db.TimetableEntries
                 .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
                 .Include(x => x.CourseOffering).ThenInclude(x => x.Section)
+                .Include(x => x.CourseOffering).ThenInclude(x => x.AcademicYear)
                 .SingleOrDefault(x => x.Id == entryId)
                 ?? throw new InvalidOperationException("This timetable session is no longer available.");
             var startPeriod = db.TimePeriods.SingleOrDefault(x => x.Id == startPeriodId)
@@ -175,14 +179,31 @@ public sealed partial class MainWindowViewModel
             if (!IsCompatibleRoom(room, entry.CourseOffering.Subject.RequiredRoomType, entry.SessionType))
                 throw new InvalidOperationException("Choose a room compatible with this session type.");
 
+            var occupiedIds = occupied.Select(period => period.Id).ToHashSet();
+            var batchNames = ReadBatchNames(entry.BatchNamesJson);
+            var otherEntries = db.TimetableEntries.AsNoTracking()
+                .Where(other => other.Id != entry.Id && other.CourseOffering.SectionId == entry.CourseOffering.SectionId &&
+                    other.CourseOffering.AcademicYearId == entry.CourseOffering.AcademicYearId &&
+                    (!entry.CourseOffering.AcademicYear.IsActive || other.CourseOffering.IsActive && other.CourseOffering.Subject.IsActive) &&
+                    other.StartTimePeriod.Day == startPeriod.Day)
+                .ToList();
+            foreach (var other in otherEntries)
+            {
+                var otherStart = dayPeriods.FindIndex(period => period.Id == other.StartTimePeriodId);
+                if (otherStart >= 0 && dayPeriods.Skip(otherStart).Take(other.Duration).Any(period => occupiedIds.Contains(period.Id)) &&
+                    HasSectionConflict(entry.SessionType, batchNames, other.SessionType, ReadBatchNames(other.BatchNamesJson)))
+                    throw new InvalidOperationException("This time overlaps another session for the same division or lab batch.");
+            }
+
             entry.StartTimePeriodId = startPeriodId;
             entry.RoomId = roomId;
             db.SaveChanges();
-            RefreshMasterTimetable();
+            transaction.Commit();
+            RefreshSelectedTimetables();
             message = "Schedule saved. Faculty and room conflicts are highlighted in red.";
             return true;
         }
-        catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)
+        catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
         {
             message = exception.GetBaseException().Message;
             return false;

@@ -33,19 +33,19 @@ public sealed class FacultyWorkflowTests
             var viewModel = new MainWindowViewModel(databasePath);
             var row = viewModel.FacultyDirectory.Single(x => x.Id == facultyId);
             viewModel.SelectedFacultyRow = row;
-            Assert.Equal("Preference 1 — Programming", row.Preference1);
+            Assert.Equal("Programming", row.Preference1);
             viewModel.FacultyName = "Dr. Updated";
             viewModel.SaveFacultyCommand.Execute(null);
 
             Assert.Equal(facultyId, viewModel.SelectedFaculty?.Id);
-            Assert.Equal("Preference 1 — Programming", Assert.Single(viewModel.FacultyDirectory).Preference1);
+            Assert.Equal("Programming", Assert.Single(viewModel.FacultyDirectory).Preference1);
             Assert.Equal("Dr. Updated", viewModel.FacultyName);
 
             viewModel.FacultyName = "Unsaved change";
             viewModel.CancelFacultyEditCommand.Execute(null);
             Assert.Null(viewModel.SelectedFaculty);
             Assert.Empty(viewModel.FacultyName);
-            Assert.Equal("Preference 1 — Programming", Assert.Single(viewModel.FacultyDirectory).Preference1);
+            Assert.Equal("Programming", Assert.Single(viewModel.FacultyDirectory).Preference1);
             await using var verify = new AppDbContext(ProjectDatabase.CreateOptions(databasePath));
             Assert.Equal("Dr. Updated", (await verify.Faculty.SingleAsync(x => x.Id == facultyId)).Name);
             Assert.Equal(cabinId, await verify.Faculty.Where(x => x.Id == facultyId).Select(x => x.CabinRoomId).SingleAsync());
@@ -125,6 +125,7 @@ public sealed class FacultyWorkflowTests
                 Assert.Equal(cabinId, await existingVerify.Faculty.Where(x => x.EmployeeCode == "F-101").Select(x => x.CabinRoomId).SingleAsync());
             Assert.Equal("8113", viewModel.FacultyDirectory.Single(x => x.EmployeeCode == "F-101").DesignatedCabin);
 
+            viewModel.CancelFacultyEditCommand.Execute(null);
             viewModel.SelectedCabin = viewModel.CabinOptions.Single(x => x.RoomId == newCabinId);
             viewModel.EmployeeCode = "F-102";
             viewModel.FacultyName = "Prof. Ben";

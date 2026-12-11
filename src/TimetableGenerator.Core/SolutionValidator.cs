@@ -15,6 +15,9 @@ public sealed class SolutionValidator
                 result.Error("duration", $"{entry.Subject.Code} must occupy at least one period.");
             if (entry.SessionType == SessionType.Lab && entry.AttendingBatches.Count > MaximumBatchesPerLabSession)
                 result.Error("lab-batch-limit", $"{entry.Subject.Code} lab sessions can combine at most {MaximumBatchesPerLabSession} batches.");
+            if (entry.SessionType == SessionType.Lab && !entry.Room.AllowCombinedLab &&
+                (entry.AttendingBatches.Count > 1 || entry.CoveredOfferings.Count > 1))
+                result.Error("lab-sharing", $"{entry.Room.Name} does not allow combined lab sessions.");
             var occupied = OccupiedPeriodIds(entry, problem.Periods).ToList();
             if (occupied.Count != entry.Duration)
                 result.Error("duration", $"{entry.Subject.Code} does not occupy {entry.Duration} consecutive usable periods.");
@@ -163,7 +166,9 @@ public sealed class SolutionValidator
         foreach (var locked in locks.Where(x => x.IsLocked))
         {
             var retained = entries.Any(x => x.CoveredOfferings.Any(o => o.Id == locked.Offering.Id) && x.SessionType == locked.SessionType && x.Room.Id == locked.Room.Id && x.StartPeriod.Id == locked.StartPeriod.Id && x.Duration == locked.Duration &&
-                (locked.AttendingBatches.Count == 0 && locked.SessionType == SessionType.Lab || x.AttendingBatches.Select(b => b.Id).ToHashSet().SetEquals(locked.AttendingBatches.Select(b => b.Id))));
+                (locked.AttendingBatches.Count == 0 && locked.SessionType == SessionType.Lab ||
+                    x.AttendingBatches.Where(batch => locked.CoveredOfferings.Any(offering => offering.Section.Id == batch.SectionId))
+                        .Select(batch => batch.Id).ToHashSet().SetEquals(locked.AttendingBatches.Select(batch => batch.Id))));
             if (!retained) result.Error("locked-entry", $"Locked {locked.Subject.Code} entry was not preserved.");
         }
     }

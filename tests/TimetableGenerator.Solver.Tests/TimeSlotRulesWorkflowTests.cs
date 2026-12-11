@@ -56,8 +56,10 @@ public sealed class TimeSlotRulesWorkflowTests
         }
     }
 
-    [Fact]
-    public async Task SavedLockFromTimeSlotTabPinsTheSubjectToThatExactPeriod()
+    [Theory]
+    [InlineData("Lock")]
+    [InlineData("Soft")]
+    public async Task SavedSubjectRuleGuidesGenerationAndSoftRulesCanBeRelaxed(string ruleKind)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"time-slot-lock-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -69,26 +71,78 @@ public sealed class TimeSlotRulesWorkflowTests
             viewModel.SelectedRuleAudience = Assert.Single(viewModel.RuleAudiences, x => x.BranchId == context.BranchId);
             viewModel.SelectedRuleSemester = Assert.Single(viewModel.RuleSemesters, x => x.Id == context.SemesterId);
             viewModel.SelectedRuleSubject = Assert.Single(viewModel.RuleSubjects, x => x.SubjectId == context.SubjectId);
-            viewModel.SelectedRuleKind = "Lock";
+            viewModel.SelectedRuleKind = ruleKind;
             viewModel.SelectTimeSlotCell(Assert.Single(viewModel.TimeSlots, x => x.Number == context.LockedPeriodNumber), "Monday");
 
             viewModel.SaveSlotRuleCommand.Execute(null);
 
-            Assert.Contains("Lock location rule saved", viewModel.TimeSlotMessage);
+            Assert.Contains($"{ruleKind} location rule saved", viewModel.TimeSlotMessage);
             await using var db = new AppDbContext(ProjectDatabase.CreateOptions(databasePath));
             var savedRule = await db.TimeSlotRules.SingleAsync();
             Assert.Null(savedRule.FacultyId);
             Assert.Equal(context.LockedPeriodId, savedRule.TimePeriodId);
 
-            var problem = new PersistedTimetableProblemFactory(db).Create();
+            var offering = await db.CourseOfferings.SingleAsync();
+            var alternate = new FacultyEntity { EmployeeCode = "F-02", Name = "Prof. Shah", MaximumWeeklyHours = 40 };
+            db.Faculty.Add(alternate);
+            offering.SecondFacultyId = alternate.Id;
+            await db.SaveChangesAsync();
+            var problem = new PersistedTimetableProblemFactory(db).Create(offering.AcademicYearId);
             var result = TimetableSolver.Solve(problem, new SolverSettings(MaximumSolveSeconds: 10, Workers: 1));
             Assert.True(result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible, string.Join(Environment.NewLine, result.Diagnostics));
             Assert.Equal(context.LockedPeriodId, Assert.Single(result.Entries).StartPeriod.Id);
+            if (ruleKind == "Soft")
+            {
+                db.Availability.Add(new AvailabilityEntity { ResourceId = context.SectionId, TimePeriodId = context.LockedPeriodId, Type = AvailabilityType.Unavailable });
+                await db.SaveChangesAsync();
+                var alternative = TimetableSolver.Solve(new PersistedTimetableProblemFactory(db).Create(offering.AcademicYearId),
+                    new SolverSettings(MaximumSolveSeconds: 10, Workers: 1));
+                Assert.True(alternative.Status is GenerationStatus.Optimal or GenerationStatus.Feasible);
+                Assert.NotEqual(context.LockedPeriodId, Assert.Single(alternative.Entries).StartPeriod.Id);
+            }
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SavedSoftNoTeachingRuleAvoidsThePeriodWhenPossible()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"soft-no-teaching-{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "test.db");
+        try
+        {
+            var context = await SeedSingleClassAsync(path);
+            await using var db = new AppDbContext(ProjectDatabase.CreateOptions(path));
+            var offering = await db.CourseOfferings.Include(x => x.Faculty).SingleAsync();
+            var alternate = new FacultyEntity { EmployeeCode = "F-02", Name = "Prof. Shah", MaximumWeeklyHours = 40 };
+            db.Faculty.Add(alternate);
+            offering.SecondFacultyId = alternate.Id;
+            await db.SaveChangesAsync();
+            var viewModel = new MainWindowViewModel(path);
+            viewModel.SelectedRuleAudience = Assert.Single(viewModel.RuleAudiences, option => option.BranchId == context.BranchId);
+            viewModel.SelectedRuleSemester = Assert.Single(viewModel.RuleSemesters, semester => semester.Id == context.SemesterId);
+            viewModel.SelectedRuleSubject = Assert.Single(viewModel.RuleSubjects, subject => subject.IsNoTeaching);
+            viewModel.SelectedRuleTeacher = offering.Faculty;
+            viewModel.SelectedRuleKind = "Soft";
+            viewModel.SelectTimeSlotCell(Assert.Single(viewModel.TimeSlots, period => period.Number == context.LockedPeriodNumber), "Monday");
+            viewModel.SaveSlotRuleCommand.Execute(null);
+            Assert.Contains("Soft no-teaching rule saved", viewModel.TimeSlotMessage);
+
+            var result = TimetableSolver.Solve(new PersistedTimetableProblemFactory(db).Create(offering.AcademicYearId),
+                new SolverSettings(MaximumSolveSeconds: 10, Workers: 1));
+            Assert.True(result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible);
+            var session = Assert.Single(result.Entries);
+            Assert.Equal(offering.FacultyId, session.Faculty?.Id);
+            Assert.NotEqual(context.LockedPeriodId, session.StartPeriod.Id);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
         }
     }
 

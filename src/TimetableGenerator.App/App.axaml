@@ -5,6 +5,10 @@
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
 
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
     <Style Selector="DataGrid">
       <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
       <Setter Property="RowBackground" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
@@ -29,76 +33,75 @@
     </Style>
 
     <Style Selector="Button">
-      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="Background" Value="#1D4ED8" />
       <Setter Property="Foreground" Value="White" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="BorderBrush" Value="#1D4ED8" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-      <Setter Property="Padding" Value="14,8" />
-      <Setter Property="RenderTransform" Value="scale(1)" />
-      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
-      <Setter Property="Transitions">
-        <Transitions>
-          <BrushTransition Property="Background" Duration="0:0:0.25" />
-          <BrushTransition Property="BorderBrush" Duration="0:0:0.25" />
-          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" />
-        </Transitions>
-      </Setter>
+      <Setter Property="CornerRadius" Value="9999" />
+      <Setter Property="Padding" Value="18,9" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="Template">
         <ControlTemplate>
           <Grid>
-            <Border x:Name="NukaHalo"
-                    Margin="-4,0"
-                    Background="{TemplateBinding Background}"
+            <Border x:Name="ButtonFocusRing"
+                    Margin="-3"
+                    BorderBrush="#60A5FA"
+                    BorderThickness="2"
                     CornerRadius="{TemplateBinding CornerRadius}"
-                    Opacity="0.2"
-                    RenderTransform="scaleX(0.7)"
-                    RenderTransformOrigin="50%,50%">
-              <Border.Transitions>
-                <Transitions>
-                  <DoubleTransition Property="Opacity" Duration="0:0:0.25" />
-                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.25" />
-                </Transitions>
-              </Border.Transitions>
-            </Border>
-            <Border x:Name="NukaSurface"
-                    Background="{TemplateBinding Background}"
+                    Opacity="0"
+                    IsHitTestVisible="False" />
+            <Border Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
                     CornerRadius="{TemplateBinding CornerRadius}"
                     Padding="{TemplateBinding Padding}">
               <ContentPresenter Name="PART_ContentPresenter"
+                                Background="Transparent"
+                                Foreground="{TemplateBinding Foreground}"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
                                 HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </Border>
+            <Border x:Name="ButtonInteractionOverlay"
+                    Background="#0F172A"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Opacity="0"
+                    IsHitTestVisible="False">
+              <Border.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                </Transitions>
+              </Border.Transitions>
             </Border>
           </Grid>
         </ControlTemplate>
       </Setter>
     </Style>
 
-    <Style Selector="Button:pointerover /template/ Border#NukaHalo">
+    <!-- Keep Fluent's inner hover surface from covering the oval button surface. -->
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button:pressed /template/ ContentPresenter#PART_ContentPresenter, Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+    </Style>
+
+    <Style Selector="Button:pointerover /template/ Border#ButtonInteractionOverlay">
+      <Setter Property="Opacity" Value="0.06" />
+    </Style>
+    <Style Selector="Button:focus-visible /template/ Border#ButtonFocusRing">
       <Setter Property="Opacity" Value="1" />
-      <Setter Property="RenderTransform" Value="scaleX(1)" />
     </Style>
-    <Style Selector="Button:focus-visible /template/ Border#NukaHalo">
-      <Setter Property="Opacity" Value="1" />
-      <Setter Property="RenderTransform" Value="scaleX(1)" />
-    </Style>
-    <Style Selector="Button:pressed">
-      <Setter Property="RenderTransform" Value="scale(0.97)" />
-    </Style>
-    <Style Selector="Button:pressed /template/ Border#NukaHalo">
-      <Setter Property="Opacity" Value="0.55" />
-      <Setter Property="RenderTransform" Value="scaleX(0.9)" />
+    <Style Selector="Button:pressed /template/ Border#ButtonInteractionOverlay">
+      <Setter Property="Opacity" Value="0.12" />
     </Style>
     <Style Selector="Button:disabled">
-      <Setter Property="Background" Value="#ADB5C0" />
-      <Setter Property="BorderBrush" Value="#ADB5C0" />
-      <Setter Property="Foreground" Value="#F5F6F8" />
+      <Setter Property="Opacity" Value="0.5" />
     </Style>
-    <Style Selector="Button:disabled /template/ Border#NukaHalo">
+    <Style Selector="Button:disabled /template/ Border#ButtonInteractionOverlay">
       <Setter Property="Opacity" Value="0" />
     </Style>
   </Application.Styles>

@@ -24,6 +24,10 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     private string _maximumHours = "24";
     private string _facultyMessage = "Enter a faculty member, then select Save faculty.";
     private int _selectedSolveLimitMinutes = 5;
+    private readonly DelegateCommand _generateCommand;
+    private bool _isGenerating;
+    private IReadOnlyList<AcademicYearEntity> _timetableAcademicYears = [];
+    private AcademicYearEntity? _selectedTimetableAcademicYear;
     private FacultyEntity? _selectedFaculty;
     private FacultyDirectoryRow? _selectedFacultyRow;
     private CabinOption? _selectedCabin;
@@ -45,7 +49,19 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     public ObservableCollection<FacultyPreferenceDisplay> FacultyPreferences { get; } = [];
     public ObservableCollection<FacultyLoadRow> FacultyLoadRows { get; } = [];
     public ObservableCollection<CabinOption> CabinOptions { get; } = [];
-    public ICommand GenerateCommand { get; }
+    public ICommand GenerateCommand => _generateCommand;
+    public bool IsGenerating => _isGenerating;
+    public IReadOnlyList<AcademicYearEntity> TimetableAcademicYears => _timetableAcademicYears;
+    public AcademicYearEntity? SelectedTimetableAcademicYear
+    {
+        get => _selectedTimetableAcademicYear;
+        set
+        {
+            if (value is null || ReferenceEquals(_selectedTimetableAcademicYear, value)) return;
+            Set(ref _selectedTimetableAcademicYear, value);
+            RefreshSelectedTimetables();
+        }
+    }
     public ICommand SaveFacultyCommand { get; }
     public ICommand ToggleFacultyActiveCommand { get; }
     public ICommand DeleteFacultyCommand { get; }
@@ -123,12 +139,13 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     public MainWindowViewModel(string? databasePath = null)
     {
         _databasePath = databasePath ?? ProjectDatabase.DefaultDatabasePath;
-        GenerateCommand = new DelegateCommand(Generate);
+        _generateCommand = new DelegateCommand(Generate, () => !IsGenerating);
         SaveTimeSlotsCommand = new DelegateCommand(SaveTimeSlots);
         AddTimeSlotCommand = new DelegateCommand(AddTimeSlot);
         RemoveTimeSlotCommand = new DelegateCommand(RemoveTimeSlot);
         ToggleTimetableEntryLockCommand = new DelegateCommand(ToggleTimetableEntryLock);
         LoadTimeSlots();
+        RefreshTimetableAcademicYears();
         LoadTimetableEntries();
         SaveFacultyCommand = new DelegateCommand(SaveFaculty);
         ToggleFacultyActiveCommand = new DelegateCommand(ToggleFacultyActive);
@@ -204,8 +221,8 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             var faculty = db.Faculty.AsNoTracking().OrderBy(x => x.EmployeeCode)
                 .Select(x => new { x.Id, x.EmployeeCode, x.Name, x.TargetWeeklyHours, x.MaximumWeeklyHours, x.IsActive })
                 .ToList();
-            var entries = db.TimetableEntries.AsNoTracking()
-                .Where(x => x.FacultyOverrideId != null && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive)
+            var entries = TimetableEntriesForSelectedYear(db)
+                .Where(x => x.FacultyOverrideId != null)
                 .Select(x => new FacultyLoadEntry(x.Id, x.FacultyOverrideId!.Value, x.SessionType, x.Duration,
                     x.RoomId, x.Room.AllowCombinedLab, x.CourseOffering.SubjectId, x.StartTimePeriodId))
                 .ToList();
@@ -406,12 +423,13 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         {
             db.SaveChanges();
             var savedFacultyId = SelectedFaculty?.Id;
-            FacultyMessage = $"Saved {FacultyName.Trim()}.";
+            var savedFacultyName = FacultyName.Trim();
             RefreshFaculty();
             if (savedFacultyId is Guid id)
                 SelectedFacultyRow = FacultyDirectory.FirstOrDefault(x => x.Id == id);
             else
                 ClearFacultyForm();
+            FacultyMessage = $"Saved {savedFacultyName}.";
         }
         catch (Exception exception) when (exception is DbUpdateException or SqliteException or InvalidOperationException)
         {
@@ -480,30 +498,112 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
     private void DeleteFaculty()
     {
         if (SelectedFaculty == null) { FacultyMessage = "Select a faculty member to delete."; return; }
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var faculty = db.Faculty.FirstOrDefault(x => x.Id == SelectedFaculty.Id);
-        if (faculty == null) return;
-        if (db.CourseOfferings.Any(x => x.FacultyId == faculty.Id))
+        try
         {
-            FacultyMessage = "Cannot delete a faculty member that is used by course offerings.";
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            var faculty = db.Faculty.FirstOrDefault(x => x.Id == SelectedFaculty.Id);
+            if (faculty == null) return;
+            if (db.CourseOfferings.Any(x => x.FacultyId == faculty.Id || x.SecondFacultyId == faculty.Id))
+            {
+                FacultyMessage = "Cannot delete a faculty member that is used by course offerings.";
+                return;
+            }
+            db.Faculty.Remove(faculty);
+            db.SaveChanges();
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException)
+        {
+            FacultyMessage = $"Could not delete faculty: {exception.GetBaseException().Message}";
             return;
         }
-        db.Faculty.Remove(faculty);
-        db.SaveChanges();
         FacultyMessage = "Deleted.";
         SelectedFaculty = null;
         RefreshFaculty();
     }
 
+    public bool RefreshTimetableAcademicYears()
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var years = db.AcademicYears.AsNoTracking().OrderByDescending(x => x.Name).ToList();
+        if (_timetableAcademicYears.Select(x => (x.Id, x.Name, x.IsActive))
+            .SequenceEqual(years.Select(x => (x.Id, x.Name, x.IsActive)))) return false;
+
+        var selectedId = _selectedTimetableAcademicYear?.Id;
+        Set(ref _timetableAcademicYears, years, nameof(TimetableAcademicYears));
+        Set(ref _selectedTimetableAcademicYear,
+            years.FirstOrDefault(x => x.Id == selectedId) ?? years.FirstOrDefault(x => x.IsActive) ?? years.FirstOrDefault(),
+            nameof(SelectedTimetableAcademicYear));
+        return true;
+    }
+
+    public void RefreshSelectedTimetables()
+    {
+        LoadTimetableEntries();
+        RefreshSlotFacultyAssignmentOptions();
+        RefreshMasterTimetable();
+        RefreshIndividualTimetables();
+    }
+
+    private IQueryable<CourseOfferingEntity> TimetableOfferings(AppDbContext db)
+    {
+        var year = SelectedTimetableAcademicYear;
+        var yearId = year?.Id;
+        var offerings = db.CourseOfferings.AsNoTracking().Where(x => x.AcademicYearId == yearId);
+        return year?.IsActive == true
+            ? offerings.Where(x => x.IsActive && x.Subject.IsActive && x.Section.IsActive
+                && x.Section.Semester.AcademicYearId == yearId
+                && x.Section.Semester.IsActive && x.Section.Semester.Branch.IsActive)
+            : offerings;
+    }
+
+    private IQueryable<TimetableEntryEntity> TimetableEntriesForSelectedYear(AppDbContext db)
+    {
+        var offeringIds = TimetableOfferings(db).Select(x => x.Id);
+        return db.TimetableEntries.AsNoTracking().Where(entry => offeringIds.Contains(entry.CourseOfferingId));
+    }
+
     private async void Generate()
     {
+        if (IsGenerating) return;
+        Set(ref _isGenerating, true, nameof(IsGenerating));
+        _generateCommand.RaiseCanExecuteChanged();
+        try
+        {
+            await GenerateAsync();
+        }
+        catch (Exception exception)
+        {
+            Status = "GENERATION FAILED";
+            Summary = exception.GetBaseException().Message;
+        }
+        finally
+        {
+            Set(ref _isGenerating, false, nameof(IsGenerating));
+            _generateCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (RefreshTimetableAcademicYears()) RefreshSelectedTimetables();
+        if (SelectedTimetableAcademicYear is not { IsActive: true } year)
+        {
+            Status = "SETUP REQUIRED";
+            Summary = "Select an active academic year before generating a timetable.";
+            return;
+        }
+
+        var solveLimit = SelectedSolveLimitMinutes;
         Status = "GENERATING TIMETABLE";
-        Summary = $"Searching for a valid schedule for up to {SelectedSolveLimitMinutes} minutes. The saved timetable will remain available until a new one is found.";
+        Summary = $"Searching for a valid schedule for {year.Name} for up to {solveLimit} minutes.";
+        await using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        await db.Database.OpenConnectionAsync();
+        var entryService = new TimetableEntryService(db);
+        var dataVersion = await entryService.ReadDataVersionAsync();
         TimetableGenerator.Core.TimetableProblem problem;
         try
         {
-            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            problem = new PersistedTimetableProblemFactory(db).Create();
+            problem = new PersistedTimetableProblemFactory(db).Create(year.Id);
         }
         catch (InvalidOperationException exception)
         {
@@ -511,41 +611,35 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             Summary = exception.Message;
             return;
         }
-        SolverResult result;
-        try
-        {
-            var settings = new SolverSettings(MaximumSolveSeconds: SelectedSolveLimitMinutes * 60);
-            result = await Task.Run(() => TimetableSolver.Solve(problem, settings));
-        }
-        catch (Exception exception)
-        {
-            Status = "GENERATION FAILED";
-            Summary = exception.Message;
-            return;
-        }
+        var settings = new SolverSettings(MaximumSolveSeconds: solveLimit * 60);
+        var result = await Task.Run(() => TimetableSolver.Solve(problem, settings));
         if (result.Status == GenerationStatus.TimedOut)
         {
             Status = "SOLVE TIME LIMIT REACHED";
-            Summary = $"No complete timetable was found within {SelectedSolveLimitMinutes} minutes. The saved timetable was not changed. Try a longer solve limit above, or review room availability, locked slots, and required teaching hours. A timeout does not prove that no valid timetable exists.";
+            Summary = $"No complete timetable was found within {solveLimit} minutes. The saved timetable was not changed. Try a longer solve limit above, or review room availability, locked slots, and required teaching hours. A timeout does not prove that no valid timetable exists.";
             return;
         }
-        Status = result.Status.ToString().ToUpperInvariant();
-        Summary = result.Status is GenerationStatus.Optimal or GenerationStatus.Feasible
-            ? $"{result.Entries.Count} sessions • {result.Validation.Issues.Count(x => x.IsError)} errors • score {result.ObjectiveValue:F0}"
-            : $"No new timetable was generated. The last saved timetable is still shown.{Environment.NewLine}{string.Join(Environment.NewLine, result.Diagnostics)}";
-        if (result.Status is not (GenerationStatus.Optimal or GenerationStatus.Feasible)) return;
+        if (result.Status is not (GenerationStatus.Optimal or GenerationStatus.Feasible))
+        {
+            Status = result.Status.ToString().ToUpperInvariant();
+            Summary = $"No new timetable was generated. The last saved timetable is still shown.{Environment.NewLine}{string.Join(Environment.NewLine, result.Diagnostics)}";
+            return;
+        }
 
+        Status = "SAVING TIMETABLE";
         try
         {
-            await using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-            await new TimetableEntryService(db).ReplaceAllEntriesAsync(result.Entries);
-            var savedCount = await db.TimetableEntries.CountAsync();
-            LoadTimetableEntries();
-            RefreshMasterTimetable();
-            RefreshIndividualTimetables();
+            if (!await entryService.TryReplaceEntriesForAcademicYearAsync(year.Id, result.Entries, dataVersion))
+            {
+                Status = "SETUP CHANGED";
+                Summary = "The project changed during generation. Generate again to use the latest saved setup and timetable edits.";
+                return;
+            }
+            var savedCount = result.Entries.Sum(entry => entry.CoveredOfferings.Count);
+            RefreshSelectedTimetables();
             Status = "MASTER TIMETABLE GENERATED";
             var facultyAssigned = result.Entries.Count(x => x.Faculty is not null);
-            Summary = $"{facultyAssigned} of {result.Entries.Count} scheduled sessions assigned faculty where possible; {savedCount} division placements across {DivisionHeaders.Count} divisions. Select a subject and room cell to change or clear an assignment.";
+            Summary = $"{year.Name} · {facultyAssigned} of {result.Entries.Count} scheduled sessions assigned faculty where possible; {savedCount} division placements. Select a subject and room cell to change or clear an assignment.";
         }
         catch (Exception exception)
         {
@@ -568,28 +662,13 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
             entities = db.TimePeriods.OrderBy(x => x.Day).ThenBy(x => x.PeriodNumber).ToList();
         }
 
-        // Restore the original first period if it was accidentally removed from saved schedules.
-        var firstPeriod = DefaultTimeSlots()[0];
-        var workingDays = entities.Select(x => x.Day).Distinct(StringComparer.Ordinal).ToList();
-        foreach (var day in workingDays)
-        {
-            var dayPeriods = entities.Where(x => x.Day == day).ToList();
-            if (dayPeriods.Any(x => x.StartTime == firstPeriod.Start && x.EndTime == firstPeriod.End)) continue;
-            if (dayPeriods.Any(x => x.PeriodNumber == firstPeriod.Number)) continue;
-            db.TimePeriods.Add(new TimePeriodEntity { Day = day, PeriodNumber = firstPeriod.Number, StartTime = firstPeriod.Start, EndTime = firstPeriod.End, IsBreak = firstPeriod.IsBreak });
-        }
-        if (db.ChangeTracker.HasChanges())
-        {
-            db.SaveChanges();
-            entities = db.TimePeriods.OrderBy(x => x.Day).ThenBy(x => x.PeriodNumber).ToList();
-        }
-
         TimeSlots.Clear();
-        var canonicalDay = entities.GroupBy(x => x.Day).OrderByDescending(x => x.Count()).First();
-        foreach (var period in canonicalDay.OrderBy(x => x.PeriodNumber))
+        var periodsByNumber = entities.GroupBy(x => x.PeriodNumber).OrderBy(x => x.Key).ToList();
+        foreach (var periods in periodsByNumber)
         {
+            var period = periods.First();
             TimeSlots.Add(new TimeSlotRow(period.PeriodNumber, DefaultName(period.PeriodNumber, period.IsBreak), period.StartTime, period.EndTime, period.IsBreak,
-                entities.Where(x => x.PeriodNumber == period.PeriodNumber).Select(x => x.Day).ToHashSet(StringComparer.Ordinal)));
+                periods.Select(x => x.Day).ToHashSet(StringComparer.Ordinal)) { SavedNumber = period.PeriodNumber });
         }
         RefreshSlotContextDisplay();
     }
@@ -613,7 +692,7 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         if (SelectedTimeSlot == null) { TimeSlotMessage = "Select a period to remove."; return; }
         TimeSlots.Remove(SelectedTimeSlot);
         var ordered = TimeSlots.OrderBy(x => x.Number).ToList();
-        for (var i = 0; i < ordered.Count; i++) ordered[i].Number = i + 1;
+        for (var index = 0; index < ordered.Count; index++) ordered[index].Number = index + 1;
         SelectedTimeSlot = null;
         TimeSlotMessage = "Period removed from the grid. Save to apply the change.";
     }
@@ -625,57 +704,80 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         for (var i = 0; i < ordered.Count; i++)
         {
             var row = ordered[i];
-            if (string.IsNullOrWhiteSpace(row.Name) || row.StartTime >= row.EndTime)
+            if (row.Number < 1 || string.IsNullOrWhiteSpace(row.Name) || row.StartTime >= row.EndTime)
             { TimeSlotMessage = $"{row.Name}: enter a name and an end time later than the start time."; return; }
             row.IsBreak = row.Type == "Break";
-            if (i > 0 && ordered[i - 1].EndTime > row.StartTime)
-            { TimeSlotMessage = $"{ordered[i - 1].Name} overlaps {row.Name}."; return; }
         }
         var enabledDayNames = ordered.SelectMany(x => x.WorkingDayNames).ToHashSet(StringComparer.Ordinal);
         if (enabledDayNames.Count == 0) { TimeSlotMessage = "Assign at least one period to a working day."; return; }
 
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var existing = db.TimePeriods.ToList();
-        foreach (var disabling in AllDayOrder.Where(day => !enabledDayNames.Contains(day) && existing.Any(p => p.Day == day)))
-        {
-            var ids = existing.Where(x => x.Day == disabling).Select(x => x.Id).ToHashSet();
-            if (db.TimetableEntries.Any(x => ids.Contains(x.StartTimePeriodId)) || db.Availability.Any(x => ids.Contains(x.TimePeriodId)) || db.TimeSlotRules.Any(x => ids.Contains(x.TimePeriodId)))
-            { TimeSlotMessage = $"Cannot disable {disabling}: it has timetable entries or availability configured."; return; }
-        }
         try
         {
-            foreach (var day in AllDayOrder)
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            using var transaction = db.Database.BeginTransaction();
+            var existing = db.TimePeriods.ToList();
+            var rowsBySavedNumber = ordered.Where(row => row.SavedNumber.HasValue).ToDictionary(row => row.SavedNumber!.Value);
+            var existingBySlot = existing.ToDictionary(x => (x.Day, x.PeriodNumber));
+            var removed = existing.Where(period => !rowsBySavedNumber.TryGetValue(period.PeriodNumber, out var row)
+                || !row.WorkingDayNames.Contains(period.Day)).ToList();
+            var unavailable = removed.Concat(existing.Where(period => !period.IsBreak &&
+                rowsBySavedNumber.TryGetValue(period.PeriodNumber, out var row) && row.IsBreak != row.OriginalIsBreak && row.IsBreak)).ToList();
+            var unavailableIds = unavailable.Select(x => x.Id).ToHashSet();
+            if (unavailableIds.Count > 0)
             {
-                var dayRows = existing.Where(x => x.Day == day).OrderBy(x => x.PeriodNumber).ToList();
-                if (!enabledDayNames.Contains(day)) { db.TimePeriods.RemoveRange(dayRows); continue; }
-                foreach (var row in ordered)
+                var unavailableByDay = unavailable.ToLookup(x => x.Day);
+                var scheduledSpans = db.TimetableEntries.Select(entry => new
                 {
-                    var dayRow = dayRows.FirstOrDefault(x => x.PeriodNumber == row.Number);
-                    if (!row.WorkingDayNames.Contains(day))
-                    {
-                        if (dayRow != null)
-                        {
-                            if (db.TimetableEntries.Any(e => e.StartTimePeriodId == dayRow.Id) || db.Availability.Any(a => a.TimePeriodId == dayRow.Id) || db.TimeSlotRules.Any(r => r.TimePeriodId == dayRow.Id))
-                            { TimeSlotMessage = $"Cannot clear {row.Name} on {day}: it has timetable entries or availability configured."; return; }
-                            db.TimePeriods.Remove(dayRow);
-                        }
-                        continue;
-                    }
-                    if (dayRow == null) db.TimePeriods.Add(new TimePeriodEntity { Day = day, PeriodNumber = row.Number, StartTime = row.StartTime, EndTime = row.EndTime, IsBreak = row.IsBreak });
-                    else { dayRow.StartTime = row.StartTime; dayRow.EndTime = row.EndTime; dayRow.IsBreak = row.IsBreak; }
+                    entry.StartTimePeriod.Day, entry.StartTimePeriod.PeriodNumber, entry.Duration
+                }).ToList();
+                if (scheduledSpans.Any(span => unavailableByDay[span.Day].Any(period =>
+                        period.PeriodNumber >= span.PeriodNumber && period.PeriodNumber - span.PeriodNumber < span.Duration))
+                    || db.Availability.Any(x => unavailableIds.Contains(x.TimePeriodId))
+                    || db.TimeSlotRules.Any(x => unavailableIds.Contains(x.TimePeriodId)))
+                {
+                    TimeSlotMessage = "Cannot remove or turn a period into a break while it is used by a timetable entry, availability, or a time-slot rule.";
+                    return;
                 }
-                var retainedNumbers = ordered.Select(x => x.Number).ToHashSet();
-                var removedRows = dayRows.Where(x => !retainedNumbers.Contains(x.PeriodNumber)).ToList();
-                if (removedRows.Count > 0)
+            }
+
+            db.TimePeriods.RemoveRange(removed);
+            // Vacate old numbers before renumbering so SQLite's unique day/number index cannot collide.
+            var temporaryNumber = checked(existing.Select(period => period.PeriodNumber).DefaultIfEmpty(0).Max() + ordered.Count);
+            foreach (var period in existing.Except(removed))
+                if (rowsBySavedNumber[period.PeriodNumber].Number != period.PeriodNumber)
+                    period.PeriodNumber = checked(++temporaryNumber);
+            db.SaveChanges();
+
+            foreach (var day in AllDayOrder)
+            foreach (var row in ordered.Where(row => row.WorkingDayNames.Contains(day)))
+            {
+                if (row.SavedNumber is int savedNumber && existingBySlot.TryGetValue((day, savedNumber), out var period))
                 {
-                    if (removedRows.Any(x => db.TimetableEntries.Any(e => e.StartTimePeriodId == x.Id) || db.Availability.Any(a => a.TimePeriodId == x.Id) || db.TimeSlotRules.Any(r => r.TimePeriodId == x.Id)))
-                    { TimeSlotMessage = $"Cannot remove an existing {day} period referenced by timetable entries or availability."; return; }
-                    db.TimePeriods.RemoveRange(removedRows);
+                    period.PeriodNumber = row.Number;
+                    if (row.StartTime != row.OriginalStartTime) period.StartTime = row.StartTime;
+                    if (row.EndTime != row.OriginalEndTime) period.EndTime = row.EndTime;
+                    if (row.IsBreak != row.OriginalIsBreak) period.IsBreak = row.IsBreak;
+                }
+                else
+                {
+                    db.TimePeriods.Add(new TimePeriodEntity { Day = day, PeriodNumber = row.Number, StartTime = row.StartTime, EndTime = row.EndTime, IsBreak = row.IsBreak });
+                }
+            }
+            foreach (var day in db.ChangeTracker.Entries<TimePeriodEntity>().Select(entry => entry.Entity).GroupBy(period => period.Day))
+            {
+                var dayPeriods = day.OrderBy(period => period.PeriodNumber).ToList();
+                if (dayPeriods.Any(period => period.StartTime >= period.EndTime) ||
+                    dayPeriods.Zip(dayPeriods.Skip(1), (left, right) => left.EndTime > right.StartTime).Any(overlaps => overlaps))
+                {
+                    TimeSlotMessage = $"Teaching periods overlap or have invalid times on {day.Key}.";
+                    return;
                 }
             }
             db.SaveChanges();
+            transaction.Commit();
             TimeSlotMessage = "Time slot configuration saved.";
             LoadTimeSlots();
+            RefreshSelectedTimetables();
         }
         catch (Exception exception) { TimeSlotMessage = $"Could not save time slots: {exception.GetBaseException().Message}"; }
     }
@@ -687,8 +789,12 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         {
             using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
             var service = new TimetableEntryService(db);
-            foreach (var entry in service.GetAllEntriesAsync().GetAwaiter().GetResult().OrderBy(x => x.StartPeriod.Day).ThenBy(x => x.StartPeriod.PeriodNumber))
-                TimetableEntries.Add(new TimetableEntryRow(entry.Id, entry.StartPeriod.Day, entry.StartPeriod.PeriodNumber, entry.StartPeriod.StartTime, entry.StartPeriod.EndTime, entry.Subject.Code, entry.Section.Name, entry.FacultyNames, entry.Room.Name, entry.SessionType.ToString(), entry.IsLocked));
+            if (SelectedTimetableAcademicYear is { } year)
+            {
+                var entries = service.GetEntriesByAcademicYearAsync(year.Id, includeInactive: !year.IsActive).GetAwaiter().GetResult();
+                foreach (var entry in entries.OrderBy(x => x.StartPeriod.Day).ThenBy(x => x.StartPeriod.PeriodNumber))
+                    TimetableEntries.Add(new TimetableEntryRow(entry.Id, entry.StartPeriod.Day, entry.StartPeriod.PeriodNumber, entry.StartPeriod.StartTime, entry.StartPeriod.EndTime, entry.Subject.Code, entry.Section.Name, entry.FacultyNames, entry.Room.Name, entry.SessionType.ToString(), entry.IsLocked));
+            }
         }
         catch { /* Database initialization may still be in progress during construction. */ }
         RefreshSlotContextDisplay();
@@ -726,18 +832,15 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Set<T>(ref T field, T value, [CallerMemberName] string? propertyName = null) { field = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName)); }
-    private sealed class DelegateCommand(Action execute) : ICommand
+    private sealed class DelegateCommand(Action execute, Func<bool>? canExecute = null) : ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter)
-        {
-            return true;
-        }
-
+        public event EventHandler? CanExecuteChanged;
+        public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
+        public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 
         public void Execute(object? parameter)
         {
-            execute();
+            if (CanExecute(parameter)) execute();
         }
 
     }
@@ -755,6 +858,10 @@ public sealed class TimeSlotRow(int number, string name, TimeOnly startTime, Tim
     private TimeOnly _endTime = endTime;
     private readonly Dictionary<string, string> _scheduleText = new(StringComparer.Ordinal);
     private bool _canEditSlot = true;
+    internal int? SavedNumber { get; init; }
+    internal TimeOnly OriginalStartTime { get; } = startTime;
+    internal TimeOnly OriginalEndTime { get; } = endTime;
+    internal bool OriginalIsBreak { get; } = isBreak;
     public int Number { get => _number; set { if (_number == value) return; _number = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Number))); } }
     public string Name { get => _name; set { if (_name == value) return; _name = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name))); } }
     public TimeOnly StartTime { get => _startTime; set { if (_startTime == value) return; _startTime = value; NotifyTimeChanged(); } }

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using TimetableGenerator.Data;
 
@@ -234,16 +235,29 @@ public sealed class ProgramSemesterSubjectViewModel : INotifyPropertyChanged
         }
         var branchId = SelectedProgram.Id;
         var semesterId = SelectedSemester.Id;
-        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
-        var mappings = db.ProgramSemesterSubjects
-            .Where(x => mappingIds.Contains(x.Id) && x.BranchId == branchId && x.SemesterId == semesterId)
-            .ToList();
-        db.ProgramSemesterSubjects.RemoveRange(mappings);
-        db.SaveChanges();
-        Message = mappings.Count == 0
-            ? "The selected assignments are no longer present."
-            : $"Removed {mappings.Count} subject assignment(s).";
-        RefreshSubjects();
+        try
+        {
+            using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+            using var transaction = db.Database.BeginTransaction();
+            var mappings = db.ProgramSemesterSubjects
+                .Where(x => mappingIds.Contains(x.Id) && x.BranchId == branchId && x.SemesterId == semesterId)
+                .ToList();
+            var subjectIds = mappings.Select(x => x.SubjectId).ToArray();
+            var offerings = db.CourseOfferings.Where(x => x.Section.SemesterId == semesterId &&
+                x.AcademicYearId == SelectedSemester.AcademicYearId && subjectIds.Contains(x.SubjectId)).ToList();
+            foreach (var offering in offerings) offering.IsActive = false;
+            db.ProgramSemesterSubjects.RemoveRange(mappings);
+            db.SaveChanges();
+            transaction.Commit();
+            RefreshSubjects();
+            Message = mappings.Count == 0
+                ? "The selected assignments are no longer present."
+                : $"Removed {mappings.Count} subject assignment(s) and retired their course assignments.";
+        }
+        catch (Exception exception) when (exception is DbUpdateException or SqliteException)
+        {
+            Message = $"Could not remove curriculum subjects: {exception.GetBaseException().Message}";
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

@@ -288,7 +288,11 @@ public partial class MainWindow : Window
 
     private void OnRefreshMasterTimetableClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel) viewModel.RefreshMasterTimetable();
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.RefreshTimetableAcademicYears();
+            viewModel.RefreshSelectedTimetables();
+        }
     }
 
     private void OnTimetableViewTopClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -673,6 +677,7 @@ public partial class MainWindow : Window
                         cellControl = new Border
                         {
                             MinHeight = 84,
+                            CornerRadius = new Avalonia.CornerRadius(8),
                             Background = background,
                             BorderBrush = border,
                             BorderThickness = new Avalonia.Thickness(1),
@@ -685,6 +690,7 @@ public partial class MainWindow : Window
                         var button = new Button
                         {
                             MinHeight = 84,
+                            CornerRadius = new Avalonia.CornerRadius(8),
                             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
                             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
                             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
@@ -710,7 +716,7 @@ public partial class MainWindow : Window
 
     private void PopulateMasterTimetableGrid(MainWindowViewModel viewModel)
     {
-        PopulateTimetableGrid(MasterTimetableGridHost, viewModel.MasterTimetableRows.ToList(), viewModel.DivisionHeaders.Count, 145, viewModel.IsTimetableEditMode, true, 12);
+        PopulateTimetableGrid(MasterTimetableGridHost, viewModel.MasterTimetableRows.ToList(), viewModel.DivisionHeaders.ToList(), 145, viewModel.IsTimetableEditMode, true, 12);
     }
 
     private void PopulateIndividualTimetableGrids(MainWindowViewModel viewModel)
@@ -789,6 +795,7 @@ public partial class MainWindow : Window
                 var cellBorder = new Border
                 {
                     MinHeight = 72,
+                    CornerRadius = new Avalonia.CornerRadius(8),
                     Background = cell.Background,
                     BorderBrush = cell.BorderBrush,
                     BorderThickness = new Avalonia.Thickness(1),
@@ -808,6 +815,7 @@ public partial class MainWindow : Window
     private static Border CreateTimetableHeader(string text) => new()
     {
         MinHeight = 42,
+        CornerRadius = new Avalonia.CornerRadius(8),
         Background = ParseBrush("#4472C4"),
         BorderBrush = ParseBrush("#CBD5E1"),
         BorderThickness = new Avalonia.Thickness(1),
@@ -826,6 +834,7 @@ public partial class MainWindow : Window
     private static Border CreateTimetableBodyBorder(string text, Avalonia.Media.IBrush background, Avalonia.Media.IBrush borderBrush) => new()
     {
         MinHeight = 72,
+        CornerRadius = new Avalonia.CornerRadius(8),
         Background = background,
         BorderBrush = borderBrush,
         BorderThickness = new Avalonia.Thickness(1),
@@ -840,13 +849,22 @@ public partial class MainWindow : Window
         }
     };
 
-    private void PopulateTimetableGrid(ContentControl host, List<MasterTimetableLine> rows, int dataColumnCount, double dataColumnWidth, bool isEditMode, bool allowInteraction, double dayGap)
+    private void PopulateTimetableGrid(ContentControl host, List<MasterTimetableLine> rows, List<string> divisionHeaders, double dataColumnWidth, bool isEditMode, bool allowInteraction, double dayGap)
     {
         var grid = new Grid { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-        for (var column = 0; column < dataColumnCount; column++)
+        for (var column = 0; column < divisionHeaders.Count; column++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(dataColumnWidth) });
+        // Share column boundaries so rounded header and body corners meet consistently.
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 42 });
+        var headers = divisionHeaders.Prepend("TIME").Prepend("DAY").ToArray();
+        for (var column = 0; column < headers.Length; column++)
+        {
+            var header = CreateTimetableHeader(headers[column]);
+            Grid.SetColumn(header, column);
+            grid.Children.Add(header);
+        }
         var gridRowByDataRow = new int[rows.Count];
         for (var row = 0; row < rows.Count; row++)
         {
@@ -868,6 +886,7 @@ public partial class MainWindow : Window
             var dayBorder = new Border
             {
                 MinHeight = 72,
+                CornerRadius = new Avalonia.CornerRadius(8),
                 Background = ParseBrush("#EAF0F8"),
                 BorderBrush = ParseBrush("#CBD5E1"),
                 BorderThickness = new Avalonia.Thickness(1),
@@ -896,6 +915,7 @@ public partial class MainWindow : Window
                 var timeBorder = new Border
                 {
                     MinHeight = 72,
+                    CornerRadius = new Avalonia.CornerRadius(8),
                     Background = ParseBrush(isBreakRow ? "#DCE8F8" : "#EAF0F8"),
                     BorderBrush = ParseBrush(isBreakRow ? "#9BB7E2" : "#CBD5E1"),
                     BorderThickness = new Avalonia.Thickness(1),
@@ -930,6 +950,7 @@ public partial class MainWindow : Window
                 var cellBorder = new Border
                 {
                     MinHeight = 72,
+                    CornerRadius = new Avalonia.CornerRadius(8),
                     Background = isBreakRow ? ParseBrush("#DCE8F8") : cell.Background,
                     BorderBrush = isBreakRow ? ParseBrush("#9BB7E2") : cell.BorderBrush,
                     BorderThickness = new Avalonia.Thickness(1),
@@ -972,7 +993,8 @@ public partial class MainWindow : Window
             DataContext = session,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
-            Padding = new Avalonia.Thickness(5),
+            Padding = new Avalonia.Thickness(12, 8),
+            CornerRadius = new Avalonia.CornerRadius(8),
             Margin = new Avalonia.Thickness(1),
             Background = session.HasConflict
                 ? session.SessionBackground
@@ -1017,6 +1039,7 @@ public partial class MainWindow : Window
         {
             Foreground = ParseBrush("#1F2937"),
             FontWeight = Avalonia.Media.FontWeight.SemiBold,
+            TextAlignment = Avalonia.Media.TextAlignment.Center,
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             Inlines = new Avalonia.Controls.Documents.InlineCollection()
         };
@@ -1226,7 +1249,10 @@ public partial class MainWindow : Window
         stack.Children.Add(new TextBlock { Text = preview.CanImport ? $"Review {preview.Rows.Count} faculty row(s)" : "Workbook validation failed", FontSize = 20, FontWeight = Avalonia.Media.FontWeight.SemiBold });
         stack.Children.Add(new TextBlock { Text = "Existing preferences for these faculty members will be replaced. Blank ranks will be cleared; faculty not listed will remain unchanged.", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         if (preview.Errors.Count > 0)
+        {
             stack.Children.Add(new TextBlock { Text = string.Join(Environment.NewLine, preview.Errors), Foreground = Avalonia.Media.Brushes.Firebrick, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            stack.Children.Add(new TextBlock { Text = "Download the current template with Pref 1 through Pref 5 and correct the listed errors before importing.", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        }
         var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, Height = 330, ItemsSource = preview.Rows };
         grid.Columns.Add(new DataGridTextColumn { Header = "Faculty ID", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.FacultyCode)) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Faculty Name", Binding = new Avalonia.Data.Binding(nameof(FacultyPreferenceImportRow.FacultyName)) });
@@ -1266,8 +1292,13 @@ public partial class MainWindow : Window
             _ => null
         };
 
-        if (ReferenceEquals(tabs, MainTabs) && string.Equals(selectedHeader, "Master timetable", StringComparison.Ordinal))
-            ShowTimetableDetailsBriefly();
+        if (ReferenceEquals(tabs, MainTabs))
+        {
+            if (selectedHeader is "Master timetable" or "Timetable Views" or "Faculty Load" or "Time Slots"
+                && DataContext is MainWindowViewModel timetableViewModel && timetableViewModel.RefreshTimetableAcademicYears())
+                timetableViewModel.RefreshSelectedTimetables();
+            if (selectedHeader == "Master timetable") ShowTimetableDetailsBriefly();
+        }
 
         if (string.Equals(selectedHeader, "Faculty", StringComparison.Ordinal)
             && DataContext is MainWindowViewModel viewModel)

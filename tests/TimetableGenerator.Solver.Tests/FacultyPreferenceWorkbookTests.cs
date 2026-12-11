@@ -57,7 +57,8 @@ public sealed class FacultyPreferenceWorkbookTests
             }
             var preview = await Validate(path, ("F1", "One", "A", "", "B"));
             Assert.True(preview.CanImport);
-            FacultyPreferenceWorkbook.Apply(new AppDbContext(ProjectDatabase.CreateOptions(path)), preview);
+            await using (var importing = new AppDbContext(ProjectDatabase.CreateOptions(path)))
+                FacultyPreferenceWorkbook.Apply(importing, preview);
             await using (var verify = new AppDbContext(ProjectDatabase.CreateOptions(path)))
             {
                 var first = await verify.FacultyPreferences.SingleAsync(x => x.FacultyId == faculty1);
@@ -95,7 +96,7 @@ public sealed class FacultyPreferenceWorkbookTests
             var preview = await Validate(path, ("F1", "One", "NEW", "", ""), ("F2", "Two", "NEW", "", ""));
             Assert.True(preview.CanImport);
             await using (var addFailureTrigger = new AppDbContext(ProjectDatabase.CreateOptions(path)))
-                await addFailureTrigger.Database.ExecuteSqlRawAsync("CREATE TRIGGER FailSecondPreference BEFORE INSERT ON FacultyPreferences WHEN (SELECT COUNT(*) FROM FacultyPreferences) >= 2 BEGIN SELECT RAISE(ABORT, 'simulated preference write failure'); END;");
+                await addFailureTrigger.Database.ExecuteSqlRawAsync("CREATE TRIGGER FailSecondPreference BEFORE UPDATE ON FacultyPreferences WHEN (SELECT COUNT(*) FROM FacultyPreferences WHERE Preference1SubjectId = (SELECT Id FROM Subjects WHERE Code = 'NEW')) >= 1 BEGIN SELECT RAISE(ABORT, 'simulated preference write failure'); END;");
             await using (var importing = new AppDbContext(ProjectDatabase.CreateOptions(path)))
                 Assert.Throws<DbUpdateException>(() => FacultyPreferenceWorkbook.Apply(importing, preview));
             await using var verify = new AppDbContext(ProjectDatabase.CreateOptions(path));
@@ -122,6 +123,15 @@ public sealed class FacultyPreferenceWorkbookTests
 
             var preview = await Validate(path, (" f1 ", "One", " cs101 ", "", ""));
             Assert.True(preview.CanImport);
+            Assert.Equal("CS101", Assert.Single(preview.Rows).Preference1);
+            await using (var importing = new AppDbContext(ProjectDatabase.CreateOptions(path)))
+                FacultyPreferenceWorkbook.Apply(importing, preview);
+            await using (var verify = new AppDbContext(ProjectDatabase.CreateOptions(path)))
+            {
+                var preference = await verify.FacultyPreferences.Include(x => x.Faculty).Include(x => x.Preference1Subject).SingleAsync();
+                Assert.Equal("F1", preference.Faculty.EmployeeCode);
+                Assert.Equal("CS101", preference.Preference1Subject?.Code);
+            }
 
             using var workbook = new XLWorkbook();
             var sheet = workbook.Worksheets.Add("Faculty Preferences");
@@ -135,6 +145,52 @@ public sealed class FacultyPreferenceWorkbookTests
             var invalid = FacultyPreferenceWorkbook.Validate(db, stream);
             Assert.False(invalid.CanImport);
             Assert.Contains(invalid.Errors, error => error.Contains("no more than 8 columns", StringComparison.Ordinal));
+        }
+        finally { DeleteDatabase(path); }
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public async Task ImportRequiresAllFivePreferenceColumnsBeforeClearingRanks(int columnCount)
+    {
+        var path = DatabasePath();
+        try
+        {
+            await ProjectDatabase.InitializeAsync(path);
+            Guid fourthId, fifthId;
+            await using (var setup = new AppDbContext(ProjectDatabase.CreateOptions(path)))
+            {
+                var faculty = new FacultyEntity { EmployeeCode = "F1", Name = "One" };
+                var fourth = new SubjectEntity { Code = "D", Name = "Fourth" };
+                var fifth = new SubjectEntity { Code = "E", Name = "Fifth" };
+                setup.AddRange(faculty, fourth, fifth);
+                await setup.SaveChangesAsync();
+                fourthId = fourth.Id;
+                fifthId = fifth.Id;
+                setup.FacultyPreferences.Add(new FacultyPreferenceEntity
+                {
+                    FacultyId = faculty.Id, Preference4SubjectId = fourthId, Preference5SubjectId = fifthId
+                });
+                await setup.SaveChangesAsync();
+            }
+            await using var db = new AppDbContext(ProjectDatabase.CreateOptions(path));
+            using var template = new MemoryStream(FacultyPreferenceWorkbook.GenerateTemplate(db));
+            using var workbook = new XLWorkbook(template);
+            if (columnCount < 8) workbook.Worksheet("Faculty Preferences").Columns(columnCount + 1, 8).Delete();
+            using var input = new MemoryStream();
+            workbook.SaveAs(input);
+            input.Position = 0;
+            var preview = FacultyPreferenceWorkbook.Validate(db, input);
+            Assert.Equal(columnCount == 8, preview.CanImport);
+            if (columnCount == 8) FacultyPreferenceWorkbook.Apply(db, preview);
+            else Assert.Throws<InvalidOperationException>(() => FacultyPreferenceWorkbook.Apply(db, preview));
+
+            await using var verify = new AppDbContext(ProjectDatabase.CreateOptions(path));
+            var saved = await verify.FacultyPreferences.SingleAsync();
+            Assert.Equal(columnCount == 8 ? (Guid?)null : fourthId, saved.Preference4SubjectId);
+            Assert.Equal(columnCount == 8 ? (Guid?)null : fifthId, saved.Preference5SubjectId);
         }
         finally { DeleteDatabase(path); }
     }

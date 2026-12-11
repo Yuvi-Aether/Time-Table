@@ -1,5 +1,6 @@
 using TimetableGenerator.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using System.Text.Json;
 
 namespace TimetableGenerator.Data;
@@ -20,22 +21,50 @@ public sealed class TimetableEntryService(AppDbContext context)
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Replaces the displayed master timetable and clears old faculty assignments.</summary>
-    public async Task ReplaceAllEntriesAsync(IReadOnlyList<TimetableEntry> entries, CancellationToken cancellationToken = default)
+    /// <summary>Replaces the saved timetable for the selected academic year.</summary>
+    public Task ReplaceEntriesForAcademicYearAsync(Guid academicYearId, IReadOnlyList<TimetableEntry> entries, CancellationToken cancellationToken = default) =>
+        TryReplaceEntriesForAcademicYearAsync(academicYearId, entries, null, cancellationToken);
+
+    /// <summary>Reads the change counter on the connection held open throughout generation.</summary>
+    public async Task<long> ReadDataVersionAsync(CancellationToken cancellationToken = default)
     {
+        await using var command = context.Database.GetDbConnection().CreateCommand();
+        command.Transaction = context.Database.CurrentTransaction?.GetDbTransaction();
+        command.CommandText = "PRAGMA data_version;";
+        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    public async Task<bool> TryReplaceEntriesForAcademicYearAsync(Guid academicYearId, IReadOnlyList<TimetableEntry> entries,
+        long? expectedDataVersion, CancellationToken cancellationToken = default)
+    {
+        var replacements = entries.SelectMany(ToEntities).ToArray();
+        var offeringIds = replacements.Select(x => x.CourseOfferingId).ToHashSet();
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        await context.TimetableEntries.ExecuteDeleteAsync(cancellationToken);
+        if (expectedDataVersion.HasValue && await ReadDataVersionAsync(cancellationToken) != expectedDataVersion.Value)
+            return false;
+        var matchingOfferings = await context.CourseOfferings.CountAsync(
+            x => x.AcademicYearId == academicYearId && x.Section.Semester.AcademicYearId == academicYearId && offeringIds.Contains(x.Id),
+            cancellationToken);
+        if (matchingOfferings != offeringIds.Count)
+            throw new InvalidOperationException("The generated timetable contains course offerings outside the selected academic year.");
+
+        await context.TimetableEntries.Where(x => x.CourseOffering.AcademicYearId == academicYearId)
+            .ExecuteDeleteAsync(cancellationToken);
         context.ChangeTracker.Clear();
-        context.TimetableEntries.AddRange(entries.SelectMany(ToEntities));
+        context.TimetableEntries.AddRange(replacements);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     /// <summary>
     /// Retrieves all timetable entries for a given academic year.
     /// Eagerly loads related entities (CourseOffering with Subject/Section/Faculty, Room, StartTimePeriod).
     /// </summary>
-    public async Task<List<TimetableEntry>> GetEntriesByAcademicYearAsync(Guid academicYearId, CancellationToken cancellationToken = default)
+    public Task<List<TimetableEntry>> GetEntriesByAcademicYearAsync(Guid academicYearId, CancellationToken cancellationToken = default) =>
+        GetEntriesByAcademicYearAsync(academicYearId, includeInactive: false, cancellationToken);
+
+    public async Task<List<TimetableEntry>> GetEntriesByAcademicYearAsync(Guid academicYearId, bool includeInactive, CancellationToken cancellationToken = default)
     {
         var entities = await context.TimetableEntries
             .AsNoTracking()
@@ -50,7 +79,10 @@ public sealed class TimetableEntryService(AppDbContext context)
             .Include(x => x.FacultyOverride)
             .Include(x => x.Room)
             .Include(x => x.StartTimePeriod)
-            .Where(x => x.CourseOffering.AcademicYearId == academicYearId && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive)
+            .Where(x => x.CourseOffering.AcademicYearId == academicYearId &&
+                (includeInactive || x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive
+                    && x.CourseOffering.Section.Semester.AcademicYearId == academicYearId
+                    && x.CourseOffering.Section.Semester.IsActive && x.CourseOffering.Section.Semester.Branch.IsActive))
             .ToListAsync(cancellationToken);
 
         return entities.Select(e => ToDomain(e)).ToList();
@@ -129,7 +161,8 @@ public sealed class TimetableEntryService(AppDbContext context)
             entity.Room.Name,
             entity.Room.Type,
             entity.Room.IsLab,
-            entity.Room.IsActive
+            entity.Room.IsActive,
+            entity.Room.AllowCombinedLab
         );
 
         var timePeriod = new TimePeriod(

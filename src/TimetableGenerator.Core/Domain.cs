@@ -12,7 +12,7 @@ public sealed record Section(Guid Id, string Name, bool IsActive = true, string?
     public string DisplayName => BranchCode is null || SemesterNumber is null ? Name : $"{BranchCode} S{SemesterNumber} {Name}";
 }
 public sealed record LabBatch(Guid Id, Guid SectionId, string Name, bool IsActive = true);
-public sealed record Room(Guid Id, string Name, RoomType Type, bool IsLab, bool IsActive = true);
+public sealed record Room(Guid Id, string Name, RoomType Type, bool IsLab, bool IsActive = true, bool AllowCombinedLab = false);
 public sealed record Subject(Guid Id, string Code, string Name, int DefaultSessionDuration, bool RequiresConsecutivePeriods, RoomType? RequiredRoomType = null);
 public sealed record CourseOffering(Guid Id, Subject Subject, Section Section, Faculty? Faculty, int LectureHours, int LabHours, int TutorialHours, Faculty? CoFaculty = null);
 /// <summary>Weekly lab hours required for one student batch within a class section.</summary>

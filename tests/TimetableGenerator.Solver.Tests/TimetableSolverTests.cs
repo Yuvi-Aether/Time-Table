@@ -314,8 +314,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true),
-                new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, true)
+                new Room(Guid.NewGuid(), "Lab 1", RoomType.ComputerLab, true, AllowCombinedLab: true),
+                new Room(Guid.NewGuid(), "Lab 2", RoomType.ComputerLab, true, AllowCombinedLab: true)
             ],
             Periods = periods,
             Offerings = [offeringA, offeringB, offeringC],
@@ -359,8 +359,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, true),
-                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, true)
+                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, true, AllowCombinedLab: true),
+                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, true, AllowCombinedLab: true)
             ],
             Periods = periods,
             Offerings = [offeringA, offeringB],
@@ -410,8 +410,8 @@ public sealed class TimetableSolverTests
             Faculty = [],
             Rooms =
             [
-                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, true),
-                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, true)
+                new Room(Guid.NewGuid(), "Lab 8112", RoomType.ComputerLab, true, AllowCombinedLab: true),
+                new Room(Guid.NewGuid(), "Lab 8113", RoomType.ComputerLab, true, AllowCombinedLab: true)
             ],
             Periods = periods,
             Offerings = offerings,

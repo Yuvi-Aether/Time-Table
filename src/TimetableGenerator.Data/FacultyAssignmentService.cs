@@ -108,7 +108,7 @@ public sealed class FacultyAssignmentService(AppDbContext context)
         var excludedEntryIds = new HashSet<Guid> { target.Id, pairedEntryId };
         var competingEntries = context.TimetableEntries.AsNoTracking()
             .Include(x => x.StartTimePeriod)
-            .Where(x => x.FacultyOverrideId == facultyId)
+            .Where(x => x.FacultyOverrideId == facultyId && x.CourseOffering.AcademicYearId == target.CourseOffering.AcademicYearId)
             .ToList();
         return competingEntries.All(other => excludedEntryIds.Contains(other.Id) ||
             !string.Equals(other.StartTimePeriod.Day, target.StartTimePeriod.Day, StringComparison.OrdinalIgnoreCase) ||
@@ -159,14 +159,18 @@ public sealed class FacultyAssignmentService(AppDbContext context)
         return compact.Length == 0 ? '\0' : compact[^1];
     }
 
-    public IReadOnlySet<Guid> GetConflictingEntryIds()
+    public IReadOnlySet<Guid> GetConflictingEntryIds(Guid? academicYearId = null, bool includeInactive = false)
     {
         var periods = context.TimePeriods.AsNoTracking().ToList();
         var domainPeriods = periods.Select(ToDomainPeriod).ToList();
         var periodById = periods.ToDictionary(x => x.Id);
         var combinedLabRoomIds = context.Rooms.AsNoTracking().Where(x => x.AllowCombinedLab).Select(x => x.Id).ToHashSet();
         var intervals = new List<FacultyScheduleInterval>();
-        var entries = new TimetableEntryService(context).GetAllEntriesAsync().GetAwaiter().GetResult()
+        var entryService = new TimetableEntryService(context);
+        var entryTask = academicYearId is Guid yearId
+            ? entryService.GetEntriesByAcademicYearAsync(yearId, includeInactive)
+            : entryService.GetAllEntriesAsync();
+        var entries = entryTask.GetAwaiter().GetResult()
             .Where(x => x.Faculty != null)
             .ToList();
         var groupedEntries = entries.GroupBy(x => x.SessionType == SessionType.Lab && combinedLabRoomIds.Contains(x.Room.Id)

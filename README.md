@@ -23,7 +23,7 @@ dotnet test TimetableGenerator.sln
 dotnet run --project src/TimetableGenerator.App
 ```
 
-On first launch, enter your institute name. Then use the setup tabs to add academic structure, faculty, subjects and curriculum, course assignments, rooms and labs, and working periods. Review availability and time-slot rules, then choose **Generate master timetable**. Use the **Timetable Views** and **Faculty Load** tabs to review the result and export workbooks.
+On first launch, enter your institute name. Then use the setup tabs to add academic structure, faculty, subjects and curriculum, course assignments, rooms and labs, and working periods. Review availability and time-slot rules. In **Master timetable**, select an active academic year and choose **Generate master timetable**. Generation replaces only the selected year's timetable. Select an earlier year to view its saved schedule, including inactive years. Use **Timetable Views** and **Faculty Load** to review and export the selected year's schedules.
 
 ## Keyboard shortcuts
 

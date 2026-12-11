@@ -46,10 +46,16 @@ public sealed class TimetableSolver
                 .Select(x => $"Not enough eligible placements for {x.Subject.Code} ({x.SessionType}): requires {x.RequiredCount}, has {x.Candidates.Count}.").ToList());
 
         var all = new List<Candidate>(sessions.Sum(x => x.Candidates.Count));
+        var variablesByPlacement = new Dictionary<CandidatePlacement, Candidate>();
         foreach (var session in sessions)
         {
             foreach (var placement in session.Candidates)
             {
+                if (variablesByPlacement.TryGetValue(placement, out var sharedCandidate))
+                {
+                    session.Variables.Add(sharedCandidate);
+                    continue;
+                }
                 var candidate = new Candidate(placement, session.Candidates.Count) { Variable = model.NewBoolVar($"s{session.Number}_c{all.Count}") };
                 IReadOnlyList<CourseOffering?> facultyScopes = candidate.Entry.SessionType == SessionType.Lab && candidate.Entry.CoveredOfferings.Count > 1
                     ? candidate.Entry.CoveredOfferings.Select(x => (CourseOffering?)x).ToList()
@@ -68,10 +74,18 @@ public sealed class TimetableSolver
                     model.Add(LinearExpr.Sum(choices.Select(x => x.Variable)) == candidate.Variable);
                 }
                 session.Variables.Add(candidate);
+                variablesByPlacement.Add(placement, candidate);
                 all.Add(candidate);
             }
             // Repeated weekly sessions share one placement set; cardinality removes symmetric copies.
             model.Add(LinearExpr.Sum(session.Variables.Select(x => x.Variable)) == session.RequiredCount);
+        }
+        foreach (var session in sessions.Where(x => x.PairedSession is not null))
+        {
+            var pairedSession = session.PairedSession!;
+            foreach (var periodId in session.Variables.Concat(pairedSession.Variables).Select(x => x.Entry.StartPeriod.Id).Distinct())
+                model.Add(SumOrZero(session.Variables.Where(x => x.Entry.StartPeriod.Id == periodId).Select(x => x.Variable)) ==
+                    SumOrZero(pairedSession.Variables.Where(x => x.Entry.StartPeriod.Id == periodId).Select(x => x.Variable)));
         }
         var searchOrder = all
             .OrderBy(x => DayPriorityByName.TryGetValue(x.Entry.StartPeriod.Day, out var dayPriority) ? dayPriority : int.MaxValue)
@@ -122,7 +136,7 @@ public sealed class TimetableSolver
         }
 
         AddPreferenceObjective(model, all, sessions, extraLabBlocks, labSubjectRepetitions,
-            problem.PreferredLectureRoomBySection, problem.PreferredLabRoomPrefixBySection, settings);
+            problem, settings);
         // Search workers multiply memory use; keep automatic mode single-worker by default.
         var workers = settings.Workers > 0 ? settings.Workers : 1;
         var solver = new CpSolver { StringParameters = $"max_time_in_seconds:{settings.MaximumSolveSeconds} num_search_workers:{workers} random_seed:{settings.RandomSeed} search_branching:PARTIAL_FIXED_SEARCH" };
@@ -347,7 +361,16 @@ public sealed class TimetableSolver
                         if (pairedBatch != null)
                         {
                             handledBatchLabs.Add((pairedBatch.CourseOfferingId, pairedBatch.Batch.Id));
-                            AddSessions(sessions, problem, candidateContext, [offering, pairedOffering!], SessionType.Lab, batchOffering.LabHours, [batchOffering.Batch, pairedBatch.Batch]);
+                            var leftSession = AddSessions(sessions, problem, candidateContext, [offering], SessionType.Lab, batchOffering.LabHours, [batchOffering.Batch]);
+                            var rightSession = AddSessions(sessions, problem, candidateContext, [pairedOffering!], SessionType.Lab, pairedBatch.LabHours, [pairedBatch.Batch]);
+                            if (leftSession is not null && rightSession is not null)
+                            {
+                                var sharedPlacements = CreateCandidates(problem, candidateContext, [offering, pairedOffering!],
+                                    SessionType.Lab, 2, [batchOffering.Batch, pairedBatch.Batch]).ToList();
+                                leftSession.PairedSession = rightSession;
+                                leftSession.Candidates.AddRange(sharedPlacements);
+                                rightSession.Candidates.AddRange(sharedPlacements);
+                            }
                         }
                         else
                         {
@@ -360,15 +383,17 @@ public sealed class TimetableSolver
         return sessions;
     }
 
-    private static void AddSessions(List<Session> sessions, TimetableProblem problem, CandidateContext candidateContext, CourseOffering[] offerings, SessionType type, int hours, IReadOnlyList<LabBatch> batches)
+    private static Session? AddSessions(List<Session> sessions, TimetableProblem problem, CandidateContext candidateContext, CourseOffering[] offerings, SessionType type, int hours, IReadOnlyList<LabBatch> batches)
     {
         var offering = offerings[0];
         var duration = type == SessionType.Lab ? 2 : 1;
-        if (duration < 1 || hours % duration != 0) return;
+        if (duration < 1 || hours % duration != 0) return null;
         var requiredCount = hours / duration;
-        if (requiredCount == 0) return;
+        if (requiredCount == 0) return null;
         var candidates = CreateCandidates(problem, candidateContext, offerings, type, duration, batches).ToList();
-        sessions.Add(new Session(sessions.Count, offering.Subject, type, batches, requiredCount, candidates));
+        var session = new Session(sessions.Count, offering.Subject, type, batches, requiredCount, candidates);
+        sessions.Add(session);
+        return session;
     }
 
     private static IEnumerable<CandidatePlacement> CreateCandidates(TimetableProblem problem, CandidateContext context, CourseOffering[] offerings, SessionType sessionType, int duration, IReadOnlyList<LabBatch> batches)
@@ -381,7 +406,8 @@ public sealed class TimetableSolver
         foreach (var sectionId in offerings.Select(x => x.Section.Id).Distinct())
             if (context.SectionUnavailable.TryGetValue(sectionId, out var unavailableSectionPeriods))
                 sectionBlocked.UnionWith(unavailableSectionPeriods);
-        var compatibleRooms = problem.Rooms.Where(x => x.IsActive && IsRoomCompatible(x, offering.Subject, sessionType)).ToList();
+        var compatibleRooms = problem.Rooms.Where(x => x.IsActive && IsRoomCompatible(x, offering.Subject, sessionType)
+            && (batches.Count <= 1 && offerings.Length <= 1 || x.AllowCombinedLab)).ToList();
         foreach (var start in context.TeachingPeriods)
         {
             if (!context.OccupiedByStartAndDuration.TryGetValue((start.Id, duration), out var occupied) ||
@@ -733,7 +759,8 @@ public sealed class TimetableSolver
         candidate.Room.Id == locked.Room.Id && candidate.StartPeriod.Id == locked.StartPeriod.Id &&
         candidate.Duration == locked.Duration &&
         (locked.AttendingBatches.Count == 0 && locked.SessionType == SessionType.Lab ||
-         candidate.AttendingBatches.Select(x => x.Id).ToHashSet().SetEquals(locked.AttendingBatches.Select(x => x.Id)));
+         candidate.AttendingBatches.Where(batch => locked.CoveredOfferings.Any(offering => offering.Section.Id == batch.SectionId))
+            .Select(x => x.Id).ToHashSet().SetEquals(locked.AttendingBatches.Select(x => x.Id)));
 
     private static void RemovePlacementsConflictingWithLocks(List<Session> sessions, TimetableProblem problem)
     {
@@ -781,14 +808,49 @@ public sealed class TimetableSolver
 
     private static void AddPreferenceObjective(CpModel model, IEnumerable<Candidate> candidates,
         IReadOnlyCollection<Session> sessions, List<IntVar> extraLabBlocks, List<IntVar> labSubjectRepetitions,
-        IReadOnlyDictionary<Guid, Guid> preferredLectureRoomBySection,
-        IReadOnlyDictionary<Guid, string> preferredLabRoomPrefixBySection,
-        SolverSettings settings)
+        TimetableProblem problem, SolverSettings settings)
     {
         var terms = new List<LinearExpr>();
         var candidateRows = candidates.ToList();
+        var preferredLectureRoomBySection = problem.PreferredLectureRoomBySection;
+        var preferredLabRoomPrefixBySection = problem.PreferredLabRoomPrefixBySection;
+        var roomAvailability = problem.RoomAvailability.ToLookup(row => row.ResourceId);
+        var sectionAvailability = problem.SectionAvailability.ToLookup(row => row.ResourceId);
+        var facultyAvailability = problem.FacultyAvailability.ToLookup(row => row.ResourceId);
+        var maximumPlacementAvailabilityPenalty = 0;
+        var maximumFacultyAvailabilityPenalty = 0;
+        var softRuleCount = 0;
+        foreach (var rule in problem.TimeSlotRules.Where(rule => !rule.IsLocked))
+        {
+            var placements = candidateRows.Where(candidate => candidate.Entry.StartPeriod.Id == rule.TimePeriodId &&
+                candidate.Entry.Subject.Id == rule.SubjectId && candidate.Entry.CoveredOfferings.Any(offering => offering.Section.Id == rule.SectionId));
+            var matches = rule.FacultyId is Guid facultyId
+                ? placements.SelectMany(candidate => candidate.FacultyChoices.Where(choice => choice.Faculty?.Id == facultyId &&
+                    (choice.OfferingId is null || candidate.Entry.CoveredOfferings.Any(offering =>
+                        offering.Id == choice.OfferingId && offering.Section.Id == rule.SectionId))).Select(choice => choice.Variable))
+                : placements.Select(candidate => candidate.Variable);
+            var missed = model.NewBoolVar($"soft_slot_{softRuleCount++}");
+            var matchedCount = SumOrZero(matches.Distinct());
+            model.Add(matchedCount >= 1).OnlyEnforceIf(missed.Not());
+            model.Add(matchedCount == 0).OnlyEnforceIf(missed);
+            terms.Add(missed);
+        }
+        // Favor sharing an eligible lab when the other scheduling preferences tie.
+        terms.AddRange(candidateRows.Where(x => x.Entry.SessionType == SessionType.Lab)
+            .Select(x => LinearExpr.Term(x.Variable, 1)));
         foreach (var candidate in candidateRows)
         {
+            var availabilityPenalty = AvailabilityPreferencePenalty(roomAvailability, candidate.Entry.Room.Id, candidate.OccupiedPeriodIds)
+                + candidate.Entry.CoveredOfferings.Select(offering => offering.Section.Id).Distinct()
+                    .Sum(sectionId => AvailabilityPreferencePenalty(sectionAvailability, sectionId, candidate.OccupiedPeriodIds));
+            maximumPlacementAvailabilityPenalty = Math.Max(maximumPlacementAvailabilityPenalty, availabilityPenalty);
+            if (availabilityPenalty > 0) terms.Add(LinearExpr.Term(candidate.Variable, availabilityPenalty));
+            foreach (var choice in candidate.FacultyChoices.Where(choice => choice.Faculty is not null))
+            {
+                var facultyPenalty = AvailabilityPreferencePenalty(facultyAvailability, choice.Faculty!.Id, candidate.OccupiedPeriodIds);
+                maximumFacultyAvailabilityPenalty = Math.Max(maximumFacultyAvailabilityPenalty, facultyPenalty);
+                if (facultyPenalty > 0) terms.Add(LinearExpr.Term(choice.Variable, facultyPenalty));
+            }
             foreach (var offering in candidate.Entry.CoveredOfferings)
             {
                 if (candidate.Entry.SessionType == SessionType.Lecture &&
@@ -804,7 +866,10 @@ public sealed class TimetableSolver
         var selectedSessionsUpperBound = sessions.Sum(x => (long)x.RequiredCount);
         var offeringsPerCandidateUpperBound = Math.Max(1, candidateRows.Select(x => x.Entry.CoveredOfferings.Count).DefaultIfEmpty(1).Max());
         var maximumRoomPreferenceWeight = Math.Max(Math.Abs((long)settings.PreferredLectureRoomWeight), Math.Abs((long)settings.PreferredLabRoomZoneWeight));
-        var maximumRoomPreferenceCost = selectedSessionsUpperBound * offeringsPerCandidateUpperBound * maximumRoomPreferenceWeight;
+        var maximumSoftPreferenceCost = softRuleCount + selectedSessionsUpperBound *
+            (maximumPlacementAvailabilityPenalty + (long)offeringsPerCandidateUpperBound * maximumFacultyAvailabilityPenalty);
+        var maximumRoomPreferenceCost = selectedSessionsUpperBound * offeringsPerCandidateUpperBound * maximumRoomPreferenceWeight
+            + selectedSessionsUpperBound + maximumSoftPreferenceCost;
         var labSubjectRepetitionPenalty = maximumRoomPreferenceCost + 1;
         var maximumLabRepetitionCount = selectedSessionsUpperBound * offeringsPerCandidateUpperBound;
         var maximumSubjectDiversityCost = maximumLabRepetitionCount * labSubjectRepetitionPenalty;
@@ -832,6 +897,10 @@ public sealed class TimetableSolver
 
         if (terms.Count > 0) model.Minimize(LinearExpr.Sum(terms));
     }
+
+    private static int AvailabilityPreferencePenalty(ILookup<Guid, Availability> availability, Guid resourceId, IReadOnlyCollection<Guid> occupiedPeriods) =>
+        availability[resourceId].Count(row => row.Type == AvailabilityType.Avoid && occupiedPeriods.Contains(row.TimePeriodId) ||
+            row.Type == AvailabilityType.Preferred && !occupiedPeriods.Contains(row.TimePeriodId));
 
     private sealed class CandidateContext
     {
@@ -912,6 +981,7 @@ public sealed class TimetableSolver
         public int RequiredCount { get; } = requiredCount;
         public List<CandidatePlacement> Candidates { get; } = candidates;
         public List<Candidate> Variables { get; } = new(candidates.Count);
+        public Session? PairedSession { get; set; }
     }
 }
 

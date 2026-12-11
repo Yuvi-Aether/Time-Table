@@ -23,9 +23,6 @@ public static class TimetableViewsWorkbook
             var schedule = schedules[index];
             if (schedule.Semesters.Count > 6)
                 throw new InvalidOperationException($"The faculty timetable template has six semester columns, but {schedule.FacultyName} has {schedule.Semesters.Count} active semesters.");
-            if (schedule.Periods.Count > 6)
-                throw new InvalidOperationException($"The faculty timetable template has six period rows, but {schedule.FacultyName} has {schedule.Periods.Count} daily periods.");
-
             var sheetName = CreateFacultySheetName(schedule.FacultyName, usedSheetNames);
             var sheet = index == 0 ? templateSheet : templateSheet.CopyTo(sheetName);
             sheet.Name = sheetName;
@@ -235,6 +232,7 @@ public static class TimetableViewsWorkbook
             throw new InvalidOperationException($"The faculty timetable template supports Monday to Saturday only ({schedule.FacultyName}).");
 
         sheet.Cell("F5").Value = instituteName;
+        sheet.Range("F5:M5").Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         sheet.Cell("F6").Value = schedule.DepartmentBranch;
         sheet.Cell("F7").Value = schedule.FacultyName;
         sheet.Cell("F8").Value = string.IsNullOrWhiteSpace(currentTerm) ? "TERM" : $"TERM {currentTerm}";
@@ -259,13 +257,25 @@ public static class TimetableViewsWorkbook
         sheet.Range("H9:M9").Style.Alignment.WrapText = true;
         sheet.Row(9).AdjustToContents();
 
+        var periodRowCount = Math.Max(6, schedule.Periods.Select(period => period.Number).DefaultIfEmpty(0).Max());
+        var extraPeriodRows = periodRowCount - 6;
+        if (extraPeriodRows > 0)
+        {
+            sheet.Row(18).InsertRowsAbove(extraPeriodRows);
+            for (var row = 18; row < 18 + extraPeriodRows; row++)
+            {
+                sheet.Range(row, 6, row, 13).Style = sheet.Range(17, 6, 17, 13).Style;
+                sheet.Row(row).Height = sheet.Row(17).Height;
+            }
+        }
+
         var dayNames = templateDays;
         for (var dayIndex = 0; dayIndex < dayNames.Length; dayIndex++)
             sheet.Cell(11, 8 + dayIndex).Value = dayNames[dayIndex][..3].ToUpperInvariant();
         sheet.Cell("G11").Value = "TIME";
 
-        var weeklyRows = new List<MasterTimetableLine>(6);
-        for (var periodNumber = 1; periodNumber <= 6; periodNumber++)
+        var weeklyRows = new List<MasterTimetableLine>(periodRowCount);
+        for (var periodNumber = 1; periodNumber <= periodRowCount; periodNumber++)
         {
             var row = 11 + periodNumber;
             sheet.Cell(row, 6).Value = periodNumber;
@@ -278,15 +288,18 @@ public static class TimetableViewsWorkbook
             sheet.Cell(row, 7).Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
             var cells = new List<MasterTimetableCell>(dayNames.Length);
+            var previousPeriod = schedule.Periods.FirstOrDefault(x => x.Number == periodNumber - 1);
 
             for (var dayIndex = 0; dayIndex < dayNames.Length; dayIndex++)
             {
                 var line = schedule.Rows.FirstOrDefault(x =>
                     string.Equals(x.Day, dayNames[dayIndex], StringComparison.OrdinalIgnoreCase) &&
-                    TryGetDisplayPeriodNumber(x.TimeSlot, out var number) && number == periodNumber);
+                    period is not null && TryGetTimeRange(x.TimeSlot, out var timeRange) &&
+                    timeRange == (period.StartTime, period.EndTime));
                 var previousLine = schedule.Rows.FirstOrDefault(x =>
                     string.Equals(x.Day, dayNames[dayIndex], StringComparison.OrdinalIgnoreCase) &&
-                    TryGetDisplayPeriodNumber(x.TimeSlot, out var number) && number == periodNumber - 1);
+                    previousPeriod is not null && TryGetTimeRange(x.TimeSlot, out var timeRange) &&
+                    timeRange == (previousPeriod.StartTime, previousPeriod.EndTime));
                 var sessions = line?.Cells.SelectMany(cell => cell.Sessions).DistinctBy(session => session.EntryId).ToList() ?? [];
                 if (!AreAdjacentTimeSlots(previousLine?.TimeSlot, line?.TimeSlot))
                     sessions = sessions.Select(session => session.IsContinuation ? session with { IsContinuation = false } : session).ToList();
@@ -327,29 +340,32 @@ public static class TimetableViewsWorkbook
         for (var periodIndex = 0; periodIndex < scheduleRowHeights.Length; periodIndex++)
             sheet.Row(12 + periodIndex).Height = scheduleRowHeights[periodIndex];
 
-        sheet.Cell("G19").Value = "subject";
-        sheet.Cell("H19").Value = "theory Load";
-        sheet.Cell("I19").Value = "Practical Load";
-        sheet.Cell("J19").Value = "Tutorial Load";
-        sheet.Cell("K19").Value = "Total";
+        var workloadHeaderRow = 19 + extraPeriodRows;
+        var firstWorkloadRow = workloadHeaderRow + 1;
+        var templateTotalRow = 24 + extraPeriodRows;
+        sheet.Cell(workloadHeaderRow, 7).Value = "subject";
+        sheet.Cell(workloadHeaderRow, 8).Value = "theory Load";
+        sheet.Cell(workloadHeaderRow, 9).Value = "Practical Load";
+        sheet.Cell(workloadHeaderRow, 10).Value = "Tutorial Load";
+        sheet.Cell(workloadHeaderRow, 11).Value = "Total";
 
         var subjects = schedule.WorkloadRows
             .Where(x => !string.Equals(x.Subject, "Total", StringComparison.OrdinalIgnoreCase))
             .ToList();
         var detailRowCount = Math.Max(4, subjects.Count);
-        sheet.Range("F24:G24").Unmerge();
+        sheet.Range(templateTotalRow, 6, templateTotalRow, 7).Unmerge();
         if (detailRowCount > 4)
         {
-            sheet.Row(24).InsertRowsAbove(detailRowCount - 4);
-            var totalRowAfterInsert = 20 + detailRowCount;
-            for (var row = 24; row < totalRowAfterInsert; row++)
+            sheet.Row(templateTotalRow).InsertRowsAbove(detailRowCount - 4);
+            var totalRowAfterInsert = firstWorkloadRow + detailRowCount;
+            for (var row = templateTotalRow; row < totalRowAfterInsert; row++)
             for (var column = 6; column <= 11; column++)
-                sheet.Cell(row, column).Style = sheet.Cell(23, column).Style;
+                sheet.Cell(row, column).Style = sheet.Cell(templateTotalRow - 1, column).Style;
         }
 
         for (var index = 0; index < detailRowCount; index++)
         {
-            var row = 20 + index;
+            var row = firstWorkloadRow + index;
             sheet.Cell(row, 6).Value = index + 1;
             if (index >= subjects.Count) continue;
             var subject = subjects[index];
@@ -362,13 +378,15 @@ public static class TimetableViewsWorkbook
             sheet.Row(row).Height = Math.Max(sheet.Row(row).Height, EstimateWrappedRowHeight(subject.Subject, sheet.Column(7).Width));
         }
 
-        var totalRow = 20 + detailRowCount;
+        var totalRow = firstWorkloadRow + detailRowCount;
         sheet.Cell(totalRow, 6).Value = "TOTAL";
         sheet.Range(totalRow, 6, totalRow, 7).Merge();
         sheet.Cell(totalRow, 8).Value = subjects.Sum(x => x.LectureHours);
         sheet.Cell(totalRow, 9).Value = subjects.Sum(x => x.LabHours);
         sheet.Cell(totalRow, 10).Value = subjects.Sum(x => x.TutorialHours);
         sheet.Cell(totalRow, 11).Value = subjects.Sum(x => x.TotalHours);
+        sheet.PageSetup.PrintAreas.Clear();
+        sheet.PageSetup.PrintAreas.Add(5, 6, totalRow, 13);
     }
 
     private static double EstimateWrappedRowHeight(string? value, double columnWidth)
@@ -379,30 +397,23 @@ public static class TimetableViewsWorkbook
         return Math.Max(18, lineCount * 14d + 4);
     }
 
-    private static bool TryGetDisplayPeriodNumber(string timeSlot, out int number)
+    private static bool TryGetTimeRange(string? timeSlot, out (TimeOnly Start, TimeOnly End) timeRange)
     {
-        var separatorIndex = timeSlot.IndexOf(" · ", StringComparison.Ordinal);
-        number = 0;
-        return separatorIndex > 0 && int.TryParse(timeSlot.AsSpan(0, separatorIndex), out number);
+        timeRange = default;
+        if (string.IsNullOrWhiteSpace(timeSlot)) return false;
+        var separatorIndex = timeSlot.IndexOf('·');
+        var range = timeSlot[(separatorIndex + 1)..].Split('–', StringSplitOptions.TrimEntries);
+        if (range.Length != 2 ||
+            !TimeOnly.TryParse(range[0], CultureInfo.InvariantCulture, out var start) ||
+            !TimeOnly.TryParse(range[1], CultureInfo.InvariantCulture, out var end)) return false;
+        timeRange = (start, end);
+        return true;
     }
 
     private static bool AreAdjacentTimeSlots(string? previousTimeSlot, string? currentTimeSlot)
     {
-        if (string.IsNullOrWhiteSpace(previousTimeSlot) || string.IsNullOrWhiteSpace(currentTimeSlot)) return false;
-
-        static string[] GetRange(string timeSlot)
-        {
-            var separatorIndex = timeSlot.IndexOf(" · ", StringComparison.Ordinal);
-            var range = separatorIndex < 0 ? timeSlot : timeSlot[(separatorIndex + 3)..];
-            return range.Split('–', StringSplitOptions.TrimEntries);
-        }
-
-        var previousRange = GetRange(previousTimeSlot);
-        var currentRange = GetRange(currentTimeSlot);
-        return previousRange.Length == 2 && currentRange.Length == 2 &&
-               TimeOnly.TryParse(previousRange[1], CultureInfo.InvariantCulture, out var previousEnd) &&
-               TimeOnly.TryParse(currentRange[0], CultureInfo.InvariantCulture, out var currentStart) &&
-               previousEnd == currentStart;
+        return TryGetTimeRange(previousTimeSlot, out var previous) &&
+               TryGetTimeRange(currentTimeSlot, out var current) && previous.End == current.Start;
     }
 
     private static string FormatFacultyReportSession(MasterTimetableSession session)

@@ -208,9 +208,13 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.SelectedSemesterBranch = _viewModel.SemesterBranchList.FirstOrDefault();
         _viewModel.SemesterName = "Sem-5";
         _viewModel.SemesterNumber = 5;
+        _viewModel.SemesterStartDate = new DateTimeOffset(2025, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        _viewModel.SemesterEndDate = new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _viewModel.AddSemesterCommand.Execute(null);
+        Assert.Contains("Added", _viewModel.SemesterMessage);
 
         // Now add section
+        _viewModel.SelectedStructureYear = _viewModel.AcademicYears.Single();
         _viewModel.SelectedSectionDepartment = department;
         _viewModel.SelectedSectionBranch = _viewModel.SectionBranchList.FirstOrDefault();
         _viewModel.SelectedSectionSemester = _viewModel.SectionSemesterList.FirstOrDefault();
@@ -239,7 +243,11 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.SelectedSemesterBranch = _viewModel.SemesterBranchList.First();
         _viewModel.SemesterName = "Semester 5";
         _viewModel.SemesterNumber = 5;
+        _viewModel.SemesterStartDate = new DateTimeOffset(2025, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        _viewModel.SemesterEndDate = new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _viewModel.AddSemesterCommand.Execute(null);
+        Assert.Contains("Added", _viewModel.SemesterMessage);
+        _viewModel.SelectedStructureYear = _viewModel.AcademicYears.Single();
         _viewModel.SelectedSectionDepartment = department;
         _viewModel.SelectedSectionBranch = _viewModel.SectionBranchList.First();
         _viewModel.SelectedSectionSemester = _viewModel.SectionSemesterList.First();
@@ -281,7 +289,10 @@ public sealed class AcademicStructureViewModelTests : IAsyncLifetime, IDisposabl
         _viewModel.SelectedSemesterBranch = _viewModel.SemesterBranchList.First();
         _viewModel.SemesterName = "Semester 5";
         _viewModel.SemesterNumber = 5;
+        _viewModel.SemesterStartDate = new DateTimeOffset(2025, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        _viewModel.SemesterEndDate = new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero);
         _viewModel.AddSemesterCommand.Execute(null);
+        Assert.Contains("Added", _viewModel.SemesterMessage);
         _viewModel.SelectedProgram = _viewModel.Programs.FirstOrDefault();
         _viewModel.DeleteProgramCommand.Execute(null);
         Assert.Contains("Cannot delete a branch with semesters", _viewModel.ProgramMessage);

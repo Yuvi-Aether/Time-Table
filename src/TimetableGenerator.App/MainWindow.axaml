@@ -49,9 +49,25 @@
                 <TextBlock Text="EDIT MODE: click a session to change its day, time, and room." Foreground="#7C3AED" FontWeight="SemiBold" IsVisible="{Binding IsTimetableEditMode}" />
               </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-              <TextBlock Text="Solve limit (minutes)" FontSize="12" Opacity="0.8" />
-              <ComboBox Width="150" ItemsSource="{Binding SolveLimitOptions}" SelectedItem="{Binding SelectedSolveLimitMinutes}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+              <StackPanel Spacing="4">
+                <TextBlock Text="Academic year" FontSize="12" Opacity="0.8" />
+                <ComboBox MinWidth="135" AutomationProperties.Name="Academic year"
+                          ItemsSource="{Binding TimetableAcademicYears}" SelectedItem="{Binding SelectedTimetableAcademicYear, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding Name}" />
+                        <TextBlock Text="(inactive)" IsVisible="{Binding !IsActive}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="Solve limit (minutes)" FontSize="12" Opacity="0.8" />
+                <ComboBox MinWidth="105" ItemsSource="{Binding SolveLimitOptions}" SelectedItem="{Binding SelectedSolveLimitMinutes}" />
+              </StackPanel>
             </StackPanel>
             <Button Grid.Column="2" Content="{Binding TimetableEditModeButtonText}" Click="OnToggleTimetableEditMode" Padding="14,8" VerticalAlignment="Center" />
             <Button Grid.Column="3" Content="Export Excel" Click="OnExportMasterTimetableClick" Padding="14,8" VerticalAlignment="Center" />
@@ -64,17 +80,7 @@
             </StackPanel>
           </Border>
           <ScrollViewer Grid.Row="1" IsVisible="{Binding HasScheduledSessions}" Margin="0,8,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="0">
-              <StackPanel Orientation="Horizontal">
-                <Border Width="100" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8"><TextBlock Text="DAY" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" /></Border>
-                <Border Width="130" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="8"><TextBlock Text="TIME" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" /></Border>
-                <ItemsControl ItemsSource="{Binding DivisionHeaders}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate><DataTemplate><Border Width="145" MinHeight="42" Background="#4472C4" BorderBrush="#CBD5E1" BorderThickness="1" Padding="6"><TextBlock Text="{Binding}" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" /></Border></DataTemplate></ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-              <ContentControl x:Name="MasterTimetableGridHost" />
-            </StackPanel>
+            <ContentControl x:Name="MasterTimetableGridHost" />
           </ScrollViewer>
         </Grid>
       </TabItem>

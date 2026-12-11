@@ -121,7 +121,7 @@ public sealed class RoomSchemaAndSavingTests
             Assert.Contains("SectionLectureRoomPreference|SemesterId|Semesters|RESTRICT", repairedKeys);
             Assert.Contains("SectionLectureRoomPreference|SectionId|Sections|RESTRICT", repairedKeys);
             Assert.Equal(0, await ScalarIntAsync(verify, "PRAGMA foreign_key_check;"));
-            Assert.Equal(1, await ScalarIntAsync(verify, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_Room_Name';"));
+            Assert.Equal(1, await ScalarIntAsync(verify, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_Room_Name_SpaceType';"));
             Assert.Equal(1, await ScalarIntAsync(verify, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_Room_PreferredDepartmentId';"));
             Assert.Equal(1, await ScalarIntAsync(verify, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'IX_SectionLectureRoomPreference_DepartmentId_SemesterId_SectionId';"));
         }

@@ -7,9 +7,13 @@ namespace TimetableGenerator.Data;
 /// <summary>Builds solver input exclusively from the configured project database.</summary>
 public sealed class PersistedTimetableProblemFactory(AppDbContext context)
 {
-    public TimetableProblem Create()
+    public TimetableProblem Create(Guid academicYearId)
     {
-        var offeringEntities = context.CourseOfferings.AsNoTracking().Where(x => x.IsActive && x.Subject.IsActive)
+        var offeringEntities = context.CourseOfferings.AsNoTracking()
+            .Where(x => x.AcademicYearId == academicYearId && x.AcademicYear.IsActive
+                && x.IsActive && x.Subject.IsActive && x.Section.IsActive
+                && x.Section.Semester.AcademicYearId == academicYearId
+                && x.Section.Semester.IsActive && x.Section.Semester.Branch.IsActive)
             .Include(x => x.Subject)
             .Include(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch)
             .Include(x => x.Faculty)
@@ -42,7 +46,7 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             .GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.ToList());
         var batchLabOfferings = offerings.Where(x => x.LabHours > 0 && batchesBySection.ContainsKey(x.Section.Id))
             .SelectMany(x => batchesBySection[x.Section.Id].Select(batch => new BatchLabOffering(x.Id, batch, x.LabHours))).ToList();
-        var rooms = roomEntities.Select(x => new Room(x.Id, x.Name, x.Type, x.IsLab, x.IsActive)).ToList();
+        var rooms = roomEntities.Select(x => new Room(x.Id, x.Name, x.Type, x.IsLab, x.IsActive, x.AllowCombinedLab)).ToList();
         var periods = periodEntities.Select(x => new TimePeriod(x.Id, x.Day, x.PeriodNumber, x.StartTime, x.EndTime, x.IsBreak)).ToList();
         var faculty = context.Faculty.AsNoTracking().Where(x => x.IsActive)
             .Select(x => new Faculty(x.Id, x.EmployeeCode, x.Name, x.MinimumWeeklyHours, x.TargetWeeklyHours, x.MaximumWeeklyHours, x.IsActive)).ToList();
@@ -103,13 +107,15 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
             .ToList();
 
         var availability = context.Availability.AsNoTracking().ToList();
-        var activeOfferingSubjectIds = offeringEntities.Select(x => x.SubjectId).ToHashSet();
-        var slotRules = context.TimeSlotRules.AsNoTracking().Where(x => !x.IsNoTeaching && x.IsLocked &&
-                x.SubjectId.HasValue &&
-                activeOfferingSubjectIds.Contains(x.SubjectId.Value) && x.SectionId.HasValue)
-            .Select(x => new TimeSlotRule(x.TimePeriodId, x.SubjectId!.Value, x.SectionId!.Value, x.FacultyId, x.IsLocked)).ToList();
+        var offeringPairs = offerings.Where(x => x.LectureHours + x.LabHours + x.TutorialHours > 0)
+            .Select(x => (x.Section.Id, x.Subject.Id)).ToHashSet();
+        var slotRules = context.TimeSlotRules.AsNoTracking().Where(x => !x.IsNoTeaching &&
+                x.SubjectId.HasValue && x.SectionId.HasValue && sectionIds.Contains(x.SectionId.Value))
+            .Select(x => new TimeSlotRule(x.TimePeriodId, x.SubjectId!.Value, x.SectionId!.Value, x.FacultyId, x.IsLocked))
+            .AsEnumerable().Where(x => offeringPairs.Contains((x.SectionId, x.SubjectId))).ToList();
+        var offeringIds = offeringEntities.Select(x => x.Id).ToHashSet();
         var lockedEntries = context.TimetableEntries.AsNoTracking()
-            .Where(x => x.IsLocked && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive)
+            .Where(x => x.IsLocked && offeringIds.Contains(x.CourseOfferingId))
             .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Faculty)
@@ -123,7 +129,7 @@ public sealed class PersistedTimetableProblemFactory(AppDbContext context)
                     new Section(x.CourseOffering.Section.Id, x.CourseOffering.Section.Name, x.CourseOffering.Section.IsActive, x.CourseOffering.Section.SemesterId.ToString(), x.CourseOffering.Section.Semester.Branch.Code, x.CourseOffering.Section.Semester.Number),
                     new Faculty(facultyMember.Id, facultyMember.EmployeeCode, facultyMember.Name, facultyMember.MinimumWeeklyHours, facultyMember.TargetWeeklyHours, facultyMember.MaximumWeeklyHours, facultyMember.IsActive),
                     x.CourseOffering.LectureHours, x.CourseOffering.LabHours, x.CourseOffering.TutorialHours);
-                var room = new Room(x.Room.Id, x.Room.Name, x.Room.Type, x.Room.IsLab, x.Room.IsActive);
+                var room = new Room(x.Room.Id, x.Room.Name, x.Room.Type, x.Room.IsLab, x.Room.IsActive, x.Room.AllowCombinedLab);
                 var period = new TimePeriod(x.StartTimePeriod.Id, x.StartTimePeriod.Day, x.StartTimePeriod.PeriodNumber, x.StartTimePeriod.StartTime, x.StartTimePeriod.EndTime, x.StartTimePeriod.IsBreak);
                 var lockedBatches = ResolveLockedBatches(x, batchesBySection);
                 return new TimetableEntry(x.Id, offering, room, period, x.Duration, x.SessionType, true, x.Source,

@@ -5,13 +5,16 @@ namespace TimetableGenerator.Data;
 
 public sealed class RoomConflictService(AppDbContext context)
 {
-    public IReadOnlySet<Guid> GetConflictingEntryIds()
+    public IReadOnlySet<Guid> GetConflictingEntryIds(Guid? academicYearId = null, bool includeInactive = false)
     {
         var periods = context.TimePeriods.AsNoTracking().ToList();
         var periodsByDay = periods.GroupBy(x => x.Day)
             .ToDictionary(x => x.Key, x => x.OrderBy(p => p.PeriodNumber).ToList());
         var entries = context.TimetableEntries.AsNoTracking()
-            .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive)
+            .Where(x => (academicYearId == null || x.CourseOffering.AcademicYearId == academicYearId)
+                && (includeInactive || x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive
+                    && (academicYearId == null || x.CourseOffering.Section.Semester.AcademicYearId == academicYearId
+                        && x.CourseOffering.Section.Semester.IsActive && x.CourseOffering.Section.Semester.Branch.IsActive)))
             .Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Section)
             .Include(x => x.Room)

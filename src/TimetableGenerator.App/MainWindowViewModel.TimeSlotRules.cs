@@ -270,8 +270,11 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        var academicYearId = SelectedRuleSemester?.AcademicYearId ?? SelectedTimetableAcademicYear?.Id;
         var query = db.TimetableEntries.AsNoTracking()
-            .Where(x => x.StartTimePeriodId == period.Id && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive);
+            .Where(x => x.StartTimePeriodId == period.Id && x.CourseOffering.AcademicYearId == academicYearId
+                && x.CourseOffering.AcademicYear.IsActive && x.CourseOffering.IsActive
+                && x.CourseOffering.Subject.IsActive && x.CourseOffering.Section.IsActive);
         if (IsBranchRuleScope && SelectedRuleAudience?.BranchId is Guid branchId)
             query = query.Where(x => x.CourseOffering.Section.Semester.BranchId == branchId);
         if (SelectedRuleSemester is not null)
@@ -572,10 +575,11 @@ public sealed partial class MainWindowViewModel
         if (TimeSlots.Count == 0) return;
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         var periods = db.TimePeriods.AsNoTracking().ToList();
+        var academicYearId = SelectedRuleSemester?.AcademicYearId ?? SelectedTimetableAcademicYear?.Id;
         var entries = db.TimetableEntries.AsNoTracking().Include(x => x.StartTimePeriod).Include(x => x.CourseOffering).ThenInclude(x => x.Subject)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Faculty).Include(x => x.FacultyOverride)
             .Include(x => x.CourseOffering).ThenInclude(x => x.Section).ThenInclude(x => x.Semester).ThenInclude(x => x.Branch)
-            .Where(x => x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive).ToList();
+            .Where(x => x.CourseOffering.AcademicYearId == academicYearId && x.CourseOffering.IsActive && x.CourseOffering.Subject.IsActive).ToList();
         foreach (var row in TimeSlots)
         foreach (var day in RuleDays)
         {
@@ -590,7 +594,8 @@ public sealed partial class MainWindowViewModel
                 .Distinct().Select(text => SelectedRuleSubject?.SubjectId != null ? $"▶ {text}" : text).ToList();
             var rules = db.TimeSlotRules.AsNoTracking().Include(x => x.Subject).Include(x => x.Faculty)
                 .Include(x => x.Section).ThenInclude(x => x!.Semester).ThenInclude(x => x.Branch)
-                .Where(x => x.TimePeriodId == period.Id && (x.IsNoTeaching || (x.Subject != null && x.Subject.IsActive))).ToList()
+                .Where(x => x.TimePeriodId == period.Id && (x.IsNoTeaching || x.Subject != null && x.Subject.IsActive
+                    && x.Section != null && x.Section.Semester.AcademicYearId == academicYearId)).ToList()
                 .Where(MatchesRuleContext).Select(x => x.IsNoTeaching
                     ? x.IsLocked ? $"🔒 LOCKED\nNO TEACHING · {x.Faculty?.Name ?? "Faculty"}" : $"SOFT NO TEACHING · {x.Faculty?.Name ?? "Faculty"}"
                     : x.IsLocked

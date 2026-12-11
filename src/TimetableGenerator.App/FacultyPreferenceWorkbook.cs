@@ -64,18 +64,12 @@ public static class FacultyPreferenceWorkbook
                 return new(rows, errors);
             }
             var expected = new[] { "Sr. No.", "Faculty ID", "Faculty Name", "Pref 1", "Pref 2", "Pref 3", "Pref 4", "Pref 5" };
-            for (var col = 0; col < 6; col++)
+            for (var col = 0; col < expected.Length; col++)
                 if (!string.Equals(sheet.Cell(1, col + 1).GetString().Trim(), expected[col], StringComparison.OrdinalIgnoreCase))
                     errors.Add($"Column {col + 1} must be '{expected[col]}'.");
             var headerLastColumn = sheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
-            if (headerLastColumn is > 6 and < 8)
-                errors.Add("Preference columns 4 and 5 must both be present when using the five-preference format.");
             if (headerLastColumn > expected.Length)
                 errors.Add($"The Faculty Preferences sheet must contain no more than {expected.Length} columns.");
-            if (headerLastColumn >= 8)
-                for (var col = 6; col < expected.Length; col++)
-                    if (!string.Equals(sheet.Cell(1, col + 1).GetString().Trim(), expected[col], StringComparison.OrdinalIgnoreCase))
-                        errors.Add($"Column {col + 1} must be '{expected[col]}'.");
             if (errors.Count != 0) return new(rows, errors);
 
             var facultyByCode = db.Faculty.AsNoTracking().ToList()
@@ -100,8 +94,12 @@ public static class FacultyPreferenceWorkbook
                 var nonBlankPrefs = prefs.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
                 if (nonBlankPrefs.Distinct(StringComparer.OrdinalIgnoreCase).Count() != nonBlankPrefs.Length)
                     errors.Add($"Row {row}: the same subject cannot appear at more than one preference rank.");
-                foreach (var pref in nonBlankPrefs)
-                    if (!subjectByCode.ContainsKey(pref)) errors.Add($"Row {row}: subject code '{pref}' does not exist.");
+                for (var rank = 0; rank < prefs.Length; rank++)
+                {
+                    if (string.IsNullOrWhiteSpace(prefs[rank])) continue;
+                    if (subjectByCode.TryGetValue(prefs[rank], out var subject)) prefs[rank] = subject.Code;
+                    else errors.Add($"Row {row}: subject code '{prefs[rank]}' does not exist.");
+                }
                 rows.Add(new(row, faculty.EmployeeCode, faculty.Name, prefs[0], prefs[1], prefs[2], prefs[3], prefs[4]));
             }
             if (rows.Count == 0) errors.Add("The workbook contains no faculty rows to import.");
