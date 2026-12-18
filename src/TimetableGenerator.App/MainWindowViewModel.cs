@@ -202,6 +202,22 @@ public sealed partial class MainWindowViewModel : INotifyPropertyChanged
         return FacultyPreferenceWorkbook.GenerateTemplate(db);
     }
 
+    public byte[] CreateFacultyDetailsTemplate()
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        return MasterDataWorkbook.CreateFacultyTemplate(db);
+    }
+
+    public void ImportFacultyDetails(Stream input)
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var count = MasterDataWorkbook.ImportFaculty(db, input);
+        ClearFacultyForm();
+        RefreshFaculty();
+        RefreshFacultyLoad();
+        FacultyMessage = $"Imported details for {count} faculty member(s). Preferences are unchanged.";
+    }
+
     public byte[] CreateFacultyReportWorkbook()
     {
         RefreshFacultyLoad();

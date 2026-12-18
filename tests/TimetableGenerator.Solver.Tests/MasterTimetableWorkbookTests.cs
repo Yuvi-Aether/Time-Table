@@ -46,5 +46,11 @@ public sealed class MasterTimetableWorkbookTests
         Assert.Contains(sheet.MergedRanges, x => x.RangeAddress.FirstAddress.RowNumber == 1 && x.RangeAddress.FirstAddress.ColumnNumber == 1 && x.RangeAddress.LastAddress.ColumnNumber == 3);
         Assert.Contains(sheet.MergedRanges, x => x.RangeAddress.FirstAddress.RowNumber == 5 && x.RangeAddress.LastAddress.RowNumber == 6);
         Assert.Equal(XLPageOrientation.Landscape, sheet.PageSetup.PageOrientation);
+        foreach (var worksheet in workbook.Worksheets)
+        {
+            Assert.All(worksheet.CellsUsed(), cell => Assert.Equal(XLFillPatternValues.None, cell.Style.Fill.PatternType));
+            Assert.All(worksheet.CellsUsed(), cell => Assert.Equal(XLColor.Black, cell.Style.Font.FontColor));
+        }
+        Assert.Equal(XLTableTheme.None, facultyLoad.Table("FacultyLoadReport").Theme);
     }
 }

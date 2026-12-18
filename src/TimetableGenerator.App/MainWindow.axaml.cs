@@ -69,6 +69,23 @@ public partial class MainWindow : Window
 
     private void OnTimetableDetailsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ShowTimetableDetailsBriefly();
 
+    private async void OnGitHubCreditClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        GitHubCreditError.IsVisible = !await OpenGitHubProfileAsync(Launcher);
+    }
+
+    public static async Task<bool> OpenGitHubProfileAsync(ILauncher launcher)
+    {
+        try
+        {
+            return await launcher.LaunchUriAsync(new Uri("https://github.com/Yuvi-Aether"));
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     private void ShowTimetableDetailsBriefly()
     {
         _masterTimetableDetails?.IsVisible = true;
@@ -1186,6 +1203,18 @@ public partial class MainWindow : Window
         });
     }
 
+    private async void DownloadFacultyDetailsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+            await MasterDataWorkbookFiles.DownloadAsync(this, "Faculty-Details.xlsx", viewModel.CreateFacultyDetailsTemplate, viewModel.ReportFacultyPreferenceError);
+    }
+
+    private async void UploadFacultyDetailsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+            await MasterDataWorkbookFiles.UploadAsync(this, viewModel.ImportFacultyDetails, viewModel.ReportFacultyPreferenceError);
+    }
+
     private async Task DownloadFacultyPreferenceTemplateAsync(MainWindowViewModel viewModel)
     {
         try
@@ -1309,6 +1338,9 @@ public partial class MainWindow : Window
         if (string.Equals(selectedHeader, "Assignments", StringComparison.Ordinal)
             && _current?.FindControl<CourseAssignmentsView>("CourseAssignmentsTabView") is { } assignments)
             assignments.Refresh();
+        if (string.Equals(selectedHeader, "Map", StringComparison.Ordinal)
+            && selectedTab.Content is RoomAllocationPreferencesView { DataContext: RoomAllocationPreferencesViewModel roomPreferences })
+            roomPreferences.Refresh();
     }
 
     private void OnFacultyDirectoryWheelChanged(object? sender, PointerWheelEventArgs e)

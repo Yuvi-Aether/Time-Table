@@ -76,7 +76,7 @@ public sealed class RoomAllocationPreferencesViewModel : INotifyPropertyChanged
         Refresh();
     }
 
-    private void Refresh()
+    public void Refresh()
     {
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
         Departments.Clear();

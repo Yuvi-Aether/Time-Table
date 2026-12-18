@@ -3,6 +3,7 @@
              x:Class="TimetableGenerator.App.RoomLabsView">
   <Border Margin="28" Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
     <Grid ColumnDefinitions="300,*" ColumnSpacing="22">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
       <StackPanel Spacing="10">
         <TextBlock Text="Rooms / Labs" FontSize="22" FontWeight="SemiBold" />
         <TextBlock Text="One master for classrooms, teaching labs, and faculty cabins." TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
@@ -18,8 +19,14 @@
         <ComboBox ItemsSource="{Binding Departments}" SelectedItem="{Binding SelectedPreferredDepartment}" DisplayMemberBinding="{Binding Name}" IsEnabled="{Binding CanSelectPreferredDepartment}" />
         <TextBlock Text="Cabins do not use a preferred department for teaching allocation." TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" FontSize="12" />
         <Button Content="Save space" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
+        <WrapPanel>
+          <Button Content="Download rooms + mappings" Click="DownloadRoomsAndMappingsClick" Padding="10,6" Margin="0,0,6,6" />
+          <Button Content="Upload rooms + mappings" Click="UploadRoomsAndMappingsClick" Padding="10,6" Margin="0,0,0,6" />
+        </WrapPanel>
+        <TextBlock Text="One Excel (.xlsx) workbook for Spaces, Classroom mappings and Lab zones. Add new rooms/labs or update existing records; omitted rows are kept. Use the Departments and Divisions reference sheets." TextWrapping="Wrap" FontSize="12" />
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColor}" />
       </StackPanel>
+      </ScrollViewer>
       <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" MinWidth="540" MinHeight="300">
         <StackPanel>
           <TextBlock Text="Physical spaces" FontSize="22" FontWeight="SemiBold" />

@@ -155,6 +155,21 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
             Message = $"Updated '{Name.Trim()}'.";
         }
         db.SaveChanges();
+        ClearForm();
+        Refresh();
+    }
+
+    public void ImportSubjects(Stream input)
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var count = MasterDataWorkbook.ImportSubjects(db, input);
+        ClearForm();
+        Refresh();
+        Message = $"Imported {count} subject(s). Select a subject to edit its details.";
+    }
+
+    private void ClearForm()
+    {
         SelectedSubject = null;
         _updatingShortForm = true;
         _shortFormManuallyEdited = false;
@@ -162,7 +177,6 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         _updatingShortForm = false;
         LectureHoursPerWeek = TutorialHoursPerWeek = LabHoursPerWeek = "0";
         SelectedSubjects.Clear();
-        Refresh();
     }
 
     public void SetSelectedSubjects(IEnumerable<SubjectEntity> subjects)
@@ -190,7 +204,7 @@ public sealed class SubjectMasterViewModel : INotifyPropertyChanged
         _updatingShortForm = false;
     }
 
-    private static string GenerateShortForm(string name)
+    internal static string GenerateShortForm(string name)
     {
         var ignoredWords = new HashSet<string>(["AND", "FOR", "OF", "THE", "TO"], StringComparer.OrdinalIgnoreCase);
         var tokens = new List<string>();

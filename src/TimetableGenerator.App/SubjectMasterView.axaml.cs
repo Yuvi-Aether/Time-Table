@@ -22,6 +22,12 @@ public partial class SubjectMasterView : UserControl
             _viewModel.SetSelectedSubjects(grid.SelectedItems.OfType<SubjectEntity>());
     }
 
+    private async void DownloadSubjectsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await MasterDataWorkbookFiles.DownloadAsync(this, "Global-Subjects.xlsx", MasterDataWorkbook.CreateSubjectTemplate, message => _viewModel.Message = message);
+
+    private async void UploadSubjectsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        await MasterDataWorkbookFiles.UploadAsync(this, _viewModel.ImportSubjects, message => _viewModel.Message = message);
+
     private async void OnSubjectActiveClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is not CheckBox { DataContext: SubjectEntity subject } check) return;

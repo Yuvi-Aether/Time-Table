@@ -103,6 +103,24 @@ public sealed class RoomLabsViewModel : INotifyPropertyChanged
         Refresh();
     }
 
+    public byte[] CreateRoomsAndMappingsWorkbook()
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        return MasterDataWorkbook.CreateRoomsAndMappingsWorkbook(db);
+    }
+
+    public void ImportRoomsAndMappings(Stream input)
+    {
+        using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));
+        var result = MasterDataWorkbook.ImportRoomsAndMappings(db, input);
+        ClearForm();
+        Refresh();
+        RoomCatalogChanged?.Invoke(this, EventArgs.Empty);
+        Message = $"Imported {result.Spaces} spaces, {result.ClassroomMappings} classroom mappings and {result.LabZones} lab zones.";
+    }
+
+    public void ReportWorkbookResult(string message) => Message = message;
+
     private void Refresh()
     {
         using var db = new AppDbContext(ProjectDatabase.CreateOptions(_databasePath));

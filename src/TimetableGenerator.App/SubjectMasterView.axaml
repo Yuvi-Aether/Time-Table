@@ -1,8 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="TimetableGenerator.App.SubjectMasterView">
-  <Border Margin="28" Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
-      <Grid ColumnDefinitions="330,*" ColumnSpacing="22">
+  <Grid Margin="28" ColumnDefinitions="370,*" ColumnSpacing="22">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="10">
+        <Border Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
         <StackPanel Spacing="10">
           <TextBlock Text="Global Subject Master" FontSize="22" FontWeight="SemiBold" />
           <TextBlock Text="Subjects are reusable across all programs and semesters." TextWrapping="Wrap" Opacity="0.75" />
@@ -21,14 +23,23 @@
             <TextBox Grid.Column="2" Text="{Binding LabHoursPerWeek}" Watermark="Practical" />
           </Grid>
           <Button Content="Save subject" Command="{Binding SaveCommand}" Padding="16,8" HorizontalAlignment="Left" />
+          <WrapPanel>
+            <Button Content="Download template" Click="DownloadSubjectsClick" Padding="10,6" Margin="0,0,6,6" />
+            <Button Content="Upload subjects" Click="UploadSubjectsClick" Padding="10,6" Margin="0,0,0,6" />
+          </WrapPanel>
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8" Foreground="{DynamicResource SystemAccentColor}" />
         </StackPanel>
-        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,Auto" MinWidth="500" MinHeight="260">
+        </Border>
+        <TextBlock Margin="20,0" Text="Excel (.xlsx): matching codes update details; new codes add subjects. Blank hours use 0." TextWrapping="Wrap" Opacity="0.75" />
+        </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Column="1" Padding="20" CornerRadius="10" Background="{DynamicResource SystemControlHighlightAltListAccentLowBrush}">
+        <Grid RowDefinitions="Auto,*,Auto" MinWidth="500" MinHeight="260">
           <StackPanel>
             <TextBlock Text="Subjects" FontSize="22" FontWeight="SemiBold" />
             <TextBlock Text="Select one subject to edit or delete. Use Ctrl or Shift to select several subjects for activation changes." Opacity="0.75" TextWrapping="Wrap" />
           </StackPanel>
-          <Border Grid.Row="1" Height="500" Margin="0,12,0,0">
+          <Border Grid.Row="1" MinHeight="260" Margin="0,12,0,0">
             <DataGrid x:Name="SubjectsGrid" ItemsSource="{Binding Subjects}" SelectedItem="{Binding SelectedSubject}" SelectionMode="Extended" SelectionChanged="OnSubjectsSelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HeadersVisibility="All">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="160" />
@@ -52,6 +63,6 @@
             <Button Content="Delete" Command="{Binding DeleteCommand}" Padding="12,6" />
           </StackPanel>
         </Grid>
-      </Grid>
-  </Border>
+        </Border>
+  </Grid>
 </UserControl>

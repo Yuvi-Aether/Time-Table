@@ -24,6 +24,7 @@ coverage/
 .idea/
 .vs/
 .vscode/
+/.codex/
 *.suo
 *.user
 *.sln.DotSettings.user
